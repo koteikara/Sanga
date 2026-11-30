@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-11-23 17:33",
+    "updated_at": "2026-11-30 18:23",
     "source": "Rakuten Travel API",
     "season": "2026-27"
   },
@@ -95,7 +95,7 @@
     },
     {
       "match_id": "sec18",
-      "hotel_count": 10,
+      "hotel_count": 9,
       "stadium_id": "ajinomoto",
       "checkin_date": "2026-12-04",
       "checkout_date": "2026-12-05",
@@ -143,7 +143,7 @@
     },
     {
       "match_id": "sec24",
-      "hotel_count": 9,
+      "hotel_count": 10,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-03-05",
       "checkout_date": "2027-03-06",
@@ -159,7 +159,7 @@
     },
     {
       "match_id": "sec26",
-      "hotel_count": 10,
+      "hotel_count": 9,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-03-12",
       "checkout_date": "2027-03-13",
@@ -199,7 +199,7 @@
     },
     {
       "match_id": "sec31",
-      "hotel_count": 7,
+      "hotel_count": 6,
       "stadium_id": "mercari",
       "checkin_date": "2027-04-23",
       "checkout_date": "2027-04-24",
@@ -231,7 +231,7 @@
     },
     {
       "match_id": "sec35",
-      "hotel_count": 4,
+      "hotel_count": 5,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-05-14",
       "checkout_date": "2027-05-15",
@@ -239,7 +239,7 @@
     },
     {
       "match_id": "sec36",
-      "hotel_count": 5,
+      "hotel_count": 6,
       "stadium_id": "saitama",
       "checkin_date": "2027-05-21",
       "checkout_date": "2027-05-22",
@@ -247,7 +247,7 @@
     },
     {
       "match_id": "sec37",
-      "hotel_count": 3,
+      "hotel_count": 5,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-05-28",
       "checkout_date": "2027-05-29",
