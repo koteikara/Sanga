@@ -1,1 +1,2 @@
-event_id,action,kind,label,starts_at,note
+event_id,action,kind,label,starts_at,note,match_id,source_url,checked_on
+news-22105-acl-md6-flow-1715,add,当日の流れ,入場開始,2026-12-01T19:15:00+09:00,記事22105の開門17:15は現地(UTC+7)。JSTは19:15。窓の外でも出す,acl-md6,https://www.sanga-fc.jp/news/detail/22105,2026-11-30
