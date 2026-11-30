@@ -88,7 +88,7 @@ function usage() {
   console.error('  --home-sales-manual <csv> 手入力のホーム戦販売。公式とJリーグチケットより優先する');
   console.error('  --news <csv>       ニュース一覧のCSV。試合ごとの案内の件数を足す');
   console.error('  --news-times <csv>        記事から読んだ日時。イベントとして並べる');
-  console.error('  --news-times-manual <csv> 上の手直し（drop / edit）');
+  console.error('  --news-times-manual <csv> 上の手直し（drop / edit / add）');
   console.error('  --checked-at <日付> 出典の確認日。省略時はCSVの retrieved_at_jst から取る');
   console.error('  --now <ISO8601>    同期時点（記事から読んだ日時が過ぎたかの判定に使う）。省略時は取り込んだCSVの retrieved_at_jst のうち最も新しいもの');
   console.error('  --check            出力先の既存ファイルと突き合わせ、差分があれば失敗する');
@@ -495,6 +495,12 @@ const NEWS_TIME_KINDS = {
  *
  * `docs/sheets/news-times.manual.csv` の `action` が `drop` なら消し、
  * `edit` なら `label` と `starts_at` を差し替える。
+ *
+ * `add` は「記事が取り込みの窓（ニュース一覧5ページ）の外でも出す」行（2026-11-30 追加）。
+ * 窓から外れた記事は news-times.current.csv から消え、まだ来ていない予定でも
+ * フィードで取り消される（記事22105で発覚）。`add` は current に同じ `event_id` が
+ * あれば `edit` と同じに扱い（手のほうが勝つ）、無ければ手の行だけからイベントを作る。
+ * 試合ID・出典・確認日は `event_id` から分解せず列で持つ（試合IDにハイフンがあるため）。
  */
 /**
  * 同期時点を決める。記事から読んだ日時が「もう過ぎたか」を見るための時計で、
@@ -547,15 +553,69 @@ function hasPassed(event, syncAt) {
   return !Number.isNaN(at.getTime()) && at < syncAt;
 }
 
+const MANUAL_ACTIONS = new Set(['drop', 'edit', 'add']);
+const JST_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/;
+const NEWS_DETAIL_URL = 'https://www.sanga-fc.jp/news/detail/';
+
+/**
+ * `add` の行を確かめる。外れたら理由を返す。手の行の間違いは黙って落とさず、生成を止める。
+ */
+function manualAddProblem(record, matchIndex) {
+  const id = record.event_id;
+  if (!NEWS_TIME_KINDS[record.kind]) return `知らない種類です: ${record.kind}（${id}）`;
+  if (!record.label) return `label がありません（${id}）`;
+  if (!matchIndex.get(record.match_id)) return `matches.json にない試合IDです: ${record.match_id || '（空）'}（${id}）`;
+  if (!JST_DATETIME.test(record.starts_at || '') || Number.isNaN(new Date(record.starts_at).getTime())) {
+    return `starts_at は +09:00 付きの ISO 8601 です: ${record.starts_at || '（空）'}（${id}）`;
+  }
+  if (!(record.source_url || '').startsWith(NEWS_DETAIL_URL)) {
+    return `source_url は ${NEWS_DETAIL_URL} で始まります: ${record.source_url || '（空）'}（${id}）`;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(record.checked_on || '')) return `checked_on は YYYY-MM-DD です: ${record.checked_on || '（空）'}（${id}）`;
+  return '';
+}
+
+function newsTimeEvent({ id, startsAt, shape, kind, label, match, matchId, sourceUrl, checkedAt, edited }) {
+  return {
+    id,
+    starts_at: startsAt,
+    ends_at: '',
+    date_precision: 'datetime',
+    date_candidates: [],
+    type: shape.type,
+    ...(shape.ticket_kind ? { ticket_kind: shape.ticket_kind } : {}),
+    title: `${matchLabel(match)} ${label}`,
+    source: 'official',
+    action_type: shape.action_type,
+    // **記事の本文から読み取ったものだと画面で分かるようにする。**
+    // 公式の販売スケジュール表から取るチケットと、同じ確かさに見せない。
+    derived_from: edited ? 'news_article_edited' : 'news_article',
+    news_kind: kind,
+    audience: {},
+    interest_tags: [],
+    match_ids: [matchId],
+    source_url: sourceUrl,
+    source_checked_at: checkedAt,
+    status: 'confirmed',
+    is_visible: true,
+  };
+}
+
 function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
   const manual = new Map();
   const problems = [];
+  // 手の行の間違い。current の読み違いと違い、人が直すまで生成を止める。
+  const manualProblems = [];
   if (manualPath) {
     readCsvRecords(manualPath, { allowEmpty: true }).forEach((record) => {
       if (!record.event_id) return;
-      if (record.action !== 'drop' && record.action !== 'edit') {
-        problems.push(`action は drop か edit です: ${record.event_id}（${record.action}）`);
+      if (!MANUAL_ACTIONS.has(record.action)) {
+        manualProblems.push(`action は drop / edit / add のどれかです: ${record.event_id}（${record.action}）`);
         return;
+      }
+      if (record.action === 'add') {
+        const problem = manualAddProblem(record, matchIndex);
+        if (problem) { manualProblems.push(problem); return; }
       }
       manual.set(record.event_id, record);
     });
@@ -563,6 +623,8 @@ function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
 
   const events = [];
   const passed = [];
+  const added = [];
+  const seen = new Set();
   readCsvRecords(csvPath, { allowEmpty: true }).forEach((record) => {
     if (!record.event_id || !record.starts_at || !record.match_id) return;
     const match = matchIndex.get(record.match_id);
@@ -570,6 +632,8 @@ function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
     const shape = NEWS_TIME_KINDS[record.kind];
     if (!shape) { problems.push(`知らない種類です: ${record.kind}（${record.event_id}）`); return; }
 
+    seen.add(record.event_id);
+    // add も current に行があれば edit と同じ（手のほうが勝つ）。
     const override = manual.get(record.event_id);
     if (override && override.action === 'drop') return;
     const label = (override && override.label) || record.label;
@@ -580,32 +644,43 @@ function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
       return;
     }
 
-    events.push({
+    events.push(newsTimeEvent({
       id: record.event_id,
-      starts_at: startsAt,
-      ends_at: '',
-      date_precision: 'datetime',
-      date_candidates: [],
-      type: shape.type,
-      ...(shape.ticket_kind ? { ticket_kind: shape.ticket_kind } : {}),
-      title: `${matchLabel(match)} ${label}`,
-      source: 'official',
-      action_type: shape.action_type,
-      // **記事の本文から読み取ったものだと画面で分かるようにする。**
-      // 公式の販売スケジュール表から取るチケットと、同じ確かさに見せない。
-      derived_from: override ? 'news_article_edited' : 'news_article',
-      news_kind: record.kind,
-      audience: {},
-      interest_tags: [],
-      match_ids: [record.match_id],
-      source_url: record.source_url,
-      source_checked_at: (record.retrieved_at_jst || '').slice(0, 10),
-      status: 'confirmed',
-      is_visible: true,
-    });
+      startsAt,
+      shape,
+      kind: record.kind,
+      label,
+      match,
+      matchId: record.match_id,
+      sourceUrl: record.source_url,
+      checkedAt: (record.retrieved_at_jst || '').slice(0, 10),
+      edited: Boolean(override),
+    }));
   });
 
-  return { events, problems, passed };
+  // 記事が窓の外に出て current に行が無い `add` は、手の行だけから作る。
+  manual.forEach((record) => {
+    if (record.action !== 'add' || seen.has(record.event_id)) return;
+    if (syncAt && hasPassed({ starts_at: record.starts_at }, syncAt)) {
+      passed.push(`${record.event_id}（${record.starts_at}、手で足した行）`);
+      return;
+    }
+    events.push(newsTimeEvent({
+      id: record.event_id,
+      startsAt: record.starts_at,
+      shape: NEWS_TIME_KINDS[record.kind],
+      kind: record.kind,
+      label: record.label,
+      match: matchIndex.get(record.match_id),
+      matchId: record.match_id,
+      sourceUrl: record.source_url,
+      checkedAt: record.checked_on,
+      edited: true,
+    }));
+    added.push(`${record.event_id}（${record.starts_at}）`);
+  });
+
+  return { events, problems, manualProblems, passed, added };
 }
 
 /**
@@ -1054,6 +1129,8 @@ function build(options) {
 
   let newsTimeProblems = [];
   let newsTimesPassed = [];
+  let newsTimesManualProblems = [];
+  let newsTimesAdded = [];
   if (options.newsTimesPath) {
     const built = buildNewsTimes(options.newsTimesPath, options.newsTimesManualPath, matchIndex, syncAt);
     built.events.forEach((event) => {
@@ -1062,6 +1139,8 @@ function build(options) {
     });
     newsTimeProblems = built.problems;
     newsTimesPassed = built.passed;
+    newsTimesManualProblems = built.manualProblems;
+    newsTimesAdded = built.added;
   }
 
   let skipped = [];
@@ -1078,6 +1157,8 @@ function build(options) {
     awaySaleProblems,
     newsTimeProblems,
     newsTimesPassed,
+    newsTimesManualProblems,
+    newsTimesAdded,
     homeSaleProblems: homeSales.problems.concat(homeSalesManual.problems),
     homeSaleChanges,
     meta: {
@@ -1147,6 +1228,10 @@ function main(argv) {
   delete data.newsTimeProblems;
   const newsTimesPassed = data.newsTimesPassed || [];
   delete data.newsTimesPassed;
+  const newsTimesManualProblems = data.newsTimesManualProblems || [];
+  delete data.newsTimesManualProblems;
+  const newsTimesAdded = data.newsTimesAdded || [];
+  delete data.newsTimesAdded;
   const homeSaleProblems = data.homeSaleProblems || [];
   delete data.homeSaleProblems;
   const homeSaleChanges = data.homeSaleChanges || [];
@@ -1164,6 +1249,17 @@ function main(argv) {
   if (newsTimeProblems.length) {
     console.error(`記事から読んだ日時に問題があります（${newsTimeProblems.length}件）。その行は取り込んでいません。`);
     newsTimeProblems.forEach((line) => { console.error(`  ${line}`); });
+  }
+
+  if (newsTimesManualProblems.length) {
+    console.error(`記事から読んだ日時の手直し（--news-times-manual）に問題があります（${newsTimesManualProblems.length}件）。直すまで生成しません。`);
+    newsTimesManualProblems.forEach((line) => { console.error(`  ${line}`); });
+    return 1;
+  }
+
+  if (newsTimesAdded.length && !options.check) {
+    console.log(`手で足した記事由来${newsTimesAdded.length}件（記事が取り込みの窓の外でも出す）。`);
+    newsTimesAdded.forEach((line) => { console.log(`  ${line}`); });
   }
 
   if (newsTimesPassed.length && !options.check) {

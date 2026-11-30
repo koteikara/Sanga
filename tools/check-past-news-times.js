@@ -14,6 +14,11 @@
  * まだ来ていない予定は、これまでどおり CONFIRMED で出ること。
  * 加えて、作り物の場合として「墓標になった未来の予定が戻ったとき、版が下がらない」ことも見る。
  *
+ * 2026-11-30 に足したもの（記事22105が一覧の6ページ目に落ちて取り消された件）:
+ * - news-times に行が無くても、手直しの add 行から同じUIDで出る。フィードは墓標から CONFIRMED・版+1
+ * - 次の同期でも版と中身が動かない。記事が窓に戻って 17:15 の行が来ても add が勝つ
+ * - 試合後は出さず、フィードは墓標（版は下がらない）。add 行の間違いは生成を止める
+ *
  * 2026-11-24 に足したもの:
  * - 種類「場内の催し」（記事22058、11/28 11:00）が警告なしで公開JSONに出る
  * - 同期時点を実行時刻で決めない。販売CSVの retrieved_at_jst が読めなくても news-times の時刻で決まり、
@@ -59,6 +64,7 @@ function readFeed(feedPath) {
       if (name === 'UID') current.uid = value.split('@')[0];
       if (name === 'STATUS') current.status = value;
       if (name === 'SEQUENCE') current.sequence = Number(value);
+      if (name === 'DTSTART') current.dtstart = value;
     }
   });
   return index;
@@ -68,7 +74,7 @@ function readFeed(feedPath) {
  * 1回分の同期を、作業用のディレクトリで回す。
  * 前回のJSONとフィードを出力先に置いてから生成するのは、実際の取り込みと同じ。
  */
-function sync(name, { previousFeed, now, ticket = ticketCsv, newsTimes = path.join(fixtures, 'news-times.csv'), preload }) {
+function sync(name, { previousFeed, now, ticket = ticketCsv, newsTimes = path.join(fixtures, 'news-times.csv'), manual = emptyManual, preload }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `past-news-times-${name}-`));
   const jsonPath = path.join(dir, 'calendar-events.json');
   const feedPath = path.join(dir, 'timeline-events.ics');
@@ -76,7 +82,7 @@ function sync(name, { previousFeed, now, ticket = ticketCsv, newsTimes = path.jo
   fs.writeFileSync(feedPath, previousFeed);
 
   const generateArgs = [ticket, jsonPath, '--matches', matchesPath,
-    '--news-times', newsTimes, '--news-times-manual', emptyManual];
+    '--news-times', newsTimes, '--news-times-manual', manual];
   if (now) generateArgs.push('--now', now);
   // 生成の警告（知らない種類など）は標準エラーに出る。拾って返す。
   const generated = spawnSync(process.execPath, [...(preload ? ['--require', preload] : []), generator, ...generateArgs],
@@ -97,8 +103,9 @@ function sync(name, { previousFeed, now, ticket = ticketCsv, newsTimes = path.jo
   const json = JSON.parse(text);
   const events = new Map(json.events.map((event) => [event.id, event]));
   const feed = readFeed(feedPath);
+  const feedText = fs.readFileSync(feedPath, 'utf8');
   fs.rmSync(dir, { recursive: true, force: true });
-  return { events, feed, text, stderr: generated.stderr };
+  return { events, feed, feedText, text, stdout: generated.stdout, stderr: generated.stderr };
 }
 
 function isLiveInJson(event) {
@@ -170,6 +177,69 @@ const future = back.feed.get('news-22105-acl-md6-flow-1715');
 expect(future && future.status === 'CONFIRMED', `22105: 未来の予定は戻るはず（${future && future.status}）`);
 expect(future && future.sequence === 2, `22105: 戻るときは前回の版 +1（2）のはず（${future && future.sequence}）`);
 
+// --- 記事が取り込みの窓の外に出た（2026-11-30、記事22105）。
+// 前回フィードでは 22105 が墓標（CANCELLED・SEQUENCE 1・17:15 JST）。news-times に 22105 の行が無い。
+// 手直しの add 行（19:15 JST）で、同じUIDのまま 19:15 に戻ること。
+const ADD_UID = 'news-22105-acl-md6-flow-1715';
+const addManual = path.join(fixtures, 'news-times.manual.add-22105.csv');
+const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'past-news-times-outside-'));
+const timesWithout = path.join(outside, 'news-times.without-22105.csv');
+fs.writeFileSync(timesWithout, fs.readFileSync(path.join(fixtures, 'news-times.csv'), 'utf8')
+  .split('\n').filter((line) => !line.startsWith(`${ADD_UID},`)).join('\n'));
+expect(!fs.readFileSync(timesWithout, 'utf8').includes(ADD_UID), '前提: news-times の写しから 22105 を外せていない');
+expect(forged.includes('DTSTART:20261201T081500Z'), '前提: 前回フィードの 22105 は 17:15 JST（08:15Z）のはず');
+
+// 1・2. 窓の外 + add。2回目の生成で変わらないことは sync() の --check が見る。
+const outsideSync = sync('add-outside', { previousFeed: forged, now: '2026-11-30T06:00:00+09:00', newsTimes: timesWithout, manual: addManual });
+const restored = outsideSync.events.get(ADD_UID);
+expect(isLiveInJson(restored) && restored.starts_at === '2026-12-01T19:15:00+09:00'
+  && restored.derived_from === 'news_article_edited' && restored.source_url === 'https://www.sanga-fc.jp/news/detail/22105'
+  && restored.source_checked_at === '2026-11-30' && restored.title === 'ブリーラム・ユナイテッド戦 入場開始',
+  `${ADD_UID}: 窓の外でも add で 19:15・confirmed・news_article_edited で出るはず（${restored && restored.starts_at} ${restored && restored.derived_from}）`);
+const restoredFeed = outsideSync.feed.get(ADD_UID);
+expect(restoredFeed && restoredFeed.status === 'CONFIRMED' && restoredFeed.sequence === 2 && restoredFeed.dtstart === '20261201T101500Z',
+  `${ADD_UID}: フィードは CONFIRMED・SEQUENCE 2・20261201T101500Z のはず（${restoredFeed && restoredFeed.status} ${restoredFeed && restoredFeed.sequence} ${restoredFeed && restoredFeed.dtstart}）`);
+expect(/手で足した記事由来1件/.test(sync('add-log', { previousFeed: forged, now: '2026-11-30T06:00:00+09:00', newsTimes: timesWithout, manual: addManual }).stdout || ''),
+  '要約ログに「手で足した記事由来1件」が出るはず');
+
+// 2'. 次の同期（前回 = いま作ったフィード）でも、版も中身も動かない。
+const nextSync = sync('add-next', { previousFeed: outsideSync.feedText, now: '2026-11-30T21:00:00+09:00', newsTimes: timesWithout, manual: addManual });
+const nextFeed = nextSync.feed.get(ADD_UID);
+expect(isLiveInJson(nextSync.events.get(ADD_UID)) && nextFeed && nextFeed.status === 'CONFIRMED' && nextFeed.sequence === 2
+  && nextFeed.dtstart === '20261201T101500Z', `${ADD_UID}: 次の同期で版か中身が動きました（${nextFeed && nextFeed.sequence} ${nextFeed && nextFeed.dtstart}）`);
+
+// 3. 記事が窓に戻り、current に 17:15 の行がある。add が勝ち、重複しない。
+const backSync = sync('add-inside', { previousFeed: outsideSync.feedText, now: '2026-11-30T06:00:00+09:00', manual: addManual });
+const inside = JSON.parse(backSync.text).events.filter((event) => event.id.includes('22105'));
+expect(inside.length === 1 && inside[0].starts_at === '2026-12-01T19:15:00+09:00' && inside[0].derived_from === 'news_article_edited',
+  `${ADD_UID}: current に 17:15 があっても 19:15 の1件だけのはず（${inside.map((event) => event.starts_at).join(' / ')}）`);
+const insideFeed = backSync.feed.get(ADD_UID);
+expect(insideFeed && insideFeed.sequence === 2 && insideFeed.dtstart === '20261201T101500Z',
+  `${ADD_UID}: 窓に戻っても版と時刻は動かないはず（${insideFeed && insideFeed.sequence} ${insideFeed && insideFeed.dtstart}）`);
+
+// 4. 試合後の同期。出さず、フィードは墓標で、版は前回（2）より上。
+const afterSync = sync('add-after', { previousFeed: outsideSync.feedText, now: '2026-12-02T06:00:00+09:00', newsTimes: timesWithout, manual: addManual });
+expect(!isLiveInJson(afterSync.events.get(ADD_UID)), `${ADD_UID}: 試合後は公開JSONに出さないはず`);
+const afterFeed = afterSync.feed.get(ADD_UID);
+expect(afterFeed && afterFeed.status === 'CANCELLED' && afterFeed.sequence >= 3,
+  `${ADD_UID}: 試合後はフィードで墓標・版は前回より上のはず（${afterFeed && afterFeed.status} ${afterFeed && afterFeed.sequence}）`);
+
+// 5. add 行の間違いは生成を止め、JSONを書かない。
+[
+  ['試合IDが無い', 'acl-md6,https://', 'acl-md99,https://', /matches\.json にない試合ID/],
+  ['+09:00 が無い', '2026-12-01T19:15:00+09:00', '2026-12-01T19:15:00', /\+09:00 付き/],
+  ['出典が記事でない', 'https://www.sanga-fc.jp/news/detail/22105', 'https://example.com/22105', /source_url/],
+].forEach(([label, from, to, reason]) => {
+  const broken = path.join(outside, `manual-${label}.csv`);
+  fs.writeFileSync(broken, fs.readFileSync(addManual, 'utf8').replace(from, to));
+  const out = path.join(outside, `calendar-events-${label}.json`);
+  const result = spawnSync(process.execPath, [generator, ticketCsv, out, '--matches', matchesPath,
+    '--news-times', timesWithout, '--news-times-manual', broken, '--now', '2026-11-30T06:00:00+09:00'], { cwd: repoRoot, encoding: 'utf8' });
+  expect(result.status !== 0 && reason.test(result.stderr) && !fs.existsSync(out),
+    `add の${label}: 生成が止まり、理由が出て、JSONを書かないはず（status ${result.status}: ${result.stderr.trim()}）`);
+});
+fs.rmSync(outside, { recursive: true, force: true });
+
 // --- 同期時点を実行時刻で決めない（2026-11-24）。
 // 販売CSVの retrieved_at_jst を全行で空にした写しを作る（作り物。元のスナップショットは書き換えない）。
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'past-news-times-clock-'));
@@ -214,4 +284,4 @@ if (failures.length) {
   failures.forEach((line) => { console.error(`  ${line}`); });
   process.exit(1);
 }
-console.log('過ぎた締切の確認OK: 22070 型の再抽出で、公開JSONに出ず、フィードは CANCELLED のまま版も下がらない。未来の予定と場内の催しは出る。同期時点は実行時刻に左右されない。');
+console.log('過ぎた締切の確認OK: 22070 型の再抽出で、公開JSONに出ず、フィードは CANCELLED のまま版も下がらない。未来の予定と場内の催しは出る。窓の外に出た記事は add で同じUIDのまま戻る。同期時点は実行時刻に左右されない。');

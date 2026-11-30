@@ -76,6 +76,7 @@
 | 見た目 | 入口ページ基準に作り直し済み（ネビュラ背景＋白場）。試合と月の帯（`--anchor`）は公式 Primary `#72246C`（2026-11-13）。地の `#2a0a2b` とネビュラは変えていない | `public/assets/timeline.css`、「地は入口ページのネビュラ」 |
 | 定期実行 | 動作する。毎日22:00 JST。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、2026-10-27から一時停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH=false` で再開（`true` に戻すと再び停止し、失敗にしない）。Jリーグチケットの取り込み、差分があれば下書きPR、滞りのIssueは続ける | `.github/workflows/ticket-sales-sync.yml`、「1日1回の取り込み」「取り込みの滞りを知らせる」 |
 | 記事から読んだ日時の過ぎたもの | 同期時点で過ぎた行は公開JSONに出さず、購読フィードでは墓標（`STATUS:CANCELLED`）のまま。再抽出されても生き返らず、`SEQUENCE` は前回のフィードより下がらない（2026-11-24） | `tools/generate-calendar-events.js`、`tools/build-ics-feed.js`、`tools/check-past-news-times.js`、「過ぎた予定は公開しない」「墓標の作り」 |
+| 記事が取り込みの窓の外に出たもの | ニュース一覧は5ページだけ取るので、6ページ目に落ちた記事の行は `news-times.current.csv` から消え、まだ来ていない予定でもフィードで取り消される（2026-11-30、記事22105で発覚）。`docs/sheets/news-times.manual.csv` に `action=add` の行を書けば、窓の外でも同じUIDのまま出る | `tools/generate-calendar-events.js`、`tools/check-past-news-times.js`、「手で直せる余地を残す」 |
 | 実機確認 | Android・iOSでICSがカレンダーアプリに渡ることを確認。Phase 2 と見せ方（実データ全量での月の折りたたみ・下部ドロワーを含む）も2026-08-28にiPhone Safariで確認済み（問題なし） | `experiments/supporter-timeline/README.md` |
 
 プロトタイプで動いているのは、タイムライン表示、種別の絞り込み、`date_precision` の出し分け、
@@ -1686,12 +1687,44 @@ CSVの列は `article_id,published_on,category,match_ids,source_url,retrieved_at
 
 #### 手で直せる余地を残す
 
-`docs/sheets/news-times.manual.csv` に `event_id` と `action`（`drop` か `edit`）を書くと、
+`docs/sheets/news-times.manual.csv` に `event_id` と `action`（`drop`・`edit`・`add`）を書くと、
 自動より優先します。**チケットの販売スケジュールは公式の表という構造化された出典から取りますが、
 こちらは記事の本文を機械が読んだもので、取り違えは起きえます。**
 
 量は1シーズン150件ほどの見込みで、アウェイ席のように全部を人が入力するのは回りません。
-そこで**自動を既定にし、間違いを見つけたら1行で消せる／直せる**形にしています。
+そこで**自動を既定にし、間違いを見つけたら1行で消せる／直せる／足せる**形にしています。
+
+見出しは `event_id,action,kind,label,starts_at,note,match_id,source_url,checked_on`。
+
+| `action` | 効き方 | 必須の列 |
+| --- | --- | --- |
+| `drop` | `news-times.current.csv` の同じ `event_id` の行を出さない | `event_id` |
+| `edit` | 同じ `event_id` の行の `label` と `starts_at` を差し替える。current に行が無ければ何もしない | `event_id`（`label`・`starts_at` は差し替えるものだけ） |
+| `add` | current に同じ `event_id` があれば `edit` と同じ（手が勝つ）。無ければ手の行だけからイベントを作る | `event_id`・`kind`・`label`・`starts_at`・`match_id`・`source_url`・`checked_on` |
+
+**`add` は、記事が取り込みの窓の外に出ても予定を残すためにある（2026-11-30 追加）。**
+`tools/fetch-news-list.js` はニュース一覧を5ページだけ取り、`tools/parse-news-times.js` は
+`news-times.current.csv` を毎回作り直します。記事が6ページ目に落ちると、記事に変化が無くても
+その行が消え、まだ来ていない予定でも `tools/build-ics-feed.js` が墓標（`STATUS:CANCELLED`）にします。
+窓（ページ数）を広げても、いずれまた落ちるので解決になりません。
+
+- `add` の行は生成時に確かめる。`kind` が種類表にある、`match_id` が `matches.json` にある、
+  `starts_at` が `+09:00` 付きの ISO 8601、`source_url` が `https://www.sanga-fc.jp/news/detail/` で始まる、
+  `checked_on` が `YYYY-MM-DD`。**外れたら生成を止め、公開JSONを書かない**（手の行の間違いは人が直すまで出さない。
+  `drop` / `edit` / `add` 以外の `action` も同じ）。current の読み違いは、これまでどおりその行だけ落として続ける
+- 作るイベントは current 由来と同じ形で、`derived_from: news_article_edited`（画面では「記事から（手で確認済み）」）、
+  `source_checked_at` は `checked_on`
+- 試合ID・出典は `event_id` から分解せず列で持つ。試合IDにハイフンがある（`acl-md6`）ため
+- 過ぎたら出さない規則（「過ぎた予定は公開しない」）はそのまま効く。試合後の同期でフィードの墓標になる
+- 生成の要約ログに「手で足した記事由来 N件」と出る。manual は同期で書き換えないので、取り込みPRの差分には出ない
+- **時刻を直すときは新しい `event_id` を作らず、同じ `event_id` で `add` する。** 購読カレンダーでは前回の墓標が
+  `CONFIRMED`・版+1 に置き換わり、予定は1件のまま正しい時刻へ動く。新しいUIDにすると古い時刻の墓標と2件並び、
+  記事が窓に戻ったとき古いUIDが復活しうる。そのため `event_id` 末尾の時刻（例 `-flow-1715`）と中身の時刻がずれることがある。
+  UIDは識別子で利用者には見えないので、見た目だけのずれとして扱う
+
+いまの行は記事22105（12/1 ブリーラム戦）の「入場開始」の1件。記事の「開門時間 17:15」は現地（タイ、UTC+7）の時刻で、
+JSTでは19:15。`tools/parse-news-times.js` の `readGateOpen()` が現地時刻にそのまま `+09:00` を付けていた
+（ACLアウェイの時差の扱いは別件で未対応）。出典: https://www.sanga-fc.jp/news/detail/22105（2026-11-30 確認）。
 
 #### 画面で確かさの違いを示す
 
@@ -1712,7 +1745,8 @@ CSVの列は `article_id,published_on,category,match_ids,source_url,retrieved_at
 | `tools/news-kinds.js` | 分類の語彙を1か所に持つ |
 | `tools/fetch-news-articles.js` | これからの試合に結び付いた記事の本文を取る（1日1回・21日先まで・25本まで） |
 | `tools/parse-news-times.js` | `docs/sheets/news-times.current.csv` を作る |
-| `docs/sheets/news-times.manual.csv` | 手直し（drop / edit） |
+| `docs/sheets/news-times.manual.csv` | 手直し（drop / edit / add）。同期で書き換えない |
+| `tools/check-past-news-times.js` | 過ぎた予定・墓標・版の回帰テスト。`add` で窓の外の記事が同じUIDで戻ることも見る（`tools/fixtures/past-news-times/`） |
 
 ### 段階Bで足したもの（2026-09-14）
 
