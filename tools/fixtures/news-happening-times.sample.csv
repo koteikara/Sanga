@@ -1,0 +1,7 @@
+event_id,article_id,match_id,kind,label,starts_at,source_url,retrieved_at_jst
+news-90024-smp01-happening-1000,90024,smp01,場内の催し,催しの開始,2026-07-04T10:00:00+09:00,https://www.sanga-fc.jp/news/detail/90024,2030-07-01T10:00:00+09:00
+news-90028-smp01-happening-1000,90028,smp01,場内の催し,催しの開始,2026-07-04T10:00:00+09:00,https://www.sanga-fc.jp/news/detail/90028,2030-07-01T10:00:00+09:00
+news-90026-smp01-happening-1100,90026,smp01,場内の催し,催しの開始,2026-07-04T11:00:00+09:00,https://www.sanga-fc.jp/news/detail/90026,2030-07-01T10:00:00+09:00
+news-90027-smp03-happening-1000,90027,smp03,場内の催し,催しの開始,2026-07-18T10:00:00+09:00,https://www.sanga-fc.jp/news/detail/90027,2030-07-01T10:00:00+09:00
+news-90027-smp03-happening-1100,90027,smp03,場内の催し,催しの開始,2026-07-18T11:00:00+09:00,https://www.sanga-fc.jp/news/detail/90027,2030-07-01T10:00:00+09:00
+news-90025-smp03-happening-1130,90025,smp03,場内の催し,催しの開始,2026-07-18T11:30:00+09:00,https://www.sanga-fc.jp/news/detail/90025,2030-07-01T10:00:00+09:00
