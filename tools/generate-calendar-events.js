@@ -474,7 +474,8 @@ function awayStateOf(stateRaw) {
 const NEWS_TIME_KINDS = {
   '当日の流れ': { type: 'event', action_type: 'information' },
   // 場内の催し（配布・ブース・抽選など）の開始。案内であって販売や締切ではないので、当日の流れと同じ型。
-  // 読むのは「開催時間」「実施時間」などのラベルの次の行の、最初の時刻だけ（tools/parse-news-times.js の readHappening）。
+  // 読むのは「開催時間」「配布時間」などのラベル（完全一致）の次の行か、同じ行の右側の、最初の時刻だけ
+  // （tools/parse-news-times.js の readHappening、ラベルは tools/news-kinds.js の HAPPENING_LABELS）。
   '場内の催し': { type: 'event', action_type: 'information' },
   '物販ブース': { type: 'goods', action_type: 'information' },
   // 当日券は公式の販売スケジュール表（先行5段階＋引換3件）には載らない別口。

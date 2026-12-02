@@ -16,7 +16,7 @@
  * | 当日券 | 種類が「当日券」 | 当日券の発売 |
  * | 物販ブース | 種類が「グッズの発売」 | ブースの営業開始 |
  * | 応募の締切 | 種類が「応募・抽選」「交通・駐車」 | 応募・申込の締切 |
- * | 催しの開始 | 種類が「場内の催し」 | 場内の催しの開始 |
+ * | 催しの開始 | 種類が「場内の催し」 | 場内の催しの開始（`配布時間` などのラベルの付いた時刻） |
  *
  * タイムスケジュールだけは種類で絞らない。**見出しという構造が手掛かり**なので、
  * 記事の分類より確かだから。実際、その記事は題からは「交通・駐車」に分類された。
@@ -34,7 +34,7 @@
 const fs = require('fs');
 const path = require('path');
 const {
-  EXTRACTABLE_KINDS, DEADLINE_KINDS, HAPPENING_KINDS, HAPPENING_LABELS,
+  EXTRACTABLE_KINDS, DEADLINE_KINDS, HAPPENING_KINDS, HAPPENING_LABELS, HAPPENING_LABEL_INLINE,
   ACL_AWAY_TICKET_KINDS, GATE_LABELS, KIND_SLUGS,
   labelOfTimetableItem, placeOfTicket,
 } = require('./news-kinds.js');
@@ -322,36 +322,53 @@ function readEntryDeadline(lines, publishedOn) {
 }
 
 /**
- * 場内の催しの開催時刻。
+ * 場内の催しの開始時刻。
  *
- * **ラベルが直前の行に単独で置かれる**（`開催時間` → `14:00～ / 15:00～ …`）。
- * 記事は `<dt>`/`<dd>` で組まれており、本文にすると2行に分かれる。
+ * **ラベルの付いた時刻だけを読む。** ラベルは `HAPPENING_LABELS`（`tools/news-kinds.js`）の
+ * 完全一致で、置かれ方は2つある。
+ *
+ * - 直前の行に単独で置かれる（`開催時間` → `14:00～ / 15:00～ …`、`配布時間` → `10:00～(キックオフ3時間前)`）。
+ *   `<dt>`/`<dd>` や見出し＋本文は、本文にすると2行に分かれる
+ * - 同じ行に時刻が続く（`配布時間10:00～`）。表の `<th>`/`<td>` は `bodyLines()` が
+ *   `</td>` で改行しないので1行になる。**改行の規則は他の読み方の前提なので変えず、ここで読む**
+ *
  * ラベルが無ければ何も出さない。時刻だけ拾うと、店舗の営業時間や受け取りの案内まで
  * 催しの開始として並ぶ。
  *
  * 1行に枠が並ぶことがある（実測で5枠）。**採るのは最初の1つだけ**にして、
  * 枠の数だけ添える。全部の枠を予定にすると、1つの催しで画面が埋まる。
+ * 同じ開始時刻の配布・ブース・抽選は、呼び出し側（`build()`）が1件に畳む。
  */
+function happeningFrom(value, match) {
+  if (!value || DENY.test(value)) return null;
+  const times = value.match(/\d{1,2}[:：]\d{2}/g);
+  if (!times) return null;
+  const first = times[0].match(/(\d{1,2})[:：](\d{2})/);
+  const startsAt = atMatchDate(match.match_date, Number(first[1]), Number(first[2]));
+  if (!startsAt) return null;
+  // 「14:00～ / 15:00～ …」のように開始が並ぶときだけ枠数を添える。
+  // 「16:00～19:00」は開始と終了なので枠ではない。**間に区切りが無い**ことで見分ける。
+  const isRange = /\d{1,2}[:：]\d{2}\s*[〜～]\s*\d{1,2}[:：]\d{2}/.test(value);
+  const slots = isRange ? 1 : times.length;
+  return {
+    kind: '場内の催し',
+    label: slots > 1 ? `催しの開始（全${slots}枠）` : '催しの開始',
+    starts_at: startsAt,
+  };
+}
+
 function readHappening(lines, match) {
   const found = [];
   lines.forEach((line, index) => {
-    if (!HAPPENING_LABELS.test(line)) return;
-    const value = lines[index + 1];
-    if (!value || DENY.test(value)) return;
-    const times = value.match(/\d{1,2}[:：]\d{2}/g);
-    if (!times) return;
-    const first = times[0].match(/(\d{1,2})[:：](\d{2})/);
-    const startsAt = atMatchDate(match.match_date, Number(first[1]), Number(first[2]));
-    if (!startsAt) return;
-    // 「14:00～ / 15:00～ …」のように開始が並ぶときだけ枠数を添える。
-    // 「16:00～19:00」は開始と終了なので枠ではない。**間に区切りが無い**ことで見分ける。
-    const isRange = /\d{1,2}[:：]\d{2}\s*[〜～]\s*\d{1,2}[:：]\d{2}/.test(value);
-    const slots = isRange ? 1 : times.length;
-    found.push({
-      kind: '場内の催し',
-      label: slots > 1 ? `催しの開始（全${slots}枠）` : '催しの開始',
-      starts_at: startsAt,
-    });
+    let item = null;
+    if (HAPPENING_LABELS.test(line)) {
+      item = happeningFrom(lines[index + 1], match);
+    } else {
+      // 同じ行の形。ラベルより右を、次の行のときと同じ規則（DENY・枠と範囲）で読む。
+      const head = line.match(HAPPENING_LABEL_INLINE);
+      if (head) item = happeningFrom(line.slice(head[0].length), match);
+    }
+    if (item) found.push(item);
   });
   return found;
 }
