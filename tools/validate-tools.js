@@ -5,6 +5,11 @@
 //
 // 主目的はリンク切れを落とすこと。ページを削除・改名したときに、
 // 入口が壊れたまま気づかない事態を防ぐ。
+//
+// section は3つ。
+//   live / archive: このサイトのページ。href と thumb は public/ 内（外部URLは不可、thumb 必須）
+//   community:      別のサポーターが運営する外部サイト（2026-12-03から）。href は https の絶対URLで、
+//                   クエリ・フラグメント・認証情報・自サイトは不可。operator（運営者のX）が必須。thumb は省略可
 
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +18,11 @@ const repoRoot = path.resolve(__dirname, '..');
 const publicDir = path.join(repoRoot, 'public');
 const toolsPath = path.join(publicDir, 'data', 'tools.json');
 
-const ALLOWED_SECTIONS = new Set(['live', 'archive']);
+const ALLOWED_SECTIONS = new Set(['live', 'archive', 'community']);
+// 自サイトのホスト。community に自サイトを載せると「外部サイト」の表示と食い違う
+const OWN_HOSTS = new Set(['sangasanga.stars.ne.jp', 'koteikara.github.io']);
+// X のハンドル（英数字とアンダースコア、15文字まで）。データには先頭の @ を持たない
+const X_HANDLE_PATTERN = /^[A-Za-z0-9_]{1,15}$/;
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ACCENT_PATTERN = /^#[0-9a-f]{6}$/i;
 const REQUIRED_TEXT_KEYS = ['name', 'description'];
@@ -44,7 +53,7 @@ function readTools() {
 }
 
 // public/ の外や外部サイトを指していないかを見る。
-// 入口ページは同一サイト内の導線だけを扱う。
+// live / archive の href と、すべての thumb に使う。外部サイトは community だけが扱う。
 function resolveInsidePublic(relativePath, label) {
   // 参照にはキャッシュ対策のクエリが付く（tools/asset-versions.mjs が付ける）。
   // 実在確認はクエリを外したパスで行う。
@@ -87,16 +96,83 @@ function validateTool(tool, index) {
     fail(`${where}.accent は #rrggbb で書いてください: ${JSON.stringify(tool.accent)}`);
   }
 
+  if (tool.section === 'community') {
+    // クラブ公式の Primary は年間スケジュールと観戦ガイド用。外部サイトを公式色で見せない
+    if (typeof tool.accent === 'string' && tool.accent.toLowerCase() === '#72246c') {
+      fail(`${where}.accent にクラブ公式の Primary（#72246c）は使えません`);
+    }
+    validateExternalHref(tool.href, `${where}.href`);
+    validateOperator(tool.operator, `${where}.operator`);
+    // サムネイルは省略できる。書くなら従来どおり public/ 内の実在する画像（相手サイトの画像は使わない）
+    if (tool.thumb !== undefined) validateLocalFile(tool.thumb, `${where}.thumb`);
+    return;
+  }
+
+  if (tool.operator !== undefined) {
+    fail(`${where}.operator は community のツールにだけ書けます`);
+  }
   for (const key of ['href', 'thumb']) {
-    if (typeof tool[key] !== 'string' || tool[key].trim() === '') {
-      fail(`${where}.${key} が空です`);
-      continue;
-    }
-    const resolved = resolveInsidePublic(tool[key], `${where}.${key}`);
-    if (resolved === null) continue;
-    if (!fs.existsSync(resolved)) {
-      fail(`${where}.${key} の参照先がありません: public/${tool[key]}`);
-    }
+    validateLocalFile(tool[key], `${where}.${key}`);
+  }
+}
+
+function validateLocalFile(value, label) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    fail(`${label} が空です`);
+    return;
+  }
+  const resolved = resolveInsidePublic(value, label);
+  if (resolved === null) return;
+  if (!fs.existsSync(resolved)) {
+    fail(`${label} の参照先がありません: public/${value}`);
+  }
+}
+
+// community の href。外部サイトへの案内なので https の絶対URLだけを許す。
+// トラッキング用のクエリやアフィリエイトを紛れ込ませないよう、クエリとフラグメントも許さない。
+function validateExternalHref(value, label) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    fail(`${label} が空です`);
+    return;
+  }
+  if (!value.startsWith('https://')) {
+    fail(`${label} は https:// で始まる絶対URLにしてください: ${value}`);
+    return;
+  }
+  if (value.includes('?') || value.includes('#')) {
+    fail(`${label} にクエリやフラグメントを付けないでください: ${value}`);
+    return;
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch (error) {
+    fail(`${label} をURLとして解釈できません: ${value}`);
+    return;
+  }
+  if (url.username || url.password || value.slice('https://'.length).split('/')[0].includes('@')) {
+    fail(`${label} に認証情報を含めないでください: ${value}`);
+    return;
+  }
+  if (OWN_HOSTS.has(url.hostname)) {
+    fail(`${label} は自サイトです。自サイトのページは live / archive に相対パスで書いてください: ${value}`);
+  }
+}
+
+// 運営者のX。表示名は変わりうるので持たず、ハンドルだけで揃える。
+function validateOperator(operator, label) {
+  if (operator === null || typeof operator !== 'object' || Array.isArray(operator)) {
+    fail(`${label} がありません（handle と profileUrl が必要です）`);
+    return;
+  }
+  const { handle, profileUrl } = operator;
+  if (typeof handle !== 'string' || !X_HANDLE_PATTERN.test(handle)) {
+    fail(`${label}.handle は先頭の @ を付けないXのハンドルにしてください: ${JSON.stringify(handle)}`);
+    return;
+  }
+  const expected = `https://x.com/${handle}`;
+  if (profileUrl !== expected) {
+    fail(`${label}.profileUrl は ${expected} にしてください: ${JSON.stringify(profileUrl)}`);
   }
 }
 
@@ -126,6 +202,7 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-const live = data.tools.filter((tool) => tool.section === 'live').length;
-const archive = data.tools.length - live;
-console.log(`ツール一覧の検証に成功しました。現役${live}件、過去のページ${archive}件です。`);
+const countOf = (section) => data.tools.filter((tool) => tool.section === section).length;
+console.log(
+  `ツール一覧の検証に成功しました。現役${countOf('live')}件、サポーター仲間のツール${countOf('community')}件、過去のページ${countOf('archive')}件です。`
+);

@@ -63,18 +63,50 @@ const urlOf = (p) => ORIGIN + (p.url ?? "/" + p.file);
 put("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 
 // --- 2. ツールカード ---
+// 区分は3つ（docs/site-index.md「情報構造」）。現役 → サポーター仲間のツール → ARCHIVE の順に出す。
+// サポーター仲間のツール（section: "community"）は別の人が運営する外部サイト。現役のグリッドに混ぜず、
+// 「外部サイト」のバッジと運営者のXを付ける。<a> を入れ子にしないよう、運営者のリンクはカードのリンクの外に置く。
+// public/assets/index-page.js の組み立て（事前出力が無いときの処理）も同じ形にそろえる。
 const tools = JSON.parse(fs.readFileSync(path.join(pub, "data/tools.json"), "utf8")).tools;
-const card = (t, i, pad) => [
-  `${pad}<li class="work" style="--delay: ${(i % 2) * 90}ms"><a class="work-link" href="${esc(t.href)}">`,
-  `${pad}  <span class="work-thumb"${t.accent ? ` style="--accent: ${esc(t.accent)}"` : ""}>${t.thumb ? `<img src="${esc(t.thumb)}" loading="lazy" decoding="async" width="344" height="704" alt="">` : ""}</span>`,
-  `${pad}  <span class="work-name">${esc(t.name)}</span>`,
-  `${pad}  <span class="work-desc">${esc(t.description)}</span>`,
-  `${pad}</a></li>`,
-].join("\n");
+// 新しいタブで開く外部リンクは、作成者のXリンク（index.html の .topbar-mark）と同じ属性にする
+const EXTERNAL = 'target="_blank" rel="noopener noreferrer"';
+const NEW_TAB = '<span class="visually-hidden">（新しいタブで開きます）</span>';
+// 相手サイトの画面やロゴは使わず、こちらで描いた矢印だけを色面に置く
+const EXTERNAL_MARK = '<svg class="work-external-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h10v10M19 5 6 18"/></svg>';
+const card = (t, i, pad) => {
+  const external = t.section === "community";
+  const thumbImg = t.thumb ? `<img src="${esc(t.thumb)}" loading="lazy" decoding="async" width="344" height="704" alt="">` : "";
+  const lines = [
+    `${pad}<li class="work${external ? " work-external" : ""}" style="--delay: ${(i % 2) * 90}ms"><a class="work-link" href="${esc(t.href)}"${external ? ` ${EXTERNAL}` : ""}>`,
+    `${pad}  <span class="work-thumb"${t.accent ? ` style="--accent: ${esc(t.accent)}"` : ""}>${external ? `<span class="work-badge">外部サイト</span>${EXTERNAL_MARK}` : ""}${thumbImg}</span>`,
+    `${pad}  <span class="work-name">${esc(t.name)}</span>`,
+    `${pad}  <span class="work-desc">${esc(t.description)}</span>`,
+  ];
+  if (external) lines.push(`${pad}  ${NEW_TAB}`);
+  lines.push(`${pad}</a>${external ? "" : "</li>"}`);
+  if (external) {
+    lines.push(
+      `${pad}  <p class="work-operator">運営: <a href="${esc(t.operator.profileUrl)}" ${EXTERNAL}>@${esc(t.operator.handle)}<span class="visually-hidden">（Xのプロフィール。新しいタブで開きます）</span></a></p>`,
+      `${pad}</li>`,
+    );
+  }
+  return lines.join("\n");
+};
 const grid = (list, pad) => [`${pad}<ul class="work-grid">`, ...list.map((t, i) => card(t, i, pad + "  ")), `${pad}</ul>`].join("\n");
-const live = tools.filter((t) => t.section !== "archive");
+const live = tools.filter((t) => t.section === "live");
+const community = tools.filter((t) => t.section === "community");
 const archive = tools.filter((t) => t.section === "archive");
 let cards = grid(live, "  ");
+if (community.length) {
+  cards += [
+    "",
+    '  <section class="community" id="community" aria-labelledby="community-title">',
+    '    <h2 class="community-title" id="community-title"><span class="community-kicker" lang="en">COMMUNITY</span>サポーター仲間のツール</h2>',
+    '    <p class="community-note">同じ京都サンガのサポーターが運営している、別のサイトです。SANGA TOOLBOX の運営ではありません。</p>',
+    grid(community, "    "),
+    "  </section>",
+  ].join("\n");
+}
 if (archive.length) {
   cards += [
     "",

@@ -39,6 +39,47 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-03 サポーター仲間のツールを入口に載せる（下書き・本人確認前）
+
+### 変更ファイル
+
+- `public/data/tools.json`（`section: "community"` の2件、`updatedAt`）
+- `public/index.html`（生成したカード、上部ナビの COMMUNITY、ABOUT の1文、版数）
+- `public/assets/index.css`、`public/assets/index-page.js`（節・バッジ・運営者リンク、事前出力が無いときの組み立て）
+- `tools/validate-tools.js`、`tools/build-seo.mjs`、`tools/check-static-assets.mjs`
+- `public/sitemap.xml`・`tools/seo-lastmod.json`（入口の `lastmod` だけ。外部URLは入れていない）
+- `docs/site-index.md`、`docs/project-structure.md`、`PROJECT_CONTEXT.md`
+- `docs/ai/screenshots/2026-12-03-community-tools/`（本人確認用の入口のスクリーンショット）
+
+### 変更内容
+
+@sangasupporter が運営する「サンガスタジアム・座席案内メーカー」「チャント練習」を、現役のグリッドと ARCHIVE のあいだの
+「サポーター仲間のツール」（`#community`）に載せた。掲載の了承は依頼者が得ている。見た目の最終確認は本人がスクリーンショットで行う。
+相手サイトの画面・ロゴ・画像はリポジトリに入れていない。色面は `#1d6b70` と `#8a5a14`。
+
+上部ナビの COMMUNITY は幅560px以上だけに出す。スマートフォン幅では横に溢れた（430pxで28px、390pxで60px、320pxで90px）ため。
+
+### 確認結果
+
+- `npm run check` が成功
+- 検証の効き目: community の `href` を `http://` にする・`?utm_source=x` を付ける・自サイトにする、`profileUrl` を twitter.com にする、
+  `operator` を消す、live の `href` を外部URLにする、カード内にデータに無い外部 `href` を足す、運営者のリンクを消す、のそれぞれで
+  `validate-tools.js` か `check-static-assets.mjs` / `build-seo.mjs --check` が落ちることを確かめて戻した
+- Chromium（ローカル配信）: 幅320〜1366で横溢れなし、JavaScript 無効でも節・2件・運営者リンク・「外部サイト」が見える、
+  事前出力を外したHTMLでも組み立て結果が「現役7件 → community 2件 → archive 2件」で現役に外部サイトが混ざらない、`<a>` の入れ子なし
+
+### 未確認項目
+
+iPhone Safari 等の実機表示。本人の最終確認。
+
+### 残課題
+
+本人確認後の文言修正、マージと本番反映（依頼者の明示が必要）。英語版・韓国語版ガイドへの案内は別判断。
+
+### 人間が確認すべき点
+
+スマートフォン幅で上部ナビに COMMUNITY を出さない判断。節の見出し・説明・色。
+
 ## 2026-12-02 場内の催しの「配布時間」を読む
 
 ### 変更ファイル

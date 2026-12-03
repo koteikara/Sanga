@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="SANGA TOOLBOX — 観戦をちょっと楽しくする道具を、サンガを応援する人みんなに。">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%2372246c' width='100' height='100'/><circle cx='50' cy='50' r='40' fill='%23fff' opacity='0.9'/><text x='50' y='60' font-size='60' font-weight='bold' text-anchor='middle' fill='%2372246c'>⚽</text></svg>">
-<link rel="stylesheet" href="assets/index.css?v=dd4323a1">
+<link rel="stylesheet" href="assets/index.css?v=f32d3c19">
 
 <script>
   // 描画が始まる前に決める。module は読み込みが後になるため、
@@ -55,6 +55,8 @@
   </a>
   <nav class="topbar-nav" aria-label="サイト内">
     <a href="#works">TOOLS</a>
+    <!-- 4つ並べるとスマートフォン幅で横に溢れるため、幅のある画面だけに出す（index.css の .topbar-nav-wide） -->
+    <a class="topbar-nav-wide" href="#community">COMMUNITY</a>
     <a href="#archive">ARCHIVE</a>
     <a href="#about">ABOUT</a>
     <button type="button" class="motion-toggle" id="motion-toggle"
@@ -144,6 +146,28 @@
       <span class="work-desc">チケットやグッズの交換募集を、Xに投稿しやすい形に整えます。</span>
     </a></li>
   </ul>
+  <section class="community" id="community" aria-labelledby="community-title">
+    <h2 class="community-title" id="community-title"><span class="community-kicker" lang="en">COMMUNITY</span>サポーター仲間のツール</h2>
+    <p class="community-note">同じ京都サンガのサポーターが運営している、別のサイトです。SANGA TOOLBOX の運営ではありません。</p>
+    <ul class="work-grid">
+      <li class="work work-external" style="--delay: 0ms"><a class="work-link" href="https://stadium-seat-guide.pages.dev/" target="_blank" rel="noopener noreferrer">
+        <span class="work-thumb" style="--accent: #1d6b70"><span class="work-badge">外部サイト</span><svg class="work-external-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h10v10M19 5 6 18"/></svg></span>
+        <span class="work-name">サンガスタジアム・座席案内メーカー</span>
+        <span class="work-desc">サンガスタジアムの席を選ぶと、入場口の場所と座席図を A4 1枚の PDF にできます。</span>
+        <span class="visually-hidden">（新しいタブで開きます）</span>
+      </a>
+        <p class="work-operator">運営: <a href="https://x.com/sangasupporter" target="_blank" rel="noopener noreferrer">@sangasupporter<span class="visually-hidden">（Xのプロフィール。新しいタブで開きます）</span></a></p>
+      </li>
+      <li class="work work-external" style="--delay: 90ms"><a class="work-link" href="https://sanga-chant.pages.dev/" target="_blank" rel="noopener noreferrer">
+        <span class="work-thumb" style="--accent: #8a5a14"><span class="work-badge">外部サイト</span><svg class="work-external-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h10v10M19 5 6 18"/></svg></span>
+        <span class="work-name">チャント練習</span>
+        <span class="work-desc">応援歌の動画に合わせて音程を確認し、チャントを練習できます。</span>
+        <span class="visually-hidden">（新しいタブで開きます）</span>
+      </a>
+        <p class="work-operator">運営: <a href="https://x.com/sangasupporter" target="_blank" rel="noopener noreferrer">@sangasupporter<span class="visually-hidden">（Xのプロフィール。新しいタブで開きます）</span></a></p>
+      </li>
+    </ul>
+  </section>
   <section class="archive" id="archive">
     <h2 class="archive-title">ARCHIVE</h2>
     <p class="archive-note">更新は終了していますが、そのまま残しています。</p>
@@ -170,6 +194,7 @@
   <p class="about-handle"><a href="https://x.com/kou_osakacity" target="_blank" rel="noopener noreferrer">@kou_osakacity</a></p>
 
   <p>京都サンガF.C.の公式サイトではありません。ファンが個人で作っているものです。</p>
+  <p>一覧の「サポーター仲間のツール」は、別のサポーターが運営する外部サイトへの案内です。</p>
   <p>掲載内容の正確性について作成者は責任を負いません。日程・会場・対戦カードなどは、必ず公式発表を確認してください。</p>
   <p>Cookie を使わないアクセス解析（Cloudflare Web Analytics）を使っています。</p>
 </section>
@@ -178,7 +203,7 @@
   <p>SANGA TOOLBOX — unofficial fan tools</p>
 </footer>
 
-<script src="assets/index-page.js?v=0400ae77"></script>
+<script src="assets/index-page.js?v=b5828909"></script>
 <script type="module">
   // ネビュラは進行的強化として足す。失敗してもCSSの背景が残る
   import { startNebula } from "./assets/index-nebula.js?v=56428a80";

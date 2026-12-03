@@ -80,9 +80,15 @@ function checkIndexPrerenderedLinks() {
 
   const inBlock = [...block[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
   const expected = tools.map((tool) => tool.href);
+  // ツールの href 以外でブロック内にあってよいのは、サポーター仲間のツール（section: "community"）の
+  // 運営者のXだけ。データに無い外部リンクがカードに紛れ込んだら落とす。
+  const operatorLinks = [
+    ...new Set(tools.filter((tool) => tool.section === "community" && tool.operator).map((tool) => tool.operator.profileUrl)),
+  ];
+  const allowed = new Set([...expected, ...operatorLinks]);
 
-  const missing = expected.filter((href) => !inBlock.includes(href));
-  const extra = inBlock.filter((href) => !expected.includes(href));
+  const missing = [...expected, ...operatorLinks].filter((href) => !inBlock.includes(href));
+  const extra = inBlock.filter((href) => !allowed.has(href));
 
   if (missing.length > 0 || extra.length > 0) {
     errors.push(
@@ -93,7 +99,10 @@ function checkIndexPrerenderedLinks() {
     return;
   }
 
-  console.log(`カードOK public/index.html: tools.json の ${expected.length}件と一致`);
+  console.log(
+    `カードOK public/index.html: tools.json の ${expected.length}件と一致` +
+      (operatorLinks.length ? `（運営者のリンク ${operatorLinks.length}件を含む）` : "")
+  );
 }
 
 // CSSとJavaScriptの参照にはバージョンクエリを必ず付ける。
