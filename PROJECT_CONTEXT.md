@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-11-24
+updated: 2026-12-03
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -82,6 +82,7 @@ flowchart LR
 - **UIを伴う変更は `experiments/` で先に試す**: 公開物の正本は `public/` で、`experiments/` はGitHub Pagesでだけ参照できます（`docs/ui-prototype-workflow.md`）。
 - **サンガ色は公式の Primary `#72246C`**: 入口、年間スケジュール、タイムラインの試合と月の帯、観戦ガイド、過密日程のJ1で共有する紫です。出典はJリーグ公式ブランドガイド 2026/27（2026-11-13確認、`docs/source-and-license.md`）。背番号タイルの `#750069`、`--purple-deep` / `--purple-lit`、ネビュラ、ツールごとの別アクセントは別の色として残します。グラデーションの暗側 `#450041` は画面に使っていません。
 - **入口ページのカードとSEO用ファイルは生成して置く**: 検索エンジンとJavaScript無効の人にも一覧が見えるよう、`tools/build-seo.mjs` が `tools.json` からカードを `index.html` に書き、`sitemap.xml` / `robots.txt` と各ページの `og:image` / canonical をそろえます。`fix:asset-versions` から呼び、`check:seo` でずれを検出します（`docs/site-index.md`）。
+- **入口に載せる外部サイトは別の節に分ける**: 別のサポーターが運営するツールは `tools.json` の `section: "community"` とし、現役のグリッドに混ぜず「サポーター仲間のツール」（`#community`）に出します。「外部サイト」のバッジと運営者のXを付けます。サムネイルは現役と同じく、こちらで公開ページを撮った画面（`alt` は `thumbAlt`）で、相手サイトのロゴやHTMLは入れず、https のURLにクエリを付けません。sitemap には入れません（2026-12-03、`docs/site-index.md`「サポーター仲間のツール」）。
 - **アクセス解析はCookieなしで、本番ホストだけ**: Cloudflare Web Analytics を選び、トークン未設定のあいだは送信しない形で入れ物だけ先に置いています（`docs/site-index.md`「アクセス解析」）。
 - **CSS/JS/JSONのキャッシュ版数は内容ハッシュ**: 生成物と参照の版数ずれで2日続けてCIが落ちた経緯から、`generate:timeline:public` が `fix:asset-versions` まで実行します。`?v=` の付いたJSONは `fetch` の `cache: "no-store"` を使わない（版数がキャッシュキーになる）。版数の無い `data/hotels/*.json` はこれまでどおり `no-store`。各ページは読むJSONを `<link rel="preload" as="fetch" crossorigin="anonymous">` で先に取り、JSの `fetch`（既定の `same-origin`）と二重に取らない。
 - **空の箱で下を押さない**: 年間スケジュール、タイムライン、アウェイ／ホーム観戦ガイド、予想スカッドは、JSがJSONを描くまで箱が空で、注記やフッターが一度に下がっていた。描画後の高さに近い `min-height` を `:empty` か `.is-loading` に置き、中身が入ったら外す（2026-10-27、Chromiumで測った値。試合数や開いている月が変わるとずれる）。日程ページは、カードが無いあいだ「該当する試合はありません」を出さない。

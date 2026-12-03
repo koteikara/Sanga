@@ -39,6 +39,83 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-03 サポーター仲間のツールにも画面のサムネイルを載せる（同じ下書きPR）
+
+### 変更ファイル
+
+- `public/assets/thumbs/stadium-seat-guide.webp`（25.0KB）、`public/assets/thumbs/sanga-chant.webp`（15.4KB）。どちらも 344×704
+- `public/data/tools.json`（2件に `thumb` と `thumbAlt`）、`public/index.html`（生成）、`public/assets/index.css`（5:2 をやめ、バッジと矢印に `z-index`）、`public/assets/index-page.js`（`alt`）
+- `tools/build-seo.mjs`（community だけ `alt` に `thumbAlt`）、`tools/validate-tools.js`（community も `thumb` 必須、`thumbAlt` 必須）
+- `docs/site-index.md`、`docs/ui-prototype-workflow.md`、`PROJECT_CONTEXT.md`、`docs/ai/screenshots/2026-12-03-community-tools/`（5枚を撮り直し）
+
+### 変更内容
+
+依頼者の判断（「キャプチャ有りのリンクの方がいい」）で、色面だけだった2件を、現役と同じ「色面（4/3）＋スマホ画面」にした。
+撮影は 430×880・密度2・`ja-JP`・`Asia/Tokyo` で公開ページを開き、ブラウザの canvas で WebP 344×704・品質0.82 にした。初期状態のまま。
+
+- 座席案内メーカー: 見本の案内 `.preview`（先頭から2051px）の12px上まで送って撮った（ジェフ千葉戦・N7ブロック）
+- チャント練習: ページ先頭。YouTube 系ホストへのリクエストを止め、`section.video` を撮影時だけ `display: none`。動画フレームも黒枠も写っていない
+- 両方とも、解析の送信（Cloudflare のビーコン、`/hit`）を止めて撮った
+
+### 確認結果
+
+- `npm run check` が成功。community の `thumb` を消す・`thumbAlt` を消す・`thumb` を外部URLにする・live に `thumbAlt` を書く、でそれぞれ `validate-tools.js` が落ちることを確かめて戻した
+- Chromium（ローカル配信）: 幅320・390・1366で横溢れなし（ナビ・カード・運営者の右端がビューポート内）、コンソールエラーなし。
+  色面は4/3、バッジは画像より前。JavaScript 無効でも画像（alt 付き）・バッジ・運営者リンクが見える。事前出力を外した組み立てでも community の `alt` が出て、現役・ARCHIVE は `alt=""` のまま
+
+### 未確認項目
+
+iPhone Safari 等の実機表示。本人の確認（キャプチャを含む）。
+
+### 残課題
+
+相手サイトの見た目が変わったら撮り直す。マージと本番反映は依頼者の明示のあと。
+
+### 人間が確認すべき点
+
+撮った位置（座席案内メーカーは見本の案内、チャント練習は動画欄を隠した先頭）を本人が了承するか。
+
+## 2026-12-03 サポーター仲間のツールを入口に載せる（下書き・本人確認前）
+
+### 変更ファイル
+
+- `public/data/tools.json`（`section: "community"` の2件、`updatedAt`）
+- `public/index.html`（生成したカード、上部ナビの COMMUNITY、ABOUT の1文、版数）
+- `public/assets/index.css`、`public/assets/index-page.js`（節・バッジ・運営者リンク、事前出力が無いときの組み立て）
+- `tools/validate-tools.js`、`tools/build-seo.mjs`、`tools/check-static-assets.mjs`
+- `public/sitemap.xml`・`tools/seo-lastmod.json`（入口の `lastmod` だけ。外部URLは入れていない）
+- `docs/site-index.md`、`docs/project-structure.md`、`PROJECT_CONTEXT.md`
+- `docs/ai/screenshots/2026-12-03-community-tools/`（本人確認用の入口のスクリーンショット）
+
+### 変更内容
+
+@sangasupporter が運営する「サンガスタジアム・座席案内メーカー」「チャント練習」を、現役のグリッドと ARCHIVE のあいだの
+「サポーター仲間のツール」（`#community`）に載せた。掲載の了承は依頼者が得ている。見た目の最終確認は本人がスクリーンショットで行う。
+相手サイトの画面・ロゴ・画像はリポジトリに入れていない。色面は `#1d6b70` と `#8a5a14`。
+
+上部ナビの COMMUNITY は幅560px以上だけに出す。スマートフォン幅では横に溢れた（430pxで28px、390pxで60px、320pxで90px）ため。
+
+### 確認結果
+
+- `npm run check` が成功
+- 検証の効き目: community の `href` を `http://` にする・`?utm_source=x` を付ける・自サイトにする、`profileUrl` を twitter.com にする、
+  `operator` を消す、live の `href` を外部URLにする、カード内にデータに無い外部 `href` を足す、運営者のリンクを消す、のそれぞれで
+  `validate-tools.js` か `check-static-assets.mjs` / `build-seo.mjs --check` が落ちることを確かめて戻した
+- Chromium（ローカル配信）: 幅320〜1366で横溢れなし、JavaScript 無効でも節・2件・運営者リンク・「外部サイト」が見える、
+  事前出力を外したHTMLでも組み立て結果が「現役7件 → community 2件 → archive 2件」で現役に外部サイトが混ざらない、`<a>` の入れ子なし
+
+### 未確認項目
+
+iPhone Safari 等の実機表示。本人の最終確認。
+
+### 残課題
+
+本人確認後の文言修正、マージと本番反映（依頼者の明示が必要）。英語版・韓国語版ガイドへの案内は別判断。
+
+### 人間が確認すべき点
+
+スマートフォン幅で上部ナビに COMMUNITY を出さない判断。節の見出し・説明・色。
+
 ## 2026-12-02 場内の催しの「配布時間」を読む
 
 ### 変更ファイル

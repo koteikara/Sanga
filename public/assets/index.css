@@ -245,6 +245,16 @@ body {
 .topbar-nav a:hover,
 .topbar-nav a:focus-visible { color: var(--ink); }
 
+/* サポーター仲間のツール（#community）への項目。TOOLS・ARCHIVE・ABOUT と動きの切り替えに足すと、
+   実測で幅430pxでも28px、390pxで60px、320pxで90px横に溢れる（2026-12-03）。
+   字間を詰めても390pxに収まらないため、幅560px未満では出さない。
+   節は現役のグリッドのすぐ下にあり、スクロールで辿れる。 */
+.topbar-nav a.topbar-nav-wide { display: none; }
+
+@media (min-width: 560px) {
+  .topbar-nav a.topbar-nav-wide { display: flex; }
+}
+
 /* ---------------- 見出し ---------------- */
 
 .hero {
@@ -427,6 +437,106 @@ body {
 .archive .work-link:focus-visible .work-thumb { opacity: 1; }
 .archive .work-name { font-weight: 600; }
 
+/* ---------------- サポーター仲間のツール ----------------
+   別のサポーターが運営する外部サイト（tools.json の section: "community"）。
+   このサイトの道具と見分けられるよう、現役のグリッドとは節を分ける。
+   色面とスマホ画面のキャプチャは現役のカードと同じ（4/3）。キャプチャはこちらで撮ったもので、
+   相手サイトのロゴやファビコンは使わない。色面に「外部サイト」と矢印を重ねる。 */
+
+.community { margin-top: clamp(56px, 11vw, 104px); }
+
+.community-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* 上部ナビの COMMUNITY と同じ語を、ARCHIVE と同じ小さな欧文で添える */
+.community-kicker {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  color: var(--ink-dim);
+}
+
+.community-note {
+  margin: 0 0 clamp(20px, 4vw, 32px);
+  max-width: 60ch;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+/* バッジと矢印は画面のキャプチャ（position: absolute の img）より前に出す */
+.work-badge {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+.work-external-mark {
+  position: absolute;
+  z-index: 1;
+  right: 18px;
+  bottom: 16px;
+  width: clamp(36px, 9vw, 52px);
+  height: auto;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.work-link:hover .work-external-mark,
+.work-link:focus-visible .work-external-mark { transform: translate(3px, -3px); }
+
+/* 運営者のX。カードのリンクの外に置く（<a> を入れ子にしない） */
+.work-operator {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-dim);
+}
+
+.work-operator a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--cyan-soft);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+}
+
+.work-operator a:hover,
+.work-operator a:focus-visible { text-decoration: underline; }
+
+/* 読み上げにだけ渡す補足（「新しいタブで開きます」など） */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---------------- ABOUT と脚注 ---------------- */
 
 .about {
@@ -485,7 +595,8 @@ body {
 :root[data-motion="off"] .topbar-nav a,
 :root[data-motion="off"] .work-thumb img,
 :root[data-motion="off"] .motion-icon,
-:root[data-motion="off"] .archive .work-thumb { transition: none; }
+:root[data-motion="off"] .archive .work-thumb,
+:root[data-motion="off"] .work-external-mark { transition: none; }
 
 :root[data-motion="off"] .bg-blob,
 :root[data-motion="off"] .mate,
@@ -505,7 +616,8 @@ body {
   :root:not([data-motion]) .bg-nebula,
   :root:not([data-motion]) .topbar-nav a,
   :root:not([data-motion]) .work-thumb img,
-  :root:not([data-motion]) .archive .work-thumb { transition: none; }
+  :root:not([data-motion]) .archive .work-thumb,
+  :root:not([data-motion]) .work-external-mark { transition: none; }
 
   :root:not([data-motion]) .bg-blob,
   :root:not([data-motion]) .mate,
