@@ -440,7 +440,8 @@ body {
 /* ---------------- サポーター仲間のツール ----------------
    別のサポーターが運営する外部サイト（tools.json の section: "community"）。
    このサイトの道具と見分けられるよう、現役のグリッドとは節を分ける。
-   相手サイトの画面やロゴは使わず、色面に「外部サイト」と矢印だけを置く。 */
+   色面とスマホ画面のキャプチャは現役のカードと同じ（4/3）。キャプチャはこちらで撮ったもので、
+   相手サイトのロゴやファビコンは使わない。色面に「外部サイト」と矢印を重ねる。 */
 
 .community { margin-top: clamp(56px, 11vw, 104px); }
 
@@ -468,11 +469,10 @@ body {
   color: var(--ink-dim);
 }
 
-/* 画面のスクリーンショットを載せないので、色面は低くする */
-.work-external .work-thumb { aspect-ratio: 5 / 2; }
-
+/* バッジと矢印は画面のキャプチャ（position: absolute の img）より前に出す */
 .work-badge {
   position: absolute;
+  z-index: 1;
   top: 12px;
   left: 12px;
   padding: 3px 10px;
@@ -488,6 +488,7 @@ body {
 
 .work-external-mark {
   position: absolute;
+  z-index: 1;
   right: 18px;
   bottom: 16px;
   width: clamp(36px, 9vw, 52px);

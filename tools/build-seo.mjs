@@ -71,11 +71,14 @@ const tools = JSON.parse(fs.readFileSync(path.join(pub, "data/tools.json"), "utf
 // 新しいタブで開く外部リンクは、作成者のXリンク（index.html の .topbar-mark）と同じ属性にする
 const EXTERNAL = 'target="_blank" rel="noopener noreferrer"';
 const NEW_TAB = '<span class="visually-hidden">（新しいタブで開きます）</span>';
-// 相手サイトの画面やロゴは使わず、こちらで描いた矢印だけを色面に置く
+// 色面の右下に置く、こちらで描いた矢印。相手サイトのロゴやファビコンは使わない
 const EXTERNAL_MARK = '<svg class="work-external-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h10v10M19 5 6 18"/></svg>';
 const card = (t, i, pad) => {
   const external = t.section === "community";
-  const thumbImg = t.thumb ? `<img src="${esc(t.thumb)}" loading="lazy" decoding="async" width="344" height="704" alt="">` : "";
+  // 現役・ARCHIVE の画像は装飾（alt=""。隣のツール名が説明になる）。community は別の人のサイトの画面なので、
+  // 何の画面かを tools.json の thumbAlt で伝える（「座席案内メーカーの画面」など）
+  const alt = external ? t.thumbAlt ?? "" : "";
+  const thumbImg = t.thumb ? `<img src="${esc(t.thumb)}" loading="lazy" decoding="async" width="344" height="704" alt="${esc(alt)}">` : "";
   const lines = [
     `${pad}<li class="work${external ? " work-external" : ""}" style="--delay: ${(i % 2) * 90}ms"><a class="work-link" href="${esc(t.href)}"${external ? ` ${EXTERNAL}` : ""}>`,
     `${pad}  <span class="work-thumb"${t.accent ? ` style="--accent: ${esc(t.accent)}"` : ""}>${external ? `<span class="work-badge">外部サイト</span>${EXTERNAL_MARK}` : ""}${thumbImg}</span>`,

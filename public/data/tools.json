@@ -69,6 +69,8 @@
       "name": "サンガスタジアム・座席案内メーカー",
       "description": "サンガスタジアムの席を選ぶと、入場口の場所と座席図を A4 1枚の PDF にできます。",
       "href": "https://stadium-seat-guide.pages.dev/",
+      "thumb": "assets/thumbs/stadium-seat-guide.webp?v=6f3512ac",
+      "thumbAlt": "座席案内メーカーの画面",
       "accent": "#1d6b70",
       "section": "community",
       "operator": {
@@ -81,6 +83,8 @@
       "name": "チャント練習",
       "description": "応援歌の動画に合わせて音程を確認し、チャントを練習できます。",
       "href": "https://sanga-chant.pages.dev/",
+      "thumb": "assets/thumbs/sanga-chant.webp?v=80ada862",
+      "thumbAlt": "チャント練習の画面",
       "accent": "#8a5a14",
       "section": "community",
       "operator": {

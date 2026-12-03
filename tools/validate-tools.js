@@ -9,7 +9,8 @@
 // section は3つ。
 //   live / archive: このサイトのページ。href と thumb は public/ 内（外部URLは不可、thumb 必須）
 //   community:      別のサポーターが運営する外部サイト（2026-12-03から）。href は https の絶対URLで、
-//                   クエリ・フラグメント・認証情報・自サイトは不可。operator（運営者のX）が必須。thumb は省略可
+//                   クエリ・フラグメント・認証情報・自サイトは不可。operator（運営者のX）が必須。
+//                   thumb（こちらで撮った画面。public/ 内）と thumbAlt（何の画面か）も必須（2026-12-03から）
 
 const fs = require('fs');
 const path = require('path');
@@ -103,13 +104,17 @@ function validateTool(tool, index) {
     }
     validateExternalHref(tool.href, `${where}.href`);
     validateOperator(tool.operator, `${where}.operator`);
-    // サムネイルは省略できる。書くなら従来どおり public/ 内の実在する画像（相手サイトの画像は使わない）
-    if (tool.thumb !== undefined) validateLocalFile(tool.thumb, `${where}.thumb`);
+    // サムネイルは現役と同じく必須。こちらで撮った画面を public/ 内に置く（外部URLの画像は不可）
+    validateLocalFile(tool.thumb, `${where}.thumb`);
+    // 別の人のサイトの画面なので、alt を空にしない（build-seo.mjs と index-page.js がこれを alt に出す）
+    if (typeof tool.thumbAlt !== 'string' || tool.thumbAlt.trim() === '') {
+      fail(`${where}.thumbAlt が空です（「〇〇の画面」のように何の画面かを書いてください）`);
+    }
     return;
   }
 
-  if (tool.operator !== undefined) {
-    fail(`${where}.operator は community のツールにだけ書けます`);
+  for (const key of ['operator', 'thumbAlt']) {
+    if (tool[key] !== undefined) fail(`${where}.${key} は community のツールにだけ書けます`);
   }
   for (const key of ['href', 'thumb']) {
     validateLocalFile(tool[key], `${where}.${key}`);

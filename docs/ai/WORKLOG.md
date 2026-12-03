@@ -39,6 +39,42 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-03 サポーター仲間のツールにも画面のサムネイルを載せる（同じ下書きPR）
+
+### 変更ファイル
+
+- `public/assets/thumbs/stadium-seat-guide.webp`（25.0KB）、`public/assets/thumbs/sanga-chant.webp`（15.4KB）。どちらも 344×704
+- `public/data/tools.json`（2件に `thumb` と `thumbAlt`）、`public/index.html`（生成）、`public/assets/index.css`（5:2 をやめ、バッジと矢印に `z-index`）、`public/assets/index-page.js`（`alt`）
+- `tools/build-seo.mjs`（community だけ `alt` に `thumbAlt`）、`tools/validate-tools.js`（community も `thumb` 必須、`thumbAlt` 必須）
+- `docs/site-index.md`、`docs/ui-prototype-workflow.md`、`PROJECT_CONTEXT.md`、`docs/ai/screenshots/2026-12-03-community-tools/`（5枚を撮り直し）
+
+### 変更内容
+
+依頼者の判断（「キャプチャ有りのリンクの方がいい」）で、色面だけだった2件を、現役と同じ「色面（4/3）＋スマホ画面」にした。
+撮影は 430×880・密度2・`ja-JP`・`Asia/Tokyo` で公開ページを開き、ブラウザの canvas で WebP 344×704・品質0.82 にした。初期状態のまま。
+
+- 座席案内メーカー: 見本の案内 `.preview`（先頭から2051px）の12px上まで送って撮った（ジェフ千葉戦・N7ブロック）
+- チャント練習: ページ先頭。YouTube 系ホストへのリクエストを止め、`section.video` を撮影時だけ `display: none`。動画フレームも黒枠も写っていない
+- 両方とも、解析の送信（Cloudflare のビーコン、`/hit`）を止めて撮った
+
+### 確認結果
+
+- `npm run check` が成功。community の `thumb` を消す・`thumbAlt` を消す・`thumb` を外部URLにする・live に `thumbAlt` を書く、でそれぞれ `validate-tools.js` が落ちることを確かめて戻した
+- Chromium（ローカル配信）: 幅320・390・1366で横溢れなし（ナビ・カード・運営者の右端がビューポート内）、コンソールエラーなし。
+  色面は4/3、バッジは画像より前。JavaScript 無効でも画像（alt 付き）・バッジ・運営者リンクが見える。事前出力を外した組み立てでも community の `alt` が出て、現役・ARCHIVE は `alt=""` のまま
+
+### 未確認項目
+
+iPhone Safari 等の実機表示。本人の確認（キャプチャを含む）。
+
+### 残課題
+
+相手サイトの見た目が変わったら撮り直す。マージと本番反映は依頼者の明示のあと。
+
+### 人間が確認すべき点
+
+撮った位置（座席案内メーカーは見本の案内、チャント練習は動画欄を隠した先頭）を本人が了承するか。
+
 ## 2026-12-03 サポーター仲間のツールを入口に載せる（下書き・本人確認前）
 
 ### 変更ファイル

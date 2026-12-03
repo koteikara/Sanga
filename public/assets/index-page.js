@@ -11,8 +11,8 @@
 // 順で試す。squad-builder.js と同じ方式。
 // ?v= は tools/asset-versions.mjs が tools.json の内容ハッシュへ書き換える。
 const DATA_CANDIDATES = [
-  "/data/tools.json?v=817cb7f2",
-  "data/tools.json?v=817cb7f2",
+  "/data/tools.json?v=82924e7c",
+  "data/tools.json?v=82924e7c",
 ];
 
 async function loadTools() {
@@ -45,7 +45,7 @@ function visuallyHidden(text) {
   return span;
 }
 
-// サポーター仲間のツール（section: "community"）の色面に置く矢印。相手サイトの画面やロゴは使わない
+// サポーター仲間のツール（section: "community"）の色面に置く、こちらで描いた矢印。相手サイトのロゴは使わない
 function externalMark() {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -90,8 +90,9 @@ function buildWork(tool, index) {
     img.decoding = "async";
     img.width = 344;
     img.height = 704;
-    // 隣のツール名がそのまま説明になるので、画像側は装飾として扱う
-    img.alt = "";
+    // 現役・ARCHIVE は隣のツール名がそのまま説明になるので、画像側は装飾として扱う。
+    // community は別の人のサイトの画面なので、tools.json の thumbAlt で何の画面かを伝える
+    img.alt = external ? tool.thumbAlt ?? "" : "";
     thumb.append(img);
   }
   link.append(thumb);
