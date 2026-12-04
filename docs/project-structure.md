@@ -7,7 +7,7 @@
 | ページ | HTML | 実装 | データ |
 | --- | --- | --- | --- |
 | 年間スケジュール | `public/sanga202627season.html` | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/app.js` | `public/data/matches.json`（53件） |
-| 予想スカッド | `public/squad.html` | `public/assets/squad.css`、`public/assets/topbar.css`、`public/assets/squad-builder.js`、`public/assets/squad-formations.js`、`public/assets/squad-tile-offsets.js` | `public/data/players.json`（39件）、`matches.json` |
+| 予想スカッド | `public/squad.html` | `public/assets/squad.css`、`public/assets/topbar.css`、`public/assets/squad-builder.js`、`public/assets/squad-formations.js`、`public/assets/squad-tile-offsets.js` | `public/data/players.json`（43件）、`matches.json` |
 | 過密日程カレンダー | `public/calendar.html` | `public/assets/calendar.css`、`public/assets/topbar.css`、`public/assets/calendar.js`、`index-nebula.js`（背景） | `public/data/matches.json`（年間スケジュールと共有） |
 | SUPPORTER TIMELINE | `public/timeline.html` | `public/assets/timeline.css`、`public/assets/topbar.css`、`public/assets/timeline.js`、`index-nebula.js`（背景） | `public/data/calendar-events.json`（生成物）、`benefit-tickets.json`、`matches.json` |
 | アウェイ遠征ガイド | `public/away.html` | `public/assets/away.css`、`public/assets/topbar.css`、`public/assets/away-guide.js` | `public/data/away-guide.json`、`public/data/hotels/*.json`、`public/data/affiliates.json` |
@@ -59,7 +59,7 @@
 | 対象 | 正本・保存先 | 注意 |
 | --- | --- | --- |
 | 日程 | `public/data/matches.json` | 53件。IDはLocalStorage状態と関係する |
-| 選手 | `public/data/players.json` | 39件 |
+| 選手 | `public/data/players.json` | 43件（マスコット2件を含む。2026-12-04時点） |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |

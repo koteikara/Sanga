@@ -21,7 +21,7 @@ const http = require("http");
 const DEFAULT_DIR = "public/assets/players";
 
 /** 数字の字形を取り出す元にするタイル。1桁ずつ確実に取れるものを選ぶ */
-const DIGIT_SOURCES = ["1", "2", "5", "6", "7", "8", "9", "10", "40"];
+const DIGIT_SOURCES = ["1", "2", "5", "6", "7", "8", "9", "10", "40", "93"];
 
 /** 名前の字形の取得元。players.json の nameEn とタイルの表記が一致する前提で読む */
 const PLAYERS_JSON = "public/data/players.json";
@@ -252,20 +252,29 @@ async function main() {
         g.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
         g.fillRect(0, 0, W, H);
 
-        // 数字を並べる。高さを揃え、字間は字形の幅から決める
-        const targetH = Math.round(H * 0.53);
-        const parts = want.map((d) => {
-          const gl = atlas[d];
-          const scale = targetH / gl.h;
-          return { gl, w: Math.round(gl.w * scale), h: targetH };
-        });
-        const gap = Math.round(W * 0.012);
-        const totalW = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1);
+        // 数字を並べる。タイルの寸法はどれも同じなので、拡縮せず原寸のまま置く。
+        // 以前は高さを H*0.53（92px）に縮め、字間も W*0.012（2px）にしていたため、
+        // 公式由来のタイル（数字の高さ約100px、字間10〜12px）より小さく詰まって見えた。
+        // 字間は公式の2桁タイル（23・25・26・29・40・77 は10〜12px）の実測に合わせる。
+        // 「1」の隣だけは公式でも広い（14・21・31 で14px、10〜19 で14〜16px）ので、別の値にする。
+        const parts = want.map((d) => ({ d, gl: atlas[d], w: atlas[d].w, h: atlas[d].h }));
+        const gapAfter = (i) =>
+          parts[i].d === "1" || parts[i + 1].d === "1" ? Math.round(W * 0.08) : Math.round(W * 0.062);
+        const gaps = parts.slice(0, -1).map((_, i) => gapAfter(i));
+        const totalW = parts.reduce((a, p) => a + p.w, 0) + gaps.reduce((a, b) => a + b, 0);
         let x = Math.round((W - totalW) / 2);
-        const y = Math.round(H * 0.10);
-        parts.forEach((p) => {
-          g.drawImage(p.gl.img, p.gl.x, p.gl.y, p.gl.w, p.gl.h, x, y, p.w, p.h);
-          x += p.w + gap;
+        // 下端を、元のタイルでの位置にそろえる
+        const bottom = Math.max(...parts.map((p) => p.gl.y + p.gl.h));
+        // 字形は明るい画素だけで切り出しているので、周りの濃い縁取り（約3px）が欠ける。
+        // 余白を付けて切り出し、縁取りごと写す。余白は字間の半分より小さくする。
+        const pad = 4;
+        parts.forEach((p, i) => {
+          g.drawImage(
+            p.gl.img,
+            p.gl.x - pad, p.gl.y - pad, p.gl.w + pad * 2, p.gl.h + pad * 2,
+            x - pad, bottom - p.h - pad, p.w + pad * 2, p.h + pad * 2
+          );
+          x += p.w + (gaps[i] || 0);
         });
 
         // 名前。既存タイルから同じ文字を切り出して並べる

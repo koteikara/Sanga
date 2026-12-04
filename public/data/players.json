@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-09-18",
+  "updatedAt": "2026-12-04",
   "source": "京都サンガF.C. 公式サイト",
   "players": [
     {
@@ -263,6 +263,19 @@
       "statusUntil": ""
     },
     {
+      "number": "27",
+      "nameEn": "UEDA",
+      "nameJa": "植田 悠太",
+      "nameKana": "うえだ ゆうた",
+      "nameShort": "植田",
+      "position": "DF",
+      "nationality": "jp",
+      "image": "",
+      "isMascot": false,
+      "status": "active",
+      "statusUntil": ""
+    },
+    {
       "number": "29",
       "nameEn": "KOU",
       "nameJa": "酒井 滉生",
@@ -295,6 +308,19 @@
       "nameKana": "",
       "nameShort": "齊藤",
       "position": "MF",
+      "nationality": "jp",
+      "image": "",
+      "isMascot": false,
+      "status": "active",
+      "statusUntil": ""
+    },
+    {
+      "number": "33",
+      "nameEn": "YAMAMOTO",
+      "nameJa": "山本 楓大",
+      "nameKana": "やまもと そうた",
+      "nameShort": "山本",
+      "position": "DF",
       "nationality": "jp",
       "image": "",
       "isMascot": false,
@@ -347,6 +373,19 @@
       "nameKana": "",
       "nameShort": "石田",
       "position": "DF",
+      "nationality": "jp",
+      "image": "",
+      "isMascot": false,
+      "status": "active",
+      "statusUntil": ""
+    },
+    {
+      "number": "41",
+      "nameEn": "TATSUKAWA",
+      "nameJa": "立川 遼翔",
+      "nameKana": "たつかわ はると",
+      "nameShort": "立川",
+      "position": "MF",
       "nationality": "jp",
       "image": "",
       "isMascot": false,

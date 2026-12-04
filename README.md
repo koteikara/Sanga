@@ -14,7 +14,7 @@
 確認基準日: 2026-08-26
 
 - 年間スケジュールは `public/data/matches.json` の57試合を表示します。
-- 予想スカッドは `public/data/players.json` の39件を使い、9:16のPNGをブラウザ内で生成します。
+- 予想スカッドは `public/data/players.json` の43件を使い、9:16のPNGをブラウザ内で生成します。
 - `public/data/hotel-index.json` と `tools/hotels/` はホテル候補連携の基盤ですが、実データ公開と画面表示は未実装です。
 - `experiments/` は公開前の検証用、`public/` は本番公開物の正本です。
 - GitHub Pagesは本番反映前の確認環境です。
