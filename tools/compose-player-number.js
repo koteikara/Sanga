@@ -252,19 +252,25 @@ async function main() {
         g.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
         g.fillRect(0, 0, W, H);
 
-        // 数字を並べる。高さを揃え、字間は字形の幅から決める
-        const targetH = Math.round(H * 0.53);
-        const parts = want.map((d) => {
-          const gl = atlas[d];
-          const scale = targetH / gl.h;
-          return { gl, w: Math.round(gl.w * scale), h: targetH };
-        });
-        const gap = Math.round(W * 0.012);
+        // 数字を並べる。タイルの寸法はどれも同じなので、拡縮せず原寸のまま置く。
+        // 以前は高さを H*0.53（92px）に縮め、字間も W*0.012（2px）にしていたため、
+        // 公式由来のタイル（数字の高さ約100px、字間10〜12px）より小さく詰まって見えた。
+        // 字間は公式の2桁タイル（23・25・26・29・40・77）の実測に合わせる。
+        const parts = want.map((d) => ({ gl: atlas[d], w: atlas[d].w, h: atlas[d].h }));
+        const gap = Math.round(W * 0.062);
         const totalW = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1);
         let x = Math.round((W - totalW) / 2);
-        const y = Math.round(H * 0.10);
+        // 下端を、元のタイルでの位置にそろえる
+        const bottom = Math.max(...parts.map((p) => p.gl.y + p.gl.h));
+        // 字形は明るい画素だけで切り出しているので、周りの濃い縁取り（約3px）が欠ける。
+        // 余白を付けて切り出し、縁取りごと写す。余白は字間の半分より小さくする。
+        const pad = 4;
         parts.forEach((p) => {
-          g.drawImage(p.gl.img, p.gl.x, p.gl.y, p.gl.w, p.gl.h, x, y, p.w, p.h);
+          g.drawImage(
+            p.gl.img,
+            p.gl.x - pad, p.gl.y - pad, p.gl.w + pad * 2, p.gl.h + pad * 2,
+            x - pad, bottom - p.h - pad, p.w + pad * 2, p.h + pad * 2
+          );
           x += p.w + gap;
         });
 
