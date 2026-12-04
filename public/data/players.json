@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-09-18",
+  "updatedAt": "2026-12-04",
   "source": "京都サンガF.C. 公式サイト",
   "players": [
     {
@@ -255,6 +255,19 @@
       "nameJa": "加藤 蓮",
       "nameKana": "",
       "nameShort": "加藤蓮",
+      "position": "DF",
+      "nationality": "jp",
+      "image": "",
+      "isMascot": false,
+      "status": "active",
+      "statusUntil": ""
+    },
+    {
+      "number": "27",
+      "nameEn": "UEDA",
+      "nameJa": "植田 悠太",
+      "nameKana": "",
+      "nameShort": "植田",
       "position": "DF",
       "nationality": "jp",
       "image": "",
