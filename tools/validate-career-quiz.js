@@ -34,6 +34,13 @@ const SANGA_MARKS = ['京都サンガ', '京都パープルサンガ', 'パー�
 const HOME_CLUB = '京都';
 const LOAN_SUFFIX = '（期限付き）';
 
+// 学校名の表記（docs/career-quiz.md の「学校名の表記」）。値は CSV で直してから JSON を作り直す。
+// ここでは戻りだけを落とす。中学・小学の市立・区立・町立は公式の校名なので見ない。
+const SCHOOL_LONG_FORM = '高等学校';
+const HIGH_FORBIDDEN_PREFIXES = ['県立', '府立', '都立', '道立', '私立'];
+// 高校段で「市立」を残すのは、通称としてよく使うこの3校だけ（完全一致）。
+const HIGH_ALLOWED_CITY_SCHOOLS = ['市立船橋高校', '市立浦和高校', '市立西宮高校'];
+
 // クイズの公開ファイルから参照してはいけないもの。スカッド用の選手データと画像を、
 // クイズに混ぜないための検査。
 const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/', 'assets/thumbs/', 'assets/squad/'];
@@ -189,6 +196,35 @@ function proTier(schoolStages) {
 }
 
 // ── 選手 1 人の検査 ───────────────────────────────────────
+
+// 学校段の表記の戻りを探す。stages.pro は見ない。
+// 高校段は「→」で分け、末尾の全角括弧があればその中（学校名）、無ければ要素全体を見る。
+function schoolNameProblems(stages, where, errors) {
+  for (const key of SCHOOL_STAGE_KEYS) {
+    const value = stages[key];
+    if (typeof value !== 'string') continue;
+    if (value.includes(SCHOOL_LONG_FORM)) {
+      errors.push(`${where}: stages.${key} に「${SCHOOL_LONG_FORM}」が残っています（「高校」にそろえます）: ${JSON.stringify(value)}`);
+    }
+  }
+  if (typeof stages.high !== 'string') return;
+  for (const raw of stages.high.split('→')) {
+    const element = raw.trim();
+    const { school } = splitTrailingParens(element);
+    const name = school !== '' ? school : element;
+    const prefix = HIGH_FORBIDDEN_PREFIXES.find((word) => name.includes(word));
+    if (prefix) {
+      errors.push(`${where}: stages.high の「${name}」に「${prefix}」が残っています（県立・府立・都立・道立・私立は外します）。`);
+    }
+    if (name.includes('市立') && !HIGH_ALLOWED_CITY_SCHOOLS.includes(name)) {
+      errors.push(`${where}: stages.high の「${name}」に「市立」があります（残すのは ${HIGH_ALLOWED_CITY_SCHOOLS.join('・')} だけです）。`);
+    }
+    // 略称の戻り。クラブ名は「高」で終わらないので、要素ごとに区別せずに見る。
+    if (name.endsWith('高')) {
+      errors.push(`${where}: stages.high の「${name}」が略称の「高」で終わっています（「高校」にそろえます）。`);
+    }
+  }
+}
 
 function findForbiddenText(value, trail, errors) {
   if (typeof value === 'string') {
@@ -359,6 +395,8 @@ function validatePlayer(player, index, seenIds, errors) {
       errors.push(`${where}: stages.${key} に、答えの名前から中点を抜いた「${plainName}」が入っています。`);
     }
   }
+
+  schoolNameProblems(player.stages, where, errors);
 
   // eligible は、stages から計算し直した値と一致すること。
   const eligible = player.eligible;
