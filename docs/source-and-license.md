@@ -1,6 +1,6 @@
 # 出典・ライセンス管理
 
-確認基準日: 2026-08-21（そのあとに足した行は、行の中に確認日を書いています。最新の追加は 2026-12-05 の「キャリアサンガの選手データ」）
+確認基準日: 2026-08-21（そのあとに足した行は、行の中に確認日を書いています。最新の追加は 2026-12-05 の「フォント」（Career Path SANGA の Shippori Mincho・JetBrains Mono））
 
 ## 目的
 
@@ -18,7 +18,7 @@
 | 祝日データ | `public/assets/calendar.js` の `HOLIDAYS`（35件） | 内閣府「国民の祝日について」令和8年（2026年）・令和9年（2027年）を2026-09-08に確認して書き写したもの。出典 https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html 、機械可読版 https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv 。取り込んだのは祝日法（昭和23年法律第178号）が定める日付そのもので、ページの文章・画像は含まない。内閣府サイトの利用条件ページは確認基準日時点で所在を確認できておらず、利用条件は未確認 |
 | クラブカラー | 入口の `--purple-base` ほか（下の「クラブカラー」） | Jリーグ公式ブランドガイド 2026/27 の京都サンガF.C. Primary `#72246C`。2026-11-13に色の数値だけを確認。ロゴとグラデーション画像は置いていない。利用条件は未確認 |
 | 選手データ | `public/data/players.json`、`docs/sheets/players.csv` | 公式サイトを参照して手入力。公式ページの具体的URLと確認日が未記録 |
-| キャリアサンガの選手データ | `public/data/career-quiz.json` | Wikidata（CC0）を土台に、公表済みの事実を手で確認したもの。公式の文章・写真は含まない。出典 URL・確認状況は非公開の作業メモにある。入っているのは 297 人の名前・ポジション・在籍した学校やクラブの名前と順番だけで、文章は無い（2026-12-05 追加。データの基準日は 2026-12-04）。一部の経歴は日本語版ウィキペディアか Wikidata にだけ出ていて、ほかの出典で確かめきれていない。その経歴にはデータの中で印を付けている（`wikiOnly`、`proWikiOnly`）。予想スカッドの `players.json` とは別のデータで、突き合わせていない。形と検査は `docs/career-quiz.md` |
+| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | Wikidata（CC0）を土台に、公表済みの事実を手で確認したもの。公式の文章・写真は含まない。出典 URL・確認状況は非公開の作業メモにある。入っているのは 297 人の名前・ポジション・在籍した学校やクラブの名前と順番だけで、文章は無い（2026-12-05 追加。データの基準日は 2026-12-04）。一部の経歴は日本語版ウィキペディアか Wikidata にだけ出ていて、ほかの出典で確かめきれていない。その経歴にはデータの中で印を付けている（`wikiOnly`、`proWikiOnly`）。予想スカッドの `players.json` とは別のデータで、突き合わせていない。形と検査は `docs/career-quiz.md` |
 | 対戦相手ロゴ | `public/assets/logos/` 10件 | `docs/sources/` の画像を複製して配置。元ページURLと利用許諾が未確認 |
 | 背番号タイル | `public/assets/players/` 39件 | `docs/sources/players-numbers.jpeg` から切り出した加工物。元ページURLと利用許諾が未確認 |
 | スカッド見出し | `public/assets/squad/` 7件 | リポジトリ内のHTML/CSSから生成。生成元は `experiments/squad-builder/assets/*-source.html`。8番目の「シンプル」は画像を使わず文字で表示 |
@@ -30,7 +30,7 @@
 | ホーム観戦ガイドの写真（Wikimedia Commons） | `public/data/home-guide.json` の `spots[].photo`、`specialties[].photo` | Wikimedia Commons の写真6点を、Wikimedia のサーバーの960px縮小画像で読み込む（リポジトリには置かない）。写真の下に作者・利用条件・Commons のファイルページを出す。CC0: 鍬山神社（Saigen Jiro）、穴太寺（Kuroshiononeko）。CC BY 4.0: 湯の花温泉（ブルーノ・プラス）。CC BY-SA 4.0: 亀岡市文化資料館（さかおり）、丹山酒造（Asturio Cantabrio、名物の欄）。CC BY-SA 3.0: 丹波亀山城跡（kamoseiro）。スタジアム・保津川下り・トロッコ・出雲大神宮は2026-10-16に かめコレ の写真へ差し替えた。名物の紹介文は亀岡市・京都府の公開情報を確認して自分の言葉で書いた。2026-10-16確認 |
 | ホーム観戦ガイドの宿の写真 | `featured_hotels[].image_urls` | 楽天トラベルの画像（img.travel.rakuten.co.jp）を直接読む。複製しない出典は同ファイルの `meta.sources` |
 | 画像生成ライブラリ | `modern-screenshot` 4.6.5、`html-to-image` 1.11.11 | いずれもMIT License。前者はライセンス全文と取得記録を同梱、後者は検証ページからCDN読込 |
-| フォント | CSS・生成元HTMLのfont-family指定 | システムフォントのみ。フォントファイルの同梱なし |
+| フォント | `public/assets/dm-serif-display-latin.woff2`、`public/assets/fonts/` | 本文は端末のシステムフォント。同梱は3書体で、どれも SIL Open Font License 1.1。DM Serif Display（latin。SUPPORTER TIMELINE の題）、Shippori Mincho SemiBold（見出しの字だけのサブセット）と JetBrains Mono Medium・Bold（英数字だけ）は Career Path SANGA のページだけが読む（2026-12-05 追加。取得元 google/fonts と JetBrains/JetBrainsMono、2026-12-05 取得）。ライセンス全文はフォントの隣の `*-OFL.txt`。版・取得元・加工は `THIRD_PARTY_NOTICES.md` の「フォント」。Google Fonts などの配信からは読まない |
 | プロジェクト独自部分 | リポジトリ全体 | ルート `LICENSE` なし。第三者への包括的な利用許諾は未設定 |
 
 ## acl-md8 の会場（2026-11-24）

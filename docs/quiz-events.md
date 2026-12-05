@@ -11,10 +11,10 @@ Cloudflare Workers Analytics Engine に数える仕組みの現行仕様です�
 | --- | --- |
 | 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」） |
 | データセット `sanga_quiz_events` | ある（Kou がダッシュボードで Analytics Engine を有効にし、「Create Dataset」で作った）。入っているのは確かめの1行だけ（2026-12-05 20:47:27 JST、`runId` 10000）。本物の回答は0件 |
-| 送信ヘルパー `public/assets/quiz-events.js` | ある。**どのページもまだ読まない**。読むのはクイズのページ（Q3、`career-quiz.html`）だけ |
-| `quiz_answered` / `quiz_share_clicked`（v1） | 受け口とヘルパーがある。送るのはクイズのページができてから（Q3） |
+| 送信ヘルパー `public/assets/quiz-events.js` | ある。読むのはクイズのページ `career-quiz.html`（Career Path SANGA）だけ。本番に出るのはサイトのデプロイのあとで、それまで本物の送信は無い |
+| `quiz_answered` / `quiz_share_clicked`（v1） | クイズのページ（Q3）が呼ぶ。答えたとき・スキップしたときに `quiz_answered`、結果画面の X・LINE・端末の共有・コピーで `quiz_share_clicked`。結果の画像のモーダル（2026-12-05）は、新しい種類を足さずに `native`（`navigator.share` で画像を渡したとき）と `x`（PC で画像を保存して X を開いたとき）を送る。画像のダウンロードとモーダルを開くだけでは送らない |
 | `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から |
-| プライバシーポリシー | `public/privacy.html`「1-2. クイズの回答の集計」と、表の「Cloudflare（Workers Analytics Engine）」の行。クイズのページが無いあいだは「準備中。公開するまで記録しない」と書く |
+| プライバシーポリシー | `public/privacy.html`「1-2. クイズの回答の集計」と、表の「Cloudflare（Workers Analytics Engine）」の行。クイズのページ（Q3）で「準備中」の一文を外し、クイズの名前（Career Path SANGA）とページ（`career-quiz.html`）を書いた。結果の画像はブラウザの中で作り、どこへも送らないことを「1-2」の最後の 1 文に書いた（2026-12-05。画像は計測でもない）。最終更新日はデプロイする日に直す |
 | 集計（Cifra） | SQL の例だけ（下の「集計の読み方」）。集計を自動で回す仕組み、統計ファイルの更新は作っていない |
 
 ## 索引
@@ -121,7 +121,7 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 - 同じ回の同じ問題を2回数えない（送信ヘルパーの重複除外のキーが `quiz` + `runId` + `q`）。
 - 「もう一度遊ぶ」の2回目の1問目を、1回目の1問目と取り違えて落とさない。
 
-`runId` を増やすのは画面の側（Q3）です。`public/assets/career-quiz-core.js` はイベントを送らず、`runId` も持ちません。
+`runId` を増やすのは画面の側（`public/assets/career-quiz.js`）です。ページを開いたときに 1 で、「もう一度遊ぶ」を押すたびに 1 増やします。確かめの送信が使う 10000 には届かせず、9999 の回のあとに「もう一度遊ぶ」を押したら、そのページではもう `quiz_answered` を送りません（遊ぶことはできる。ページを開き直せば 1 に戻る）。`public/assets/career-quiz-core.js` はイベントを送らず、`runId` も持ちません。
 
 ## 行への割り当て
 
@@ -177,9 +177,9 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 - 値は受け口と同じ規則で確かめ、だめなら送らない。`difficulty` が `undefined` か `null` なら、本文に `difficulty` を入れない（今のチームなど）。
 - 呼び出し側が余分な欄を渡しても、本文には決まった欄しか入れない。ID・時刻・URL・画面の大きさは付けない。
 - 重複の記録はページの中のメモリ（`Set` / `Map`）だけで、保存しない。sendBeacon が受け付けなかった（`false`）ときは記録せず、次の呼び出しで送り直せる。
-- 識別子 `career-quiz` は仮です。呼び出し側（Q3）が `quiz` に渡します。
+- 識別子は `career-quiz` です。クイズの名前が Career Path SANGA に決まったあとも変えません（2026-12-05）。呼び出し側（`public/assets/career-quiz.js`）が `quiz` に渡します。
 
-このファイルを読んでよいのはクイズのページ（`career-quiz.html`）だけで、`tools/check-static-assets.mjs` がほかのページから読んでいれば落とします（いまはどのページも読まない）。
+このファイルを読んでよいのはクイズのページ（`career-quiz.html`）だけで、`tools/check-static-assets.mjs` がほかのページから読んでいれば落とします（2026-12-05 から `career-quiz.html` が読む）。
 
 ## 集計の読み方
 
@@ -252,7 +252,7 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 
 ### 読むときの注意
 
-- データセットは 2026-12-05 からあり、`SHOW TABLES` に出ます。クイズのページが送り始める（Q3）までは確かめの1行だけで、本物の回答は0件です。その間の週は「計測開始前」と書きます。
+- データセットは 2026-12-05 からあり、`SHOW TABLES` に出ます。クイズのページが本番に出て送り始めるまでは確かめの1行だけで、本物の回答は0件です。その間の週は「計測開始前」と書きます。
 - 確かめの1行が入った週に、回答数の表で `q` 100 の `skip` が1件出ていたら、`double2 < 10000` が抜けています。
 - 1回の週報のクエリは数回で、Free の読み取り（1日1万回）に対して十分小さい。
 - 保持は3か月で、後から遡れません。週報に数字を残します。
@@ -278,7 +278,6 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 仮の値（決まったら直す）:
 
 - 1回の問題数の上限 `MAX_QUESTION` = 100（Worker の vars と、送信ヘルパーの定数）。
-- クイズの識別子 `career-quiz`（名前は未定）。変えるときは `ALLOWED_QUIZZES` と呼び出し側を直す。過去の行の `blob2` は古い識別子のまま残るので、切り替えた日をこの文書に書く。
 
 未確認（どちらでも動くように書いてある）:
 

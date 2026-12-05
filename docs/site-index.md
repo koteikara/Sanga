@@ -12,7 +12,7 @@
 2026-11-16に、ホーム観戦ガイドの英語版・韓国語版へ、訪日客向けの公式チケットリンクを2つ足しました（「情報構造」）。入口のカードは増やしていません。
 2026-12-03に、現役のグリッドと ARCHIVE のあいだへ「サポーター仲間のツール」（`#community`）を足しました。別のサポーター（@sangasupporter）が運営する外部サイト2件への案内で、`tools.json` の `section` に3つ目の値 `community` を足しています（「情報構造」「`tools.json` のスキーマ」「検証」）。同じ日に、依頼者の判断でこの2件にも現役と同じ画面のサムネイルを載せました（当初は色面だけ）。
 2026-12-05に、入口ページの ABOUT とフッターへ「お問い合わせ（Google フォーム）」と「プライバシーポリシー」のリンクを足し、`public/privacy.html` を作りました。フォームの URL は `tools/site-links.json` の1か所にだけ書き、`tools/build-seo.mjs` が HTML へ入れます（「お問い合わせとプライバシーポリシー」）。入口のカード（`tools.json`）は増やしていません。
-同じ日に、クイズの計測の受け口（Cloudflare Worker）と送信ヘルパー `public/assets/quiz-events.js` を足し、`privacy.html` に「1-2. クイズの回答の集計」を足しました（「アクセス解析」）。ヘルパーはまだどのページも読みません。Worker は同じ日の夜にデプロイし、確かめの1行だけを書きました（`docs/workers.md`）。
+同じ日に、クイズの計測の受け口（Cloudflare Worker）と送信ヘルパー `public/assets/quiz-events.js` を足し、`privacy.html` に「1-2. クイズの回答の集計」を足しました（「アクセス解析」）。Worker は同じ日の夜にデプロイし、確かめの1行だけを書きました（`docs/workers.md`）。さらに同じ日に、クイズのページ `career-quiz.html`（Career Path SANGA）を足し、ヘルパーを読むのはこのページだけです。同じ日の夜に、このページを白いカードの見た目に作り直し、結果をブラウザの中で画像にして共有できるようにしました（画像を描く `public/assets/career-quiz-share-image.js` も、読むのはこのページだけ）。入口のカード・`PAGES`・sitemap にはまだ載せていません（`noindex`。`docs/career-quiz.md`）。
 以降の見た目変更は、これまでどおりプロトタイプで確認してから入れます（`docs/ui-prototype-workflow.md`）。ただし2026-12-03のサポーター仲間のツールは例外です（「サポーター仲間のツール」）。
 
 ## 索引
@@ -78,6 +78,7 @@
 | `sanga_slides.html` | `assets/topbar.css` | X | `index.html` |
 | `TradePost/index-v1.html` | `../assets/topbar.css` | X | `../index.html` |
 | `privacy.html` | `assets/topbar.css` | X | `index.html` |
+| `career-quiz.html` | `assets/topbar.css` | X | `index.html` |
 
 `index.html` は読み込みません。入口ページのバーは `assets/index.css` に自前で持っており、
 ページ内アンカー（TOOLS / ARCHIVE / ABOUT）と背景の動きを止めるボタンを持つ点が違います。
@@ -261,10 +262,10 @@ TOOLBOX のページに Google のスクリプト・`iframe`・フォントな�
 ### プライバシーポリシー（`public/privacy.html`）
 
 - **書くのは、本番に出た時点で実際に動いているものだけ。** 外部への送り先や、集める情報を足し引きする PR では、このページも同じ PR で直す。
-- 2026-12-05時点の中身: アクセス解析（Cloudflare Web Analytics）、クイズの回答の集計（Cloudflare Workers Analytics Engine。準備中）、お問い合わせ（Google フォーム）、提携リンクと画像（楽天トラベル、A8.net）、地図と写真（OpenStreetMap、Wikimedia Commons）、ブラウザに保存する情報（localStorage）、外部へ送られる情報の一覧、変更。運営者表記は「Tesaguri」。
+- 2026-12-05時点の中身: アクセス解析（Cloudflare Web Analytics）、クイズの回答の集計（Cloudflare Workers Analytics Engine。クイズ「Career Path SANGA」のページ）、お問い合わせ（Google フォーム）、提携リンクと画像（楽天トラベル、A8.net）、地図と写真（OpenStreetMap、Wikimedia Commons）、ブラウザに保存する情報（localStorage）、外部へ送られる情報の一覧、変更。運営者表記は「Tesaguri」。
 - 最終更新日は**デプロイする日（Asia/Tokyo）**にする。決まるまでは `［未定: …］` の文字で置き、`tools/check-static-assets.mjs` が `public/` の HTML に `［未定` が残っていれば落とす（「privacy.html の最終更新日が未定のまま」）。デプロイを頼まれたら、その日の日付に置き換えて `node tools/build-seo.mjs` を実行し、`npm run check` を通し、`rg "［未定" public` が0件になったことを確かめてからマージ・デプロイする。
 - 「3-2. 地図と写真」の送り先は、OpenStreetMap（`www.openstreetmap.org` の埋め込みと、そこから読む `tile.openstreetmap.org` の地図画像）と Wikimedia Commons（`upload.wikimedia.org`、ホーム観戦ガイドの観光スポットと名産の写真6枚。2026-12-05時点）。
-- 計測の節「1-2. クイズの回答の集計（Cloudflare Workers Analytics Engine）」と、「5.」の表の「Cloudflare（Workers Analytics Engine）」の行を足した（2026-12-05）。記録する項目、記録しないもの、送り先（`sanga-quiz-events.koteikara.workers.dev`）、保持3か月を書いている。クイズのページが無いあいだは「クイズのページは準備中です。公開するまで、この記録は行いません。」の一文を残し、クイズのページを出す PR（Q3）で外す。`quiz_finished`（1回の合計点など）の項目は Q4 で足す。「1. アクセス解析」の文面は変えない。
+- 計測の節「1-2. クイズの回答の集計（Cloudflare Workers Analytics Engine）」と、「5.」の表の「Cloudflare（Workers Analytics Engine）」の行を足した（2026-12-05）。記録する項目、記録しないもの、送り先（`sanga-quiz-events.koteikara.workers.dev`）、保持3か月を書いている。クイズのページが無いあいだは「準備中」の一文を置いていたが、クイズのページを出す PR（Q3、2026-12-05）で外し、クイズの名前（Career Path SANGA）とページ（`career-quiz.html`）を書いた。同じ日に、「1-2」の最後へ「結果の画像は、お使いのブラウザ（端末）の中で作り、このサイトや外部のサーバーへは送りません。」の 1 文を足した（結果の画像のシェア）。`quiz_finished`（1回の合計点など）の項目は Q4 で足す。「1. アクセス解析」の文面は変えない。
 - 形は既存の読み物のページ（`timeline-calendar.html`）に合わせ、暗い地に白い紙の面で本文を置く。CSS は `assets/privacy.css` だけで、`timeline.css` は読まない。スクリプトは `assets/analytics.js`（全ページ共通）だけ。
 - `tools/build-seo.mjs` の `PAGES` に載せている（OGP は共通画像、`priority` 0.3）。入口のカードには載せない。
 
@@ -493,7 +494,8 @@ Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない
 * `index.html` が `privacy.html` と `data-site-link="contact-form"` を持つこと。`privacy.html` が `assets/privacy.css`・`assets/topbar.css`・`assets/analytics.js`・`index.html`・`data-site-link="contact-form"` を持つこと（2026-12-05）。
 * `public/` のどのページも Google の配信元から読み込まないこと（2026-12-05。「お問い合わせとプライバシーポリシー」）。
 * `public/` のどの HTML にも `［未定` が残っていないこと（2026-12-05。いまは `privacy.html` の最終更新日）。
-* `assets/quiz-events.js`（クイズの計測）を読むページが、`career-quiz.html` 以外に無いこと（2026-12-05。いまはどのページも読まない。`docs/quiz-events.md`）。
+* `assets/quiz-events.js`（クイズの計測）と `assets/career-quiz-share-image.js`（クイズの結果の画像）を読むページが、`career-quiz.html` 以外に無いこと（2026-12-05。`docs/quiz-events.md`、`docs/career-quiz.md`）。
+* `career-quiz.html` が `assets/topbar.css`・`assets/career-quiz.css`・`assets/career-quiz-core.js`・`assets/career-quiz-share-image.js`・`assets/career-quiz.js`・`assets/quiz-events.js`・`assets/analytics.js`・`data-site-link="contact-form"`・`privacy.html`・`index.html` を持つこと。`assets/career-quiz.css` の括弧が閉じていること（2026-12-05。`docs/career-quiz.md`）。
 
 `npm run check:seo`（`check:static` から呼ぶ）は、`node tools/build-seo.mjs --check` で
 カード、`sitemap.xml`（`lastmod` を含む）、`robots.txt`、各ページの `og:image` / `og:image:alt` / `og:url` / canonical が生成結果と一致するか、`tools/seo-lastmod.json` の指紋がいまのページと一致するか、お問い合わせのリンクの `href` が `tools/site-links.json` と一致し、その URL が受け付ける形か（2026-12-05）を見ます。
@@ -522,7 +524,8 @@ Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない
 | `public/assets/thumbs/` | 各ツールのスクリーンショット（`community` の2枚はこちらで外部サイトを撮ったもの） |
 | `public/assets/avatar.webp` | 作り手のアイコン |
 | `public/assets/analytics.js` | アクセス解析。全公開ページから読む |
-| `public/assets/quiz-events.js` | クイズの計測の送信ヘルパー。読んでよいのはクイズのページだけで、いまはどのページも読まない（2026-12-05。`docs/quiz-events.md`） |
+| `public/assets/quiz-events.js` | クイズの計測の送信ヘルパー。読んでよいのはクイズのページ `career-quiz.html` だけ（2026-12-05。`docs/quiz-events.md`） |
+| `public/assets/career-quiz-share-image.js` | クイズの結果をブラウザの中で画像（PNG）にする部品。どこへも送らない。読んでよいのはクイズのページ `career-quiz.html` だけ（2026-12-05。`docs/career-quiz.md`） |
 | `public/assets/ogp/` | ページ別のOGP画像 |
 | `public/sitemap.xml` / `public/robots.txt` | 検索エンジン向け。`tools/build-seo.mjs` が生成 |
 | `public/privacy.html` / `public/assets/privacy.css` | プライバシーポリシー（2026-12-05） |

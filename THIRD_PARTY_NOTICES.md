@@ -1,6 +1,6 @@
 # Third-party notices
 
-確認基準日: 2026-08-21（three.js は2026-09-10、PyMuPDF は2026-10-07、焼き付けの道具は2026-10-09に追記）
+確認基準日: 2026-08-21（three.js は2026-09-10、PyMuPDF は2026-10-07、焼き付けの道具は2026-10-09、Career Path SANGA のフォントは2026-12-05に追記）
 
 この文書は、リポジトリで利用する第三者製ソフトウェアと、そのライセンス表示の所在を記録します。公式サイト由来の画像・データ等は `docs/source-and-license.md` を参照してください。
 
@@ -113,7 +113,7 @@
 
 ## フォント
 
-年間スケジュールと予想スカッドのCSS、画像生成元HTMLは、利用環境のシステムフォントを候補として指定しています。同梱しているフォントは次の1件です。
+年間スケジュールと予想スカッドのCSS、画像生成元HTMLは、利用環境のシステムフォントを候補として指定しています。同梱しているフォントは次の3件です。どれも Google Fonts などの配信からは読まず、`public/` に置いたファイルを読みます。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -131,6 +131,42 @@
 
 - `public/assets/dm-serif-display-OFL.txt`
 - `experiments/supporter-timeline/assets/dm-serif-display-OFL.txt`
+
+### Shippori Mincho
+
+| 項目 | 内容 |
+| --- | --- |
+| フォント | Shippori Mincho SemiBold（見出しの字だけのサブセット） |
+| 著作権表示 | Copyright 2021 The Shippori Mincho Project Authors (https://github.com/fontdasu/ShipporiMincho) |
+| ライセンス | SIL Open Font License 1.1 |
+| 上流 | https://github.com/fontdasu/ShipporiMincho 、配布元 https://github.com/google/fonts/tree/main/ofl/shipporimincho |
+| 版 | 3.110（`ShipporiMincho-SemiBold.ttf`。google/fonts の main から 2026-12-05 に取得） |
+| 加工 | `pyftsubset`（fontTools）で、英数字（U+0020〜U+007E）と、ページの見出しに出る日本語の字だけを残し、WOFF2 にした（約15KB）。字形は変えていない |
+
+利用箇所:
+
+- `public/assets/career-quiz.css`: `public/assets/fonts/shippori-mincho-semibold-subset.woff2` を `@font-face` で読み込む（Career Path SANGA の見出し）。結果の画像（`public/assets/career-quiz-share-image.js` がブラウザの中で描く PNG）のタイトルと副題にも、この書体で描く（2026-12-05）。
+
+ライセンス全文: `public/assets/fonts/shippori-mincho-OFL.txt`
+
+見出しの字を増やしたときは、サブセットを作り直します（手順は `docs/career-quiz.md` の「フォント」）。
+
+### JetBrains Mono
+
+| 項目 | 内容 |
+| --- | --- |
+| フォント | JetBrains Mono Medium・Bold（英数字だけのサブセット） |
+| 著作権表示 | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) |
+| ライセンス | SIL Open Font License 1.1 |
+| 上流 | https://github.com/JetBrains/JetBrainsMono |
+| 版 | 2.305（`fonts/webfonts/JetBrainsMono-Medium.woff2`・`JetBrainsMono-Bold.woff2`。master から 2026-12-05 に取得） |
+| 加工 | `pyftsubset` で英数字（U+0020〜U+007E）だけを残した（各約9KB）。字形は変えていない |
+
+利用箇所:
+
+- `public/assets/career-quiz.css`: `public/assets/fonts/jetbrains-mono-medium-latin.woff2`・`jetbrains-mono-bold-latin.woff2` を `@font-face` で読み込む（Career Path SANGA の点数・問題番号などの数字。結果の画像の点数と Q 番号にも使う）。
+
+ライセンス全文: `public/assets/fonts/jetbrains-mono-OFL.txt`
 
 フォントファイルを追加する場合は、配布可能なライセンスかを確認し、ライセンス文書と取得元を同じPRで追加します。
 

@@ -1,9 +1,10 @@
-// キャリアサンガ（仮称）の規則 public/assets/career-quiz-core.js のテスト。
+// Career Path SANGA（サンガ選手の経歴クイズ）の規則 public/assets/career-quiz-core.js のテスト。
 //
 // 使い方: node tools/check-career-quiz-core.mjs（npm run check:career-quiz から呼ぶ）
 //
-// 選手は作り物で、実在の選手・学校・クラブではない。public/data/career-quiz.json と
-// tools/validate-career-quiz.js の両方があるときは、最後に実データでも同じことを確かめる。
+// 選手は作り物で、実在の選手・学校・クラブではない。最後に実データ（public/data/career-quiz.json と
+// tools/validate-career-quiz.js の件数）でも同じことを確かめる。ページ（career-quiz.html）が実データを
+// 読むので、どちらかが無ければ失敗する（2026-12-05 まで、無いあいだは飛ばしていた）。
 // 仕様は docs/career-quiz.md。
 
 import assert from "node:assert/strict";
@@ -195,9 +196,10 @@ test("core は画面・通信・端末の保存領域に触れない", () => {
   assert.equal(code.split("window").length - 1, 2, "window は、最後の 1 行（生やす先を決める）だけ");
 });
 
-test("名前・ハッシュタグ・URL・識別子", () => {
-  assert.equal(core.NAME, "キャリアサンガ");
-  assert.equal(core.HASHTAG, "#キャリアサンガ");
+test("名前・副題・ハッシュタグ・URL・識別子", () => {
+  assert.equal(core.NAME, "Career Path SANGA");
+  assert.equal(core.SUBTITLE, "サンガ選手の経歴クイズ");
+  assert.equal(core.HASHTAG, "#キャリアパスサンガ");
   assert.equal(core.PAGE_URL, "https://sangasanga.stars.ne.jp/career-quiz.html");
   assert.equal(core.QUIZ_ID, "career-quiz");
   assert.equal(core.MAX_QUESTIONS, 10);
@@ -759,15 +761,16 @@ function fakeResult(marks, score) {
   return { score, correct: rows.filter((row) => row.result === "correct").length, total: rows.length, rows };
 }
 
-test("シェア文: 形は決まった 5 行。選手の名前と偏差値は入れない", () => {
+test("シェア文: 形は決まった 6 行（2 行目は副題）。選手の名前と偏差値は入れない", () => {
   const text = core.shareText(fakeResult("ooxoooxooo", 73), { mode: "school", target: "ob", difficulty: "normal" });
   assert.equal(
     text,
     [
-      "キャリアサンガ 10問チャレンジ 73点（8/10）",
+      "Career Path SANGA 10問チャレンジ 73点（8/10）",
+      "サンガ選手の経歴クイズ",
       "🟢🟢🔴🟢🟢🟢🔴🟢🟢🟢",
       "学生時代のみ・OB・ふつう",
-      "#キャリアサンガ",
+      "#キャリアパスサンガ",
       "https://sangasanga.stars.ne.jp/career-quiz.html",
     ].join("\n")
   );
@@ -776,33 +779,34 @@ test("シェア文: 形は決まった 5 行。選手の名前と偏差値は入
 
 test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。今のチームは難易度を省く。指定なしは「混ぜる」", () => {
   const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current", difficulty: null }).split("\n");
-  assert.equal(nine[0], "キャリアサンガ 9問チャレンジ 61点（7/9）");
-  assert.equal(nine[1], "🟢🟢🔴🟢🔴🟢🟢🟢🟢");
-  assert.equal(Array.from(nine[1]).length, 9);
-  assert.equal(nine[2], "プロも含む・今のチーム");
+  assert.equal(nine[0], "Career Path SANGA 9問チャレンジ 61点（7/9）");
+  assert.equal(nine[1], "サンガ選手の経歴クイズ");
+  assert.equal(nine[2], "🟢🟢🔴🟢🔴🟢🟢🟢🟢");
+  assert.equal(Array.from(nine[2]).length, 9);
+  assert.equal(nine[3], "プロも含む・今のチーム");
 
   const lines = (setting) => core.shareText(fakeResult("oooooooooo", 100), setting).split("\n");
-  assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[2], "プロも含む・全員・混ぜる");
+  assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[3], "プロも含む・全員・混ぜる");
   assert.ok(!core.shareText(fakeResult("oooooooooo", 100), { mode: "pro", target: "all", difficulty: "mixed" }).includes("指定なし"));
-  assert.equal(lines({ mode: "school", target: "ob", difficulty: "mixed" })[2], "学生時代のみ・OB・混ぜる");
-  assert.equal(lines({ mode: "school", target: "ob", difficulty: "normal" })[2], "学生時代のみ・OB・ふつう");
-  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[2], "プロも含む・今のチーム");
-  assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[2], "プロも含む・OB・むずかしい");
-  assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[2], "学生時代のみ・全員・やさしい");
-  assert.equal(lines({ mode: "school", target: "current" })[2], "学生時代のみ・今のチーム");
+  assert.equal(lines({ mode: "school", target: "ob", difficulty: "mixed" })[3], "学生時代のみ・OB・混ぜる");
+  assert.equal(lines({ mode: "school", target: "ob", difficulty: "normal" })[3], "学生時代のみ・OB・ふつう");
+  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[3], "プロも含む・今のチーム");
+  assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[3], "プロも含む・OB・むずかしい");
+  assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[3], "学生時代のみ・全員・やさしい");
+  assert.equal(lines({ mode: "school", target: "current" })[3], "学生時代のみ・今のチーム");
 });
 
 test("シェア文の「混ぜる」はシェア文だけ。画面の呼び名は「指定なし（混ぜる）」のまま", () => {
   for (const setting of core.settings()) {
-    const third = core.shareText(fakeResult("oooooooooo", 100), setting).split("\n")[2];
+    const settingLine = core.shareText(fakeResult("oooooooooo", 100), setting).split("\n")[3];
     const screen = core.settingLabel(setting);
     if (setting.difficulty === "mixed") {
       assert.ok(screen.endsWith("・指定なし（混ぜる）"), screen);
-      assert.equal(third, screen.replace(/指定なし（混ぜる）$/, "混ぜる"), settingKey(setting));
+      assert.equal(settingLine, screen.replace(/指定なし（混ぜる）$/, "混ぜる"), settingKey(setting));
     } else {
-      assert.equal(third, screen, settingKey(setting));
+      assert.equal(settingLine, screen, settingKey(setting));
     }
-    assert.ok(!third.includes("指定なし"), settingKey(setting));
+    assert.ok(!settingLine.includes("指定なし"), settingKey(setting));
   }
   assert.equal(core.settingLabel({ mode: "school", target: "ob", difficulty: "mixed" }), "学生時代のみ・OB・指定なし（混ぜる）");
   assert.equal(core.LABELS.difficulty.mixed, "指定なし（混ぜる）");
@@ -816,8 +820,9 @@ test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
   const result = core.summary(finished);
   assert.equal(result.total, 9, "10 人いるが、名前は 9 種類なので 9 問");
   const text = core.shareText(result, setting);
-  assert.equal(text.split("\n")[0], `キャリアサンガ 9問チャレンジ ${result.score}点（9/9）`);
-  assert.equal(text.split("\n")[1], "🟢".repeat(9));
+  assert.equal(text.split("\n")[0], `Career Path SANGA 9問チャレンジ ${result.score}点（9/9）`);
+  assert.equal(text.split("\n")[1], "サンガ選手の経歴クイズ");
+  assert.equal(text.split("\n")[2], "🟢".repeat(9));
   for (const question of finished.questions) assert.ok(!text.includes(question.player.name), "選手の名前を入れない");
 });
 
@@ -946,10 +951,12 @@ test("読み込んだデータが使える形かを見分ける", () => {
 
 // ── 実データ ──────────────────────────────────────────
 
-const hasRealData = fs.existsSync(dataPath) && fs.existsSync(validatorPath);
-const realDataSkip = hasRealData ? false : "実データなし（public/data/career-quiz.json か tools/validate-career-quiz.js がまだ無い）";
+test("実データ: 公開データと検査がある（ページが読むので、無ければ失敗）", () => {
+  assert.ok(fs.existsSync(dataPath), "public/data/career-quiz.json が無い");
+  assert.ok(fs.existsSync(validatorPath), "tools/validate-career-quiz.js が無い");
+});
 
-test("実データ: 16 通りの設定の人数が、検査の件数と合う", { skip: realDataSkip }, () => {
+test("実データ: 16 通りの設定の人数が、検査の件数と合う", () => {
   const { EXPECTED } = createRequire(import.meta.url)(validatorPath);
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
   assert.equal(core.isValidData(data), true);
@@ -968,7 +975,7 @@ test("実データ: 16 通りの設定の人数が、検査の件数と合う", 
   }
 });
 
-test("実データ: 16 通りの設定 × 乱数 50 通りを最後まで遊べる", { skip: realDataSkip }, () => {
+test("実データ: 16 通りの設定 × 乱数 50 通りを最後まで遊べる", () => {
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
   for (const setting of core.settings()) {
     for (const player of core.pool(data.players, setting)) {

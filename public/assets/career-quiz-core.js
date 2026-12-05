@@ -1,4 +1,4 @@
-// キャリアサンガ（仮称）の規則。
+// Career Path SANGA（サンガ選手の経歴クイズ）の規則。
 //
 // 出題の対象、枠、四択、得点、ウィキのみの注記、シェア文、偏差値の計算を、ここ 1 本にまとめる。
 // 画面にも通信にも端末の保存領域にも触れない。乱数は引数で受け取るので、同じ乱数からは
@@ -8,10 +8,12 @@
   "use strict";
 
   // ── 名前と決まった数 ─────────────────────────────────────
-  // 名前は仮称。変えるときに触る場所は docs/career-quiz.md にまとめてある。
+  // 名前は 2026-12-05 に決まった（Kou）。変えるときに触る場所は docs/career-quiz.md にまとめてある。
+  // 計測の識別子 QUIZ_ID は名前と別で、career-quiz のまま（Worker の ALLOWED_QUIZZES と同じ値）。
   const QUIZ_ID = "career-quiz";
-  const NAME = "キャリアサンガ";
-  const HASHTAG = "#キャリアサンガ";
+  const NAME = "Career Path SANGA";
+  const SUBTITLE = "サンガ選手の経歴クイズ";
+  const HASHTAG = "#キャリアパスサンガ";
   const PAGE_URL = "https://sangasanga.stars.ne.jp/career-quiz.html";
 
   const MAX_QUESTIONS = 10; // 1 回の問数の上限
@@ -388,10 +390,11 @@
     };
   }
 
-  // シェア文。選手の名前と偏差値は入れない。3 行目の指定なしは「混ぜる」（画面の呼び名より短い）。
+  // シェア文。選手の名前と偏差値は入れない。2 行目は副題。4 行目（設定）の指定なしは「混ぜる」（画面の呼び名より短い）。
   function shareText(result, setting) {
     return [
       NAME + " " + result.total + "問チャレンジ " + result.score + "点（" + result.correct + "/" + result.total + "）",
+      SUBTITLE,
       result.rows.map((row) => SHARE_MARKS[row.result]).join(""),
       joinSetting(setting, SHARE_DIFFICULTY_LABELS),
       HASHTAG,
@@ -439,6 +442,7 @@
   root.CareerQuizCore = Object.freeze({
     QUIZ_ID,
     NAME,
+    SUBTITLE,
     HASHTAG,
     PAGE_URL,
     MAX_QUESTIONS,

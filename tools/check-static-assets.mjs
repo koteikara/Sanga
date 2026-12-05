@@ -203,16 +203,20 @@ function checkNoUndecidedMarks() {
   console.log(`「${UNDECIDED_MARK}」の残っているページはありません`);
 }
 
-// クイズの計測の送信ヘルパー（assets/quiz-events.js）を読んでよいのは、クイズのページだけ（docs/quiz-events.md）。
-// ほかのページが読むと、プライバシーポリシー（privacy.html「1-2」）に書いた範囲の外で計測が動く。
-// クイズのページ（career-quiz.html）はまだ無く、いまはどのページも読まない。
-const QUIZ_EVENTS_SCRIPT = "quiz-events.js";
-const QUIZ_EVENTS_PAGES = new Set(["career-quiz.html"]);
+// 決まったページだけが読んでよいスクリプト。
+// - クイズの計測の送信ヘルパー（assets/quiz-events.js。docs/quiz-events.md）。ほかのページが読むと、
+//   プライバシーポリシー（privacy.html「1-2」）に書いた範囲の外で計測が動く。
+// - 結果の画像を描く部品（assets/career-quiz-share-image.js。docs/career-quiz.md）。クイズの結果だけを描く。
+// いま読むのはクイズのページ（career-quiz.html。Career Path SANGA）だけ。
+const PAGE_ONLY_SCRIPTS = [
+  { script: "quiz-events.js", pages: new Set(["career-quiz.html"]) },
+  { script: "career-quiz-share-image.js", pages: new Set(["career-quiz.html"]) },
+];
 
-function checkQuizEventsLoaders() {
+function checkPageOnlyScript({ script, pages }) {
   const publicDir = path.join(rootDir, "public");
-  if (!fs.existsSync(path.join(publicDir, "assets", QUIZ_EVENTS_SCRIPT))) {
-    errors.push(`public/assets/${QUIZ_EVENTS_SCRIPT} がありません`);
+  if (!fs.existsSync(path.join(publicDir, "assets", script))) {
+    errors.push(`public/assets/${script} がありません`);
     return;
   }
   const loaders = [];
@@ -221,21 +225,21 @@ function checkQuizEventsLoaders() {
     const relative = path.relative(publicDir, file).split(path.sep).join("/");
     const lines = fs.readFileSync(file, "utf8").split("\n");
     lines.forEach((line, index) => {
-      if (!line.includes(QUIZ_EVENTS_SCRIPT)) return;
-      if (QUIZ_EVENTS_PAGES.has(relative)) loaders.push(relative);
+      if (!line.includes(script)) return;
+      if (pages.has(relative)) loaders.push(relative);
       else found.push(`public/${relative}:${index + 1}`);
     });
   }
 
   if (found.length > 0) {
-    errors.push(`${QUIZ_EVENTS_SCRIPT} を読んでよいのは ${[...QUIZ_EVENTS_PAGES].join("・")} だけです（${found.join(", ")}）`);
+    errors.push(`${script} を読んでよいのは ${[...pages].join("・")} だけです（${found.join(", ")}）`);
     return;
   }
 
   console.log(
     loaders.length > 0
-      ? `${QUIZ_EVENTS_SCRIPT} を読むのは ${[...new Set(loaders)].join("・")} だけです`
-      : `${QUIZ_EVENTS_SCRIPT} を読むページはありません（読んでよいのは ${[...QUIZ_EVENTS_PAGES].join("・")} だけ）`
+      ? `${script} を読むのは ${[...new Set(loaders)].join("・")} だけです`
+      : `${script} を読むページはありません（読んでよいのは ${[...pages].join("・")} だけ）`
   );
 }
 
@@ -262,6 +266,7 @@ checkCssBraces("assets/topbar.css");
 checkCssBraces("assets/away.css");
 checkCssBraces("assets/home.css");
 checkCssBraces("assets/privacy.css");
+checkCssBraces("assets/career-quiz.css");
 checkHtmlReferences("sanga202627season.html", ["assets/style.css", "assets/app.js"]);
 checkHtmlReferences("squad.html", ["assets/squad.css", "assets/squad-builder.js"]);
 checkHtmlReferences("calendar.html", [
@@ -306,10 +311,11 @@ checkHtmlReferences("privacy.html", [
   "index.html",
   'data-site-link="contact-form"',
 ]);
+checkHtmlReferences("career-quiz.html", ["assets/topbar.css", "assets/career-quiz.css", "assets/career-quiz-core.js", "assets/career-quiz-share-image.js", "assets/career-quiz.js", "assets/quiz-events.js", "assets/analytics.js", "data-site-link=\"contact-form\"", "privacy.html", "index.html"]);
 checkIndexPrerenderedLinks();
 checkNoGoogleEmbeds();
 checkNoUndecidedMarks();
-checkQuizEventsLoaders();
+PAGE_ONLY_SCRIPTS.forEach(checkPageOnlyScript);
 
 checkAssetVersions();
 
