@@ -113,7 +113,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 | `npm run check:ticket-sales:current` | 現在値のチケット販売CSVから `calendar-events` を組み立てられるか。`check:timeline` から呼ぶ |
 | `npm run check:squad` | 予想スカッド（JS構文・選手データ・静的契約） |
 | `npm run check:squad:browser` | スカッドの実ブラウザレイアウト（Playwright必須） |
-| `npm run check:career-quiz` | Career Path SANGA（経歴クイズ）の規則 `public/assets/career-quiz-core.js`（出題の対象、枠、四択、得点、シェア文、偏差値の計算）。作り物の選手で確かめる。見出しの明朝（Shippori のサブセット）に、描く字が全部入っているかも確かめる（`tools/check-career-quiz-fonts.mjs`）。`check:static` から呼ぶ |
+| `npm run check:career-quiz` | Career Path SANGA（経歴クイズ）の規則 `public/assets/career-quiz-core.js`（出題の対象、枠、四択、得点、シェア文、偏差値の計算）。作り物の選手で確かめる。書体が決まりどおり（題だけ DM Serif Display、ほかはシステムのゴシック。消した書体や外部の書体を読まない）かも確かめる（`tools/check-career-quiz-fonts.mjs`）。`check:static` から呼ぶ |
 | `npm run check:seo` | 入口ページのカード、`sitemap.xml` / `robots.txt`、各ページの OGP・canonical が `tools/build-seo.mjs` の生成結果と一致するか。`check:static` から呼ぶ。直すときは `npm run generate:seo` |
 | `npm run check:tools` | 本番取り込みスクリプト（JS構文と、検証用FTPサーバーを使った動作確認）。`check:static` から呼ぶ |
 | `npm run check:workers` | クイズの計測の受け口 `workers/quiz-events/`（検証・行への変換・応答・ログを出さないこと）と送信ヘルパー `public/assets/quiz-events.js`（受け口と値の候補・上限が揃っていることも）。`wrangler` なしで `node:test` だけで確かめる。`check:static` から呼ぶ |

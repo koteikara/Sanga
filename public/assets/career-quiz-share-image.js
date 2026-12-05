@@ -27,19 +27,15 @@
     wrong: "#A3261C",
   });
 
-  // 書体。Shippori はタイトルと副題だけ（サブセットの字の中で書く。tools/check-career-quiz-fonts.mjs が確かめる）。
-  // 選手名・設定・「点」「問」などは必ずシステムのゴシック。数字は JetBrains Mono
-  const FAMILY_HEADING = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif';
-  const FAMILY_NUM = '"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
-  const FAMILY_GOTHIC = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif';
-  const heading = (size) => `600 ${size}px ${FAMILY_HEADING}`;
-  const mono = (weight, size) => `${weight} ${size}px ${FAMILY_NUM}`;
+  // 書体。DM Serif Display はタイトル（CareerQuizCore.NAME、ASCII だけ）の 1 か所だけ。
+  // ほかは全部ページと同じ本文のゴシック（数字も）。tools/check-career-quiz-fonts.mjs が確かめる
+  const FAMILY_TITLE = '"DM Serif Display", Georgia, "Times New Roman", serif';
+  const FAMILY_GOTHIC = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
+  const titleFont = (size) => `400 ${size}px ${FAMILY_TITLE}`;
   const gothic = (weight, size) => `${weight} ${size}px ${FAMILY_GOTHIC}`;
 
   // 画像の下に書く、非公式の断り
   const DISCLAIMER = "京都サンガF.C. の非公式ファン向けクイズ";
-  // 数字の書体で描く字（読み込みを頼むときに渡す）
-  const NUM_CHARS = "0123456789Q/ ";
 
   // 外側の余白 28px、カードの角 32px、上の帯 8px
   const FRAME = 28;
@@ -141,15 +137,15 @@
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
     ctx.fillStyle = COLOR.ink;
-    ctx.font = heading(44);
+    ctx.font = titleFont(44);
     ctx.fillText(options.name, LEFT, 106);
     ctx.fillStyle = COLOR.muted;
-    ctx.font = heading(22);
+    ctx.font = gothic(700, 22);
     ctx.fillText(options.subtitle, LEFT, 144);
     drawRuns(
       ctx,
       [
-        { text: String(total), font: mono(500, 24), color: COLOR.muted },
+        { text: String(total), font: gothic(400, 24), color: COLOR.muted },
         { text: `問チャレンジ　${options.settingLabel}`, font: gothic(400, 24), color: COLOR.muted },
       ],
       LEFT,
@@ -181,12 +177,12 @@
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "center";
     ctx.fillStyle = COLOR.ink;
-    ctx.font = mono(700, 56);
+    ctx.font = gothic(700, 56);
     ctx.fillText(String(summary.score), RING.x, RING.y + 14);
     drawRuns(
       ctx,
       [
-        { text: `/ ${max}`, font: mono(500, 20), color: COLOR.muted },
+        { text: `/ ${max}`, font: gothic(400, 20), color: COLOR.muted },
         { text: " 点", font: gothic(400, 20), color: COLOR.muted },
       ],
       RING.x,
@@ -196,9 +192,9 @@
     drawRuns(
       ctx,
       [
-        { text: String(summary.correct), font: mono(700, 22), color: COLOR.ink },
+        { text: String(summary.correct), font: gothic(700, 22), color: COLOR.ink },
         { text: " 問正解 / ", font: gothic(700, 22), color: COLOR.ink },
-        { text: String(summary.total), font: mono(700, 22), color: COLOR.ink },
+        { text: String(summary.total), font: gothic(700, 22), color: COLOR.ink },
         { text: " 問", font: gothic(700, 22), color: COLOR.ink },
       ],
       RING.x,
@@ -226,13 +222,13 @@
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
       ctx.fillStyle = COLOR.muted;
-      ctx.font = mono(500, 22);
+      ctx.font = gothic(400, 22);
       ctx.fillText(`Q${row.number}`, x + 48, middle + 1);
 
       const pointsWidth = drawRuns(
         ctx,
         [
-          { text: String(row.points), font: mono(700, 22), color: COLOR.ink },
+          { text: String(row.points), font: gothic(700, 22), color: COLOR.ink },
           { text: "点", font: gothic(700, 22), color: COLOR.ink },
         ],
         right,
@@ -264,12 +260,7 @@
   function loadFonts(options) {
     const fonts = typeof document !== "undefined" ? document.fonts : null;
     if (!fonts || typeof fonts.load !== "function") return Promise.resolve();
-    const headingText = `${options.name}${options.subtitle}`;
-    const jobs = [
-      fonts.load(heading(44), headingText),
-      fonts.load(mono(500, 22), NUM_CHARS),
-      fonts.load(mono(700, 56), NUM_CHARS),
-    ].map((job) => Promise.resolve(job).catch(() => null));
+    const jobs = [fonts.load(titleFont(44), options.name)].map((job) => Promise.resolve(job).catch(() => null));
     return Promise.all(jobs)
       .then(() => fonts.ready)
       .catch(() => null);

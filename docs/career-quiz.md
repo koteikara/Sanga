@@ -17,7 +17,7 @@
 | 名前 | **Career Path SANGA**（副題「サンガ選手の経歴クイズ」、ハッシュタグ `#キャリアパスサンガ`）。2026-12-05 21:31 JST に Kou が決めた。それまでの仮称は使わない（下の「名前」） |
 | 出題の規則 `public/assets/career-quiz-core.js` | あり。画面から切り離した関数の集まり。ページ（`career-quiz.html`）が読む |
 | 規則のテスト `tools/check-career-quiz-core.mjs` | あり。`npm run check:career-quiz`（`check:static` から呼ぶ） |
-| ページ `public/career-quiz.html` | あり（2026-12-05。同じ日の 22:51 JST の決定で、白いカードの見た目に作り直した）。画面のコード `public/assets/career-quiz.js`、結果の画像を描く部品 `public/assets/career-quiz-share-image.js`、見た目 `public/assets/career-quiz.css`、自己ホストのフォント `public/assets/fonts/`。下の「ページ」。サイトの本番に出るのは、Kou のデプロイの OK のあと |
+| ページ `public/career-quiz.html` | あり（2026-12-05。同じ日の 22:51 JST の決定で、白いカードの見た目に作り直した）。画面のコード `public/assets/career-quiz.js`、結果の画像を描く部品 `public/assets/career-quiz-share-image.js`、見た目 `public/assets/career-quiz.css`、題の書体は Timeline と同じ `public/assets/dm-serif-display-latin.woff2`（2026-12-06 から。下の「フォント」）。下の「ページ」。サイトの本番に出るのは、Kou のデプロイの OK のあと |
 | 偏差値 | 計算する関数だけある。統計のファイル、結果画面の表示、集計を更新する仕組みは無い（集計の自動化は Kou の OK 待ち） |
 | 計測（回答・シェアボタン・1回の結果） | 受け口の Worker `workers/quiz-events/` と送信ヘルパー `public/assets/quiz-events.js` がある。Worker は 2026-12-05 にデプロイ済み（`docs/workers.md`）。ヘルパーを読むのはクイズのページだけで、`quiz_answered` と `quiz_share_clicked` を送る（本番のホストのときだけ。下の「ページ」の「計測」）。`quiz_finished` は Q4。core はイベントを送らない（`docs/quiz-events.md`） |
 | 入口ページ・sitemap・OGP への掲載 | しない。ページには `noindex` を付け、`tools/build-seo.mjs` の `PAGES` にも入れていない。名前は決まったが、掲載は別の指示が出てから |
@@ -404,7 +404,7 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 - 画像は `career-quiz-share-image.js` の `window.CareerQuizShareImage.render({ summary, settingLabel, name, subtitle, hashtag, url })` が、ブラウザの中の `<canvas>`（ページには付けない）で描きます。1200×675 の PNG の Blob を返します。`name` などには `CareerQuizCore` の `NAME`・`SUBTITLE`・`HASHTAG`・`PAGE_URL` を渡します。外部のライブラリ・画像・ネットワークは使わず、どこへも送りません（`privacy.html` の「1-2」に 1 文がある）。この部品はページの要素を読み書きしません（フォントの読み込みの `document.fonts` だけ使う）。
 - 入っているもの: タイトルと副題、「10問チャレンジ」と設定の 1 行、点数のリング（弧は「得点 ÷ 満点」）と「/ 満点 点」、「7 問正解 / 10 問」、各問の印（○ 正解、× 不正解、– スキップ。形で描く）・Q 番号・選手名・点（2 列。10 問に満たないときは多い方を左）、`#キャリアパスサンガ`、URL（`https://` を除く）、「京都サンガF.C. の非公式ファン向けクイズ」。画面に出ている名前・結果・設定のほかは入れません。シェア文ではスキップは 🔴 のままで、画像では – で描きます。
-- 書体: タイトルと副題だけ Shippori Mincho（下の「フォント」の字の中で書く）、数字は JetBrains Mono、選手名とそれ以外の字はシステムのゴシック（`700 28px system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif` の形）。描く前に `document.fonts.load()` を書体と字を指定して呼び、`document.fonts.ready` を待ちます。読めなくても止めません。選手名は 28px から 18px まで縮めて列に収め、それでも入らないときだけ「…」で切ります。
+- 書体: タイトルだけ DM Serif Display（下の「フォント」）、ほかは全部ページと同じ本文のゴシック（数字も）。描く前に `document.fonts.load()` でタイトルの書体と字を指定して読み込みを頼み、`document.fonts.ready` を待ちます。読めなくても止めません。選手名は 28px から 18px まで縮めて列に収め、それでも入らないときだけ「…」で切ります。
 - 画像は「結果を画像でシェア」を押したときに 1 回だけ作り、同じ結果のあいだは使い回します。作っている間は「この画像をシェア」「画像をダウンロード」を押せず、「画像を作っています…」と出します。画面には `<img>`（長押しで保存できる）で出し、`alt` は「Career Path SANGA の結果。10 問中 7 問正解、70 点。」の形です。「画像を長押しすると写真に保存できます」は、タッチの端末（`pointer: coarse`）だけに出します。
 - 「この画像をシェア」: `navigator.canShare({ files: [file] })` が真の端末では、クリックの処理の中で `await` を挟まずに `navigator.share({ files: [file], text: シェア文 })` を呼びます（iOS の Safari は、クリックのあとに非同期の処理を挟むと共有を許さないことがあるため、画像は先に作っておく）。取り消し（`AbortError`）では何も出さず、ほかの失敗では「共有できませんでした。画像をダウンロードして投稿してください。」と出します。
 - ファイルを共有できない端末（PC など）では、ボタンの文を「画像を保存して X で投稿」にし、押すと同じクリックの中で画像をダウンロードして、X の投稿画面（シェア文入り）を新しいタブで開きます。X には画像を自動では付けられないので、その旨を注記に出し、状況の文に「X の投稿画面が開かないときはこちら」のリンクも出します。
@@ -423,37 +423,31 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 ### 見た目
 
-正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。Kou が 2026-12-05 22:51 JST に決めた）です。紫の地の上に、ほぼ白のカード（設定、経歴の枠、答え合わせ、結果、下の固定バー、モーダル）を、大きくぼかした薄い影と 24px の角で置きます。罫線や飾りは引きません。それまでの方向 B「スカウティングファイル」（マニラ紙のカード、13:08 JST）と、閉じた枠を 3 列の小さい札にする案（旧 S1）はやめました。
+正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。Kou が 2026-12-05 22:51 JST に決めた）です。紫の地の上に、ほぼ白のカード（設定、経歴の枠、答え合わせ、結果、下の固定バー、モーダル）を置きます。字の大きさ・角・影は 2026-12-06 に SUPPORTER TIMELINE にそろえました（白いカードは角 12px・影 `0 6px 20px rgba(20, 0, 18, 0.28)`、ボタンと四択は角 4px、選択肢は丸薬。値の一覧は DESIGN.md §3・§4）。罫線や飾りは引きません。それまでの方向 B「スカウティングファイル」（マニラ紙のカード、13:08 JST）と、閉じた枠を 3 列の小さい札にする案（旧 S1）はやめました。
 
 - ページ地は入口と同じ CSS の背景です（2026-12-05 21:00 JST の決定。今も有効）。値は `public/assets/index.css` の `.bg` / `.bg-blob-*` / `drift-*` からコピーし、`career-quiz.css` に出典を書いています。値を変えるときは両方を揃えます。WebGL の星雲（`index-nebula.js`）と動きのトグル（`index-motion.js`）は入れません。
-- 色とフォントは `career-quiz.css` の `:root` のトークンだけで書きます。カードの面は `--card`（`#FFFFFF`）と `--tile`（`#EEF0F8`）、文字は `--ink`（`#1B1F3B`）と `--muted`（`#565B75`）、アクセントは `--accent`（`#0E7490`、青緑）の 1 色だけです。正誤は `--correct` / `--wrong` と文字か形（色だけにしない）。紫の地の上の文字は白（`--ink-on-backdrop`）と白 72%（`--ink-dim-on-backdrop`）、フォーカスは `--focus-on-backdrop`。クラブの紫 `#72246C` と金は使いません。
+- 題の左に、Timeline と同じ紫の丸いキャラ（`.mate-round`、目がまばたく。動きを減らす設定と `data-motion="off"` では止まる）を置きます。
+- 色とフォントは `career-quiz.css` の `:root` のトークンだけで書きます（色の値は 2026-12-06 も変えていない。罫の `--line` は `--track` と同じ値）。カードの面は `--card`（`#FFFFFF`）と `--tile`（`#EEF0F8`）、文字は `--ink`（`#1B1F3B`）と `--muted`（`#565B75`）、アクセントは `--accent`（`#0E7490`、青緑）の 1 色だけです。正誤は `--correct` / `--wrong` と文字か形（色だけにしない）。紫の地の上の文字は白（`--ink-on-backdrop`）と白 72%（`--ink-dim-on-backdrop`）、フォーカスは `--focus-on-backdrop`。クラブの紫 `#72246C` と金は使いません。
 - 動きは `opacity` と `transform` だけ、入場は ease-out です（例外: リングの `stroke-dasharray` と、ページ地のブロブ）。リングの弧は 400ms で伸び、数字は同じ時間で入れ替わります。「次のヒント」の出入りは 200ms、紫の板は閉じる 600ms・開く 500ms。OS の「視差効果を減らす」（`prefers-reduced-motion: reduce`）では、背景のブロブ、画面とカードの入場、カルーセルのスムーズなスクロール（`behavior: "auto"` にする）、リングの伸びと数字の入れ替え、「次のヒント」の出入り、紫の板（出さずにすぐ結果）を止めます。3 秒で引っ込めるタイマーは残します。
 - DESIGN.md は、Kou から受け取った原稿を、中身を変えずに置いています。受け取った原稿は Markdown の記号（見出し・表・箇条書き・コード）が落ちていたので、それ以前の版の書き方に合わせて記号だけを戻しました（2026-12-05）。
 
 ### フォント
 
-自己ホストの 2 書体だけを使い、本文は端末のゴシックです。外部のフォント配信（Google Fonts など）は使いません。ライセンスはどちらも SIL Open Font License 1.1 で、全文はフォントの隣に置いています。取得元と確認日は `THIRD_PARTY_NOTICES.md` の「フォント」にあります。
+2026-12-06 に、書体を SUPPORTER TIMELINE（`public/timeline.html`）にそろえました（Kou の決定）。外部のフォント配信（Google Fonts など）は使いません。
 
-| 書体 | 使う所 | ファイル（`public/assets/fonts/`） | 入っている字 |
-| --- | --- | --- | --- |
-| Shippori Mincho SemiBold（600） | 見出し（表示名と副題、設定、この経歴の選手は？、正解・不正解・スキップ、結果、各問の結果、シェア、モーダルの「結果」）と、結果の画像のタイトルと副題 | `shippori-mincho-semibold-subset.woff2`（14,596 バイト）、`shippori-mincho-OFL.txt` | 英数字と記号（U+0020–007E）と、見出しに使う 30 字 |
-| JetBrains Mono Medium（500）・Bold（700） | 数字（リングの「3/10」、点数、枠の数、四択の番号、人数、結果の画像の点数と Q 番号） | `jetbrains-mono-medium-latin.woff2`（8,720 バイト）、`jetbrains-mono-bold-latin.woff2`（8,848 バイト）、`jetbrains-mono-OFL.txt` | 英数字と記号（U+0020–007E） |
+| 役目 | 書体 | 出典 |
+| --- | --- | --- |
+| 本文・見出し・数字・選手名・学校名・クラブ名、結果の画像のタイトル以外 | 端末のゴシック `-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif`（`--font-body`）。見出しは 700、数字は `font-variant-numeric: tabular-nums`（字幅だけそろえる） | `timeline.css` の `body` |
+| 題「Career Path SANGA」と、結果の画像のタイトル | DM Serif Display 400（`--font-title`。`.page-title-name` だけ）。ファイルは Timeline と同じ `public/assets/dm-serif-display-latin.woff2`（ラテン部分だけ、SIL OFL 1.1、全文は `public/assets/dm-serif-display-OFL.txt`）。`font-display: swap`、読み込むまでは Georgia | `timeline.css` の `@font-face` と `.head h1` |
 
-- 見出しの 30 字: `このはアイェガキクサシスズップン不各問定手果正歴経結解設選？`。一覧はフォントの隣の `shippori-mincho-semibold-subset-chars.txt` にも置いています（ASCII は書かない。別に全部入っている）。
-- 明朝で描く文字列（`career-quiz.html` の見出し、答え合わせの見出しに入る「正解」「不正解」「スキップ」、結果の画像のタイトルと副題）が、ASCII とこの 30 字の中にあるかは、`tools/check-career-quiz-fonts.mjs`（`npm run check:career-quiz`、`check:static` から呼ぶ）が確かめます。字が足りないと失敗します。選手名・学校名・クラブ名は、画面でも画像でも明朝にしません（字の種類が多いため。システムのゴシック）。
-- 字の一覧とフォントの中身が合っていることは、2026-12-05 に fontTools で確かめました（フォントの字は ASCII 95 字と、一覧の 30 字の計 125 字。足りない字も余分な字も無い）。
-- 見出しの文言を変えてサブセットに無い字を使うと、上の検査が失敗します。作り直すときは、手元に fontTools（`pip install fonttools brotli`。リポジトリの依存にはしない）を入れ、もとの `ShipporiMincho-SemiBold.ttf` から次のように作り、字の一覧のファイルも同じ字に直します。
-
-  ```bash
-  pyftsubset ShipporiMincho-SemiBold.ttf --text="（見出しに使う字）" --unicodes="U+0020-007E" \
-    --flavor=woff2 --layout-features='kern,palt,liga' --output-file=shippori-mincho-semibold-subset.woff2
-  ```
-
-- フォントのファイルには `?v=` を付けません（`tools/asset-versions.mjs` は CSS の中の参照を見ない。入口の題の DM Serif Display と同じ扱い）。中身を変えるときはファイル名を変え、`career-quiz.css` の `@font-face` を直します。
+- DM Serif Display にはかなが無いので、日本語の文字には使いません。題は `CareerQuizCore.NAME`（ASCII だけ）で、副題「サンガ選手の経歴クイズ」は本文のゴシックの 700 です。
+- それまで使っていた Shippori Mincho（見出しのサブセット）と JetBrains Mono（数字）は、`public/assets/fonts/` ごと消しました（ライセンス文書と字の一覧も）。ほかのページは使っていませんでした。
+- `tools/check-career-quiz-fonts.mjs`（`npm run check:career-quiz`、`check:static` から呼ぶ）が確かめること: (a) `career-quiz.css` に Shippori・JetBrains・明朝・`--font-heading`・`--font-num`・`@import`・外部の URL が無い。(b) `@font-face` はちょうど 1 つで DM Serif Display、`src` は `dm-serif-display-latin.woff2` で、そのファイルがある。`--font-title` を使うのは `.page-title-name` だけで、題の字は ASCII。`public/assets/fonts/` が無い。(c) `CareerQuizCore.NAME` が ASCII（U+0020–007E）で、題と同じ。(d) 結果の画像が明朝・JetBrains・等幅で描かず、DM Serif Display の名前は書体の定数の 1 回だけで、その書体で描くのはタイトル（`options.name`）の 1 か所だけ。わざと壊すと失敗することを、2026-12-06 に確かめました（CSS に Shippori、外部 URL の `@font-face`、DM Serif の直書き、題の書体を見出しにも、画像の副題も DM Serif、画像に JetBrains、題を日本語に、`fonts/` を戻す。どれも終了コード 1）。
+- フォントのファイルには `?v=` を付けません（`tools/asset-versions.mjs` は CSS の中の参照を見ない。Timeline と同じ扱い）。
 
 ### 画面の確かめ方
 
-`npm run check:static` は、ページが決まったファイル（`assets/topbar.css`、`assets/career-quiz.css`、`assets/career-quiz-core.js`、`assets/career-quiz-share-image.js`、`assets/career-quiz.js`、`assets/quiz-events.js`、`assets/analytics.js`、お問い合わせのリンク、`privacy.html`、`index.html`）を参照していること、`career-quiz.css` の波括弧の数、見出しの明朝の字（上の「フォント」）を見ます（`tools/check-static-assets.mjs`、`tools/check-career-quiz-fonts.mjs`）。画面の動きは CI では確かめていません。変えたときは、手元で `python3 -m http.server -d public 8000` を立て、幅 1366×768、390×844、320×568 で次を見ます（2026-12-05 の作り直しは Playwright で確かめた。そのときの画面は `docs/ai/screenshots/2026-12-05-career-quiz-q3/`。枠が 1 つの問と 10 人未満の設定は実データに無いので、作り物のデータを読ませて見た）。
+`npm run check:static` は、ページが決まったファイル（`assets/topbar.css`、`assets/career-quiz.css`、`assets/career-quiz-core.js`、`assets/career-quiz-share-image.js`、`assets/career-quiz.js`、`assets/quiz-events.js`、`assets/analytics.js`、お問い合わせのリンク、`privacy.html`、`index.html`）を参照していること、`career-quiz.css` の波括弧の数、書体の決まり（上の「フォント」）を見ます（`tools/check-static-assets.mjs`、`tools/check-career-quiz-fonts.mjs`）。画面の動きは CI では確かめていません。変えたときは、手元で `python3 -m http.server -d public 8000` を立て、幅 1366×768、390×844、320×568 で次を見ます（2026-12-05 の作り直しは Playwright で確かめた。そのときの画面は `docs/ai/screenshots/2026-12-05-career-quiz-q3/`。枠が 1 つの問と 10 人未満の設定は実データに無いので、作り物のデータを読ませて見た）。
 
 - 設定の初期値、2026/2027シーズンのチームで難易度が消える、学生時代のみに「むずかしい」が無い、指定なしの人数が合計と同じ。
 - 1 枠目だけ開いて始まり（閉じた枠の中身が DOM に無い）、古い順に開く、全部開くと「次のヒント」が消える。枠が 1 つ、7 つ、10 以上（奥川雅也 M306 をプロも含むで 14 枠）、22（レナンモッタ M361）、長い名前で、横にはみ出さない（ページの `scrollWidth` が画面の幅と同じ。タブの読み上げ用の文 `.visually-hidden` は `absolute` なので、`.tabs-wrap` の `position: relative` が無いと、右端の先のタブの分だけページが横に広がる）。
@@ -529,7 +523,7 @@ npm run check:career-quiz
 - `tools/check-career-quiz-core.mjs` の、名前とシェア文のテスト。
 - `public/career-quiz.html` の `<title>`（区切りは半角の ` | `）、description、見出し（表示名と副題）。
 - 結果の画像は `career-quiz-core.js` の `NAME`・`SUBTITLE`・`HASHTAG`・`PAGE_URL` を受け取って描くので、`career-quiz-share-image.js` は触りません。
-- 見出しや画像のタイトル・副題に新しい字が増えるなら、`public/assets/fonts/shippori-mincho-semibold-subset.woff2` と、字の一覧 `shippori-mincho-semibold-subset-chars.txt`（上の「フォント」。`tools/check-career-quiz-fonts.mjs` が足りない字を知らせる）。
+- 題（`NAME`）は DM Serif Display で描くので、ASCII（U+0020–007E）だけで書きます（かなが無い。`tools/check-career-quiz-fonts.mjs` が確かめる）。日本語の名前にするなら、題の書体も決め直す。
 - `public/privacy.html` の「1-2」と「5.」の表。
 - この文書と、`AGENTS.md`、`docs/project-structure.md`、`PROJECT_CONTEXT.md`、`docs/source-and-license.md`。
 

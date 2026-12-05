@@ -34,9 +34,8 @@
 `public/assets/career-quiz-share-image.js` は、クイズの結果を `<canvas>` で 1200×675 の PNG にする部品（`window.CareerQuizShareImage.render`）です。ブラウザの中だけで描き、どこへも送りません（2026-12-05）。
 ページは入口にも sitemap にもつながず、`noindex` を付けています（2026-12-05時点）。仕様は `docs/career-quiz.md` です。
 
-`public/assets/fonts/` は、クイズのページだけが読む自己ホストのフォント（Shippori Mincho のサブセットと JetBrains Mono の英数字。どちらも SIL OFL 1.1、全文は同じ場所の `*-OFL.txt`）です。
-Shippori のサブセットに入れた字（ASCII のほかの 30 字）は、同じ場所の `shippori-mincho-semibold-subset-chars.txt` に書いています（2026-12-05）。
-取得元は `THIRD_PARTY_NOTICES.md` の「フォント」です。入口の題の DM Serif Display は `public/assets/` 直下のままです。
+同梱のフォントは `public/assets/dm-serif-display-latin.woff2`（DM Serif Display、SIL OFL 1.1、全文は `dm-serif-display-OFL.txt`）だけです。SUPPORTER TIMELINE の題と、Career Path SANGA の題が読みます。
+2026-12-05 にクイズ用に置いた `public/assets/fonts/`（Shippori Mincho・JetBrains Mono）は、2026-12-06 に書体を Timeline にそろえたときに削除しました。取得元は `THIRD_PARTY_NOTICES.md` の「フォント」です。
 
 `public/assets/quiz-events.js` は、クイズの計測の送信ヘルパー（`window.SangaQuizEvents`）です。本番のホストでだけ `sendBeacon` で
 `workers/quiz-events/` の受け口へ送ります。読んでよいのはクイズのページ（`career-quiz.html`）だけで、いま読むのもそのページだけです（2026-12-05時点）。
@@ -50,7 +49,7 @@ Shippori のサブセットに入れた字（ASCII のほかの 30 字）は、�
 - 選手生成・検証: `generate-players-from-csv.js`、`validate-players.js`
 - Career Path SANGA（経歴クイズ）のデータ: `validate-career-quiz.js`（公開データ `career-quiz.json` の形、出題できる条件、件数、URL や内部メモが混ざっていないことを確かめる。`check:data` から呼ぶ。生成スクリプトはリポジトリに置かない。`docs/career-quiz.md`）
 - Career Path SANGA（経歴クイズ）の規則: `check-career-quiz-core.mjs`（`public/assets/career-quiz-core.js` のテスト。Node 標準の `node:test` と `vm` で、作り物の選手を使って得点表・枠・四択・ウィキのみの注記・シェア文・偏差値を確かめ、実データでも 16 通りを遊び切る（データが無ければ失敗）。`check:career-quiz` から呼ぶ。`docs/career-quiz.md`）
-- Career Path SANGA（経歴クイズ）の見出しの明朝の字: `check-career-quiz-fonts.mjs`（明朝で描く文字列が、Shippori のサブセットの字（ASCII と `shippori-mincho-semibold-subset-chars.txt` の 30 字）に全部入っているかを確かめる。`check:career-quiz` から呼ぶ。2026-12-05。`docs/career-quiz.md`「フォント」）
+- Career Path SANGA（経歴クイズ）の書体: `check-career-quiz-fonts.mjs`（`career-quiz.css` の `@font-face` が DM Serif Display の 1 つだけで、使うのは題だけ、消した書体（Shippori・JetBrains）や外部の書体が無い、題と `CareerQuizCore.NAME` が ASCII、結果の画像が DM Serif で描くのはタイトルの 1 か所だけ、を確かめる。`check:career-quiz` から呼ぶ。2026-12-06 に書き直し。`docs/career-quiz.md`「フォント」）
 - クイズの計測: `check-quiz-events-client.mjs`（`public/assets/quiz-events.js` のテスト。`vm` に `location` と `navigator` を差し替えて読み、本番ホスト以外で送らないこと、本文、重複除外を確かめる。値の候補と上限が受け口の `workers/quiz-events/src/schema.js` と同じかも、ヘルパーのソースを読んで比べる。`check:workers` から呼ぶ。`docs/quiz-events.md`）
 - スカッド: `check-squad-layout.mjs`、背番号画像加工ツール
 - 公開アセット: `check-static-assets.mjs`（CSS波括弧数、HTMLのCSS/JS参照、入口ページの事前出力カードと `tools.json` の突き合わせ、Google の配信元からの読み込みが無いこと、HTML に `［未定` が残っていないこと、`quiz-events.js` を読むのがクイズのページだけであること、版数の突き合わせ）、`asset-versions.mjs`（CSS/JS/JSON/画像の `?v=` を内容ハッシュで生成・検証。`--check` で検出、引数なしで書き換え）、`build-seo.mjs`（入口ページのカード、`sitemap.xml`（`lastmod` 付き。記録は `tools/seo-lastmod.json`）/ `robots.txt`、各ページの OGP・canonical、お問い合わせのリンクの `href`（正本は `tools/site-links.json`）を生成。`--check` で検出。URL が未設定か形が違えば落ちる）、`ogp/make-ogp.mjs`（ページ別OGP画像の生成。Playwright必須）

@@ -1,6 +1,6 @@
 # 出典・ライセンス管理
 
-確認基準日: 2026-08-21（そのあとに足した行は、行の中に確認日を書いています。最新の追加は 2026-12-05 の「フォント」（Career Path SANGA の Shippori Mincho・JetBrains Mono））
+確認基準日: 2026-08-21（そのあとに足した行は、行の中に確認日を書いています。最新の変更は 2026-12-06 の「フォント」（Career Path SANGA の Shippori Mincho・JetBrains Mono を削除し、DM Serif Display を題に使う））
 
 ## 目的
 
@@ -30,7 +30,7 @@
 | ホーム観戦ガイドの写真（Wikimedia Commons） | `public/data/home-guide.json` の `spots[].photo`、`specialties[].photo` | Wikimedia Commons の写真6点を、Wikimedia のサーバーの960px縮小画像で読み込む（リポジトリには置かない）。写真の下に作者・利用条件・Commons のファイルページを出す。CC0: 鍬山神社（Saigen Jiro）、穴太寺（Kuroshiononeko）。CC BY 4.0: 湯の花温泉（ブルーノ・プラス）。CC BY-SA 4.0: 亀岡市文化資料館（さかおり）、丹山酒造（Asturio Cantabrio、名物の欄）。CC BY-SA 3.0: 丹波亀山城跡（kamoseiro）。スタジアム・保津川下り・トロッコ・出雲大神宮は2026-10-16に かめコレ の写真へ差し替えた。名物の紹介文は亀岡市・京都府の公開情報を確認して自分の言葉で書いた。2026-10-16確認 |
 | ホーム観戦ガイドの宿の写真 | `featured_hotels[].image_urls` | 楽天トラベルの画像（img.travel.rakuten.co.jp）を直接読む。複製しない出典は同ファイルの `meta.sources` |
 | 画像生成ライブラリ | `modern-screenshot` 4.6.5、`html-to-image` 1.11.11 | いずれもMIT License。前者はライセンス全文と取得記録を同梱、後者は検証ページからCDN読込 |
-| フォント | `public/assets/dm-serif-display-latin.woff2`、`public/assets/fonts/` | 本文は端末のシステムフォント。同梱は3書体で、どれも SIL Open Font License 1.1。DM Serif Display（latin。SUPPORTER TIMELINE の題）、Shippori Mincho SemiBold（見出しの字だけのサブセット）と JetBrains Mono Medium・Bold（英数字だけ）は Career Path SANGA のページだけが読む（2026-12-05 追加。取得元 google/fonts と JetBrains/JetBrainsMono、2026-12-05 取得）。ライセンス全文はフォントの隣の `*-OFL.txt`。版・取得元・加工は `THIRD_PARTY_NOTICES.md` の「フォント」。Google Fonts などの配信からは読まない |
+| フォント | `public/assets/dm-serif-display-latin.woff2` | 本文は端末のシステムフォント。同梱は DM Serif Display（latin、SIL Open Font License 1.1）の 1 書体だけで、SUPPORTER TIMELINE と Career Path SANGA の題が読む。2026-12-05 にクイズ用に足した Shippori Mincho・JetBrains Mono は、2026-12-06 にファイルとライセンス文書ごと削除した。ライセンス全文は `public/assets/dm-serif-display-OFL.txt`。版・取得元は `THIRD_PARTY_NOTICES.md` の「フォント」。Google Fonts などの配信からは読まない |
 | プロジェクト独自部分 | リポジトリ全体 | ルート `LICENSE` なし。第三者への包括的な利用許諾は未設定 |
 
 ## acl-md8 の会場（2026-11-24）

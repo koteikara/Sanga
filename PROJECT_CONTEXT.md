@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-12-05
+updated: 2026-12-06
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -23,8 +23,7 @@ knowledge_mocs:
 | 開発ツール | Blender 4.2（`bpy`、GPL-3.0）+ glTF Transform（MIT）、同梱せず | 座席ビューの構造物に陰影を焼き付けた GLB を作る。画面は URL に `?baked` を付けたときだけ読む | `experiments/stadium-3d/bake/`、`experiments/stadium-3d/baked/`、`THIRD_PARTY_NOTICES.md` |
 | ランタイム | Node.js 24 | 検証・生成スクリプトの実行。ルートはnpm依存なし（Workerの手元実行・デプロイ用の `wrangler` だけ `workers/quiz-events/` の開発依存） | `package.json`（`dependencies` なし、lockファイルなし）、`workers/quiz-events/package.json`、`.github/workflows/*.yml` の `node-version: '24'`（`check-latest: true`） |
 | フレームワーク | なし（素のDOM操作） | 公開ページはフレームワーク・バンドラを使わない | `public/assets/app.js`、`public/assets/squad-builder.js` |
-| UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
-| UI | 同梱フォント Shippori Mincho（見出しの字だけのサブセット）・JetBrains Mono（英数字）。どちらも SIL OFL 1.1 | Career Path SANGA のページだけ（見出しと数字。2026-12-05） | `public/assets/fonts/`、`THIRD_PARTY_NOTICES.md`、`docs/design/career-sanga-DESIGN.md` |
+| UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display（SUPPORTER TIMELINE の題と、Career Path SANGA の題。2026-12-06 からクイズもこれだけを読み、Shippori Mincho・JetBrains Mono は削除） | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
 | UI | modern-screenshot 4.6.5（MIT、静的同梱） | スカッド・日程のPNG生成 | `public/assets/vendor/modern-screenshot/`、`THIRD_PARTY_NOTICES.md` |
 | UI | three.js 0.170.0（MIT、jsDelivrから読込、同梱なし） | サンガスタジアム 座席ビューの3D（プロトタイプのみ。`public/` からは読まない） | `experiments/stadium-3d/prototype.html`、`THIRD_PARTY_NOTICES.md` |
 | データ保存 | 静的JSON（公開データの正本） | 日程53件、選手43件、ツール一覧、タイムライン用イベント、Career Path SANGA（経歴クイズ）の選手データ297件 | `public/data/matches.json`、`public/data/players.json`、`public/data/tools.json`、`public/data/calendar-events.json`（生成物）、`public/data/career-quiz.json`（リポジトリ外のCSVから作る） |
