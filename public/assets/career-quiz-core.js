@@ -1,6 +1,6 @@
 // Career Path SANGA（サンガ選手の経歴クイズ）の規則。
 //
-// 出題の対象、枠、四択、得点、ウィキのみの注記、シェア文、偏差値の計算を、ここ 1 本にまとめる。
+// 出題の対象、枠、四択、得点、Wikipedia のみの注記、シェア文、偏差値の計算を、ここ 1 本にまとめる。
 // 画面にも通信にも端末の保存領域にも触れない。乱数は引数で受け取るので、同じ乱数からは
 // 同じ 1 回ができる。規則を変えるときは tools/check-career-quiz-core.mjs のテストも直す。
 // 仕様は docs/career-quiz.md。
@@ -32,14 +32,15 @@
 
   const LABELS = Object.freeze({
     mode: Object.freeze({ school: "学生時代のみ", pro: "プロも含む" }),
-    target: Object.freeze({ current: "今のチーム", ob: "OB", all: "全員" }),
+    target: Object.freeze({ current: "2026/2027シーズンのチーム", ob: "OB", all: "全員" }),
     difficulty: Object.freeze({ easy: "やさしい", normal: "ふつう", hard: "むずかしい", mixed: "指定なし（混ぜる）" }),
     stage: Object.freeze({ elementary: "小学", juniorHigh: "中学", high: "高校", university: "大学" }),
     pro: "プロ",
     result: Object.freeze({ correct: "正解", incorrect: "不正解", skip: "スキップ" }),
   });
 
-  const SHARE_MARKS = { correct: "🟢", incorrect: "🔴", skip: "🔴" };
+  // 正解は 🟣、不正解とスキップは ❌（2026-12-06 Kou。緑と赤の丸は紛らわしいため）。どちらも 1 つのコードポイント。
+  const SHARE_MARKS = { correct: "🟣", incorrect: "❌", skip: "❌" };
   // シェア文の難易度だけは、指定なしを短く「混ぜる」と書く。画面の呼び名（LABELS）は変えない。
   const SHARE_DIFFICULTY_LABELS = Object.freeze(Object.assign({}, LABELS.difficulty, { mixed: "混ぜる" }));
 
@@ -49,7 +50,7 @@
     return target !== "current";
   }
 
-  // 設定画面に出す難易度。今のチームには難易度が無い。
+  // 設定画面に出す難易度。2026/2027シーズンのチームには難易度が無い。
   function difficultyOptions(mode, target) {
     if (!MODES.includes(mode) || !TARGETS.includes(target) || !hasDifficulty(target)) return [];
     return DIFFICULTIES[mode].map((value) => ({ value, label: LABELS.difficulty[value] }));
@@ -84,7 +85,7 @@
     };
   }
 
-  // 設定の 1 行（ヒント・対象・難易度）。今のチームは難易度を省く。
+  // 設定の 1 行（ヒント・対象・難易度）。2026/2027シーズンのチームは難易度を省く。
   function joinSetting(setting, difficultyLabels) {
     const parts = [LABELS.mode[setting.mode], LABELS.target[setting.target]];
     if (hasDifficulty(setting.target)) parts.push(difficultyLabels[setting.difficulty]);
@@ -288,7 +289,7 @@
     return Object.assign({}, state, { opened: state.opened + 1 });
   }
 
-  // 注記を出すのは、答えた時点で開いていた枠にウィキのみがあるときだけ。
+  // 注記を出すのは、答えた時点で開いていた枠に Wikipedia のみがあるときだけ。
   function hasOpenedWikiOnly(question, opened) {
     return question.boxes.slice(0, opened).some((box) => box.wikiOnly);
   }

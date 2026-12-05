@@ -76,7 +76,7 @@ function makePlayer({ group = "ob", position, stageCount = 0, stages, pro = "", 
 }
 
 // 16 通りの設定をひととおり試すための選手たち。
-// 今のチームは（学校段 5 通り × プロ 4 通り）を 1 人ずつで 20 人、OB は 3 人ずつで 60 人。
+// 2026/2027シーズンのチームは（学校段 5 通り × プロ 4 通り）を 1 人ずつで 20 人、OB は 3 人ずつで 60 人。
 // さらに、同じ名前の OB を 2 人（学校段 0、プロあり）足す。合わせて 82 人。
 function makeLeague() {
   const players = [];
@@ -209,7 +209,7 @@ test("名前・副題・ハッシュタグ・URL・識別子", () => {
 
 // ── 設定 ─────────────────────────────────────────────
 
-test("選べる設定は 16 通りで、今のチームには難易度が無い", () => {
+test("選べる設定は 16 通りで、2026/2027シーズンのチームには難易度が無い", () => {
   const keys = core.settings().map(settingKey);
   assert.deepEqual(keys.slice().sort(), LEAGUE_POOLS.map(([mode, target, difficulty]) => `${mode}/${target}/${difficulty}`).sort());
   assert.equal(keys.length, 16);
@@ -220,7 +220,7 @@ test("選べる設定は 16 通りで、今のチームには難易度が無い"
   }
 });
 
-test("難易度の選択肢: 今のチームは無し、学生時代のみに「むずかしい」は無い、初期値は「ふつう」", () => {
+test("難易度の選択肢: 2026/2027シーズンのチームは無し、学生時代のみに「むずかしい」は無い、初期値は「ふつう」", () => {
   assert.deepEqual(core.difficultyOptions("school", "current"), []);
   assert.deepEqual(core.difficultyOptions("pro", "current"), []);
   for (const target of ["ob", "all"]) {
@@ -258,7 +258,7 @@ test("選べない設定をはじく", () => {
     assert.equal(core.start(LEAGUE, setting, seeded(1)), null);
     assert.equal(core.poolInfo(LEAGUE, setting).playable, false);
   }
-  assert.ok(core.isValidSetting({ mode: "school", target: "current" }), "今のチームは difficulty を省いてもよい");
+  assert.ok(core.isValidSetting({ mode: "school", target: "current" }), "2026/2027シーズンのチームは difficulty を省いてもよい");
   assert.deepEqual(core.start(LEAGUE, { mode: "school", target: "current" }, seeded(1)).setting, {
     mode: "school",
     target: "current",
@@ -566,7 +566,7 @@ test("出題: 1 枠目だけ開いて始まり、閉じた枠の中身は渡さ�
     assert.equal(box.text, null);
     assert.ok(box.label.length > 0, "閉じた枠にもラベルはある");
   }
-  assert.ok(!JSON.stringify(screen).includes("wikiOnly"), "出題中の画面にウィキのみの印を渡さない");
+  assert.ok(!JSON.stringify(screen).includes("wikiOnly"), "出題中の画面に Wikipedia のみの印を渡さない");
   // 渡すのはこの項目だけ。どれが正解かと、ポジションは入っていない。
   assert.deepEqual(Object.keys(screen), ["phase", "number", "total", "score", "boxes", "canOpenNext", "choices", "isLast", "outcome"]);
   assert.deepEqual(screen.choices, question.choices);
@@ -666,7 +666,7 @@ test("次の問題へ: 1 枠目だけ開いた状態で始まり、最後の問�
   assert.equal(state.outcomes.length, 10);
 });
 
-// ── ウィキのみの注記 ───────────────────────────────────────
+// ── Wikipedia のみの注記 ───────────────────────────────────────
 
 function wikiRun(players, setting) {
   const state = core.start(players, setting, seeded(5));
@@ -687,42 +687,42 @@ function noteAfter(state, openCount, how) {
 
 const HOW = ["correct", "incorrect", "skip"];
 
-test("ウィキのみの注記: 開いた学校の枠がウィキのみなら出す。閉じたままなら、発表で見せても出さない", () => {
+test("Wikipedia のみの注記: 開いた学校の枠が Wikipedia のみなら出す。閉じたままなら、発表で見せても出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, wikiOnly: ["high"] }));
   const state = wikiRun(players, { mode: "school", target: "ob", difficulty: "normal" });
   for (const how of HOW) {
     assert.equal(noteAfter(state, 1, how), false, `${how}: 中学だけ開いた`);
-    assert.equal(noteAfter(state, 2, how), true, `${how}: 高校（ウィキのみ）まで開いた`);
+    assert.equal(noteAfter(state, 2, how), true, `${how}: 高校（Wikipedia のみ）まで開いた`);
   }
   const revealed = core.view(core.skip(state));
   assert.equal(revealed.boxes[1].text, "東高等学校", "発表では閉じていた枠も見せる");
   assert.equal(revealed.outcome.wikiNote, false);
 });
 
-test("ウィキのみの注記: 学生時代のみでは、プロ経歴だけがウィキの選手に出さない", () => {
+test("Wikipedia のみの注記: 学生時代のみでは、プロ経歴だけが Wikipedia のみの選手に出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, pro: "北クラブ→京都", proWikiOnly: [0, 1] }));
   const state = wikiRun(players, { mode: "school", target: "ob", difficulty: "normal" });
   for (const how of HOW) assert.equal(noteAfter(state, 2, how), false, how);
 });
 
-test("ウィキのみの注記: プロの枠は位置で決まる。proWikiOnly が [1] なら、プロ2 を開いたときだけ出す", () => {
+test("Wikipedia のみの注記: プロの枠は位置で決まる。proWikiOnly が [1] なら、プロ2 を開いたときだけ出す", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ", proWikiOnly: [1] }));
   const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
   assert.deepEqual(state.questions[0].boxes.map((box) => box.label), ["高校", "プロ1", "プロ2"]);
   for (const how of HOW) {
     assert.equal(noteAfter(state, 1, how), false, `${how}: 高校だけ`);
     assert.equal(noteAfter(state, 2, how), false, `${how}: プロ1（公式）まで`);
-    assert.equal(noteAfter(state, 3, how), true, `${how}: プロ2（ウィキのみ）まで`);
+    assert.equal(noteAfter(state, 3, how), true, `${how}: プロ2（Wikipedia のみ）まで`);
   }
 });
 
-test("ウィキのみの注記: proWikiOnly が無い選手は、プロの枠を全部開いても出さない", () => {
+test("Wikipedia のみの注記: proWikiOnly が無い選手は、プロの枠を全部開いても出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ→京都" }));
   const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
   for (const how of HOW) assert.equal(noteAfter(state, 4, how), false, how);
 });
 
-test("ウィキのみの注記: プロも含むでも、開いた学校の枠がウィキのみなら出す", () => {
+test("Wikipedia のみの注記: プロも含むでも、開いた学校の枠が Wikipedia のみなら出す", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ", wikiOnly: ["high"] }));
   const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
   for (const how of HOW) assert.equal(noteAfter(state, 1, how), true, how);
@@ -768,7 +768,7 @@ test("シェア文: 形は決まった 6 行（2 行目は副題）。選手の�
     [
       "Career Path SANGA 10問チャレンジ 73点（8/10）",
       "サンガ選手の経歴クイズ",
-      "🟢🟢🔴🟢🟢🟢🔴🟢🟢🟢",
+      "🟣🟣❌🟣🟣🟣❌🟣🟣🟣",
       "学生時代のみ・OB・ふつう",
       "#キャリアパスサンガ",
       "https://sangasanga.stars.ne.jp/career-quiz.html",
@@ -777,23 +777,23 @@ test("シェア文: 形は決まった 6 行（2 行目は副題）。選手の�
   assert.ok(!text.includes("偏差値"));
 });
 
-test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。今のチームは難易度を省く。指定なしは「混ぜる」", () => {
+test("シェア文: 問数が 10 未満ならその数。スキップは ❌。2026/2027シーズンのチームは難易度を省く。指定なしは「混ぜる」", () => {
   const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current", difficulty: null }).split("\n");
   assert.equal(nine[0], "Career Path SANGA 9問チャレンジ 61点（7/9）");
   assert.equal(nine[1], "サンガ選手の経歴クイズ");
-  assert.equal(nine[2], "🟢🟢🔴🟢🔴🟢🟢🟢🟢");
+  assert.equal(nine[2], "🟣🟣❌🟣❌🟣🟣🟣🟣");
   assert.equal(Array.from(nine[2]).length, 9);
-  assert.equal(nine[3], "プロも含む・今のチーム");
+  assert.equal(nine[3], "プロも含む・2026/2027シーズンのチーム");
 
   const lines = (setting) => core.shareText(fakeResult("oooooooooo", 100), setting).split("\n");
   assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[3], "プロも含む・全員・混ぜる");
   assert.ok(!core.shareText(fakeResult("oooooooooo", 100), { mode: "pro", target: "all", difficulty: "mixed" }).includes("指定なし"));
   assert.equal(lines({ mode: "school", target: "ob", difficulty: "mixed" })[3], "学生時代のみ・OB・混ぜる");
   assert.equal(lines({ mode: "school", target: "ob", difficulty: "normal" })[3], "学生時代のみ・OB・ふつう");
-  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[3], "プロも含む・今のチーム");
+  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[3], "プロも含む・2026/2027シーズンのチーム");
   assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[3], "プロも含む・OB・むずかしい");
   assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[3], "学生時代のみ・全員・やさしい");
-  assert.equal(lines({ mode: "school", target: "current" })[3], "学生時代のみ・今のチーム");
+  assert.equal(lines({ mode: "school", target: "current" })[3], "学生時代のみ・2026/2027シーズンのチーム");
 });
 
 test("シェア文の「混ぜる」はシェア文だけ。画面の呼び名は「指定なし（混ぜる）」のまま", () => {
@@ -822,7 +822,7 @@ test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
   const text = core.shareText(result, setting);
   assert.equal(text.split("\n")[0], `Career Path SANGA 9問チャレンジ ${result.score}点（9/9）`);
   assert.equal(text.split("\n")[1], "サンガ選手の経歴クイズ");
-  assert.equal(text.split("\n")[2], "🟢".repeat(9));
+  assert.equal(text.split("\n")[2], "🟣".repeat(9));
   for (const question of finished.questions) assert.ok(!text.includes(question.player.name), "選手の名前を入れない");
 });
 
@@ -896,7 +896,7 @@ test("偏差値: 数でない値、統計が無いときは出さない", () => 
   assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, NaN, 10), null);
 });
 
-test("統計から同じ設定の項目を探す。指定なしは指定なしの行だけ、今のチームは難易度なしの行", () => {
+test("統計から同じ設定の項目を探す。指定なしは指定なしの行だけ、2026/2027シーズンのチームは難易度なしの行", () => {
   const stats = {
     version: 1,
     generated: "2026-12-20",

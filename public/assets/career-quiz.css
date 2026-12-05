@@ -810,7 +810,6 @@ body.is-playing .quiz {
 }
 
 .hint-main { font-size: 1rem; font-weight: 700; white-space: nowrap; }
-.hint-sub { font-size: 0.75rem; white-space: nowrap; }
 
 .hint-button:focus-visible {
   outline: 3px solid var(--focus-on-backdrop);

@@ -117,7 +117,7 @@ test("answered: sendBeacon が受け付けなかった回は、同じ問をも�
   assert.equal(page.calls.length, 2);
 });
 
-test("answered: 難易度が無い（今のチーム）・null のときは difficulty を付けない", () => {
+test("answered: 難易度が無い（2026/2027シーズンのチーム）・null のときは difficulty を付けない", () => {
   const page = load();
   const { difficulty, ...noDifficulty } = answer;
   page.api.answered({ ...noDifficulty, runId: 1 });
@@ -199,7 +199,7 @@ test("finished: 本文に runId があり、同じ runId は 1 回だけ。runId
   assert.equal(page.calls[1].body.runId, 2);
 });
 
-test("finished: 今のチーム相当では difficulty 無し、指定なし（混ぜる）では mixed", () => {
+test("finished: 2026/2027シーズンのチーム相当では difficulty 無し、指定なし（混ぜる）では mixed", () => {
   const page = load();
   const { difficulty, ...noDifficulty } = finish;
   page.api.finished({ ...noDifficulty, target: "current", runId: 1 });

@@ -344,7 +344,7 @@ function validateProWikiOnly(player, where, errors) {
   }
   if (source === 'official_and_wiki') {
     if (positions === undefined) {
-      errors.push(`${where}: proSource が official_and_wiki なのに proWikiOnly がありません（公式の枠とウィキの枠が両方あるはずです）。`);
+      errors.push(`${where}: proSource が official_and_wiki なのに proWikiOnly がありません（公式の枠と Wikipedia の枠が両方あるはずです）。`);
     } else if (wellFormed && positions.length === boxCount) {
       errors.push(`${where}: proSource が official_and_wiki なのに、proWikiOnly が全部の枠（${boxCount} 個）を指しています（公式の枠が 1 つも無い）。`);
     }

@@ -196,7 +196,7 @@
     const helper = events();
     if (!helper || typeof helper.answered !== "function" || !runIdUsable) return;
     const payload = { quiz: Core.QUIZ_ID, runId, q: questionNumber, result };
-    // 難易度のある設定（OB・全員）だけ。今のチームでは送らない
+    // 難易度のある設定（OB・全員）だけ。2026/2027シーズンのチームでは送らない
     if (setting.difficulty !== null) payload.difficulty = setting.difficulty;
     try {
       helper.answered(payload);
@@ -244,7 +244,7 @@
     return sentence;
   }
 
-  // 難易度の選択肢を作り直す。今のチームでは出さない。学生時代のみでは「むずかしい」を置かない。
+  // 難易度の選択肢を作り直す。2026/2027シーズンのチームでは出さない。学生時代のみでは「むずかしい」を置かない。
   // 4 人に満たない（四択が作れない）難易度は、無効にして理由を書く。
   function renderDifficulty() {
     const mode = checkedValue("mode");
@@ -449,7 +449,7 @@
         card.append(head);
         if (box.text !== null) {
           card.append(make("p", "card-text" + textSizeClass(box.text), box.text));
-          // 答え合わせで見せる、開く前に答えた枠。注記（ウィキのみ）はこの枠では出さない
+          // 答え合わせで見せる、開く前に答えた枠。注記（Wikipedia のみ）はこの枠では出さない
           if (answered && !box.open) card.append(make("span", "card-note", "開く前に答えた枠"));
         } else {
           const bar = make("span", "card-bar");
@@ -689,7 +689,7 @@
       `${view.outcome.label}。この問は ${view.outcome.points} 点。`,
       `答えは ${view.outcome.name}（${view.outcome.position}）。`,
     ];
-    if (view.outcome.wikiNote) said.push("一部の経歴はウィキのみ（未確認）です。");
+    if (view.outcome.wikiNote) said.push("一部の経歴は Wikipedia のみ（未確認）です。");
     announce(els.playLive, said.join(""));
     focusAt(els.answerTitle, els.answer);
   }
