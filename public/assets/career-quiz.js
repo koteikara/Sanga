@@ -25,6 +25,10 @@
 
   // 「次のヒント」の 1 回目のあと、2 回目が無ければ閉じた形に戻すまでの時間
   const HINT_TUCK_MS = 3000;
+  // 「次のヒント」を隠さず 1 回で開く端末（PC: 幅 640px 以上で、マウスなど細かく指せるポインタ）。
+  // この条件はここだけに書く。CSS はボタンの data-mode（pc / tap）を見る。
+  // タブレット（pointer: coarse）は幅があっても 2 回の操作のまま
+  const PC_HINT_QUERY = "(min-width: 640px) and (hover: hover) and (pointer: fine)";
   // 進行のリング（半径 27）と結果のリング（半径 66）の円周。弧は stroke-dasharray で描く
   const RING_LENGTH = 2 * Math.PI * 27;
   const RESULT_RING_LENGTH = 2 * Math.PI * 66;
@@ -34,6 +38,8 @@
   // 動きを減らす設定。CSS は media query で止め、JS（カルーセルのスクロール、紫の板）はこれで見る
   const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   const motionAllowed = () => !(reducedMotion && reducedMotion.matches);
+  const pcHintMedia = window.matchMedia ? window.matchMedia(PC_HINT_QUERY) : null;
+  const hintOneStep = () => Boolean(pcHintMedia && pcHintMedia.matches);
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -375,6 +381,8 @@
   // 新しい問を出す。カルーセルとタブの行は先頭へすぐ戻す（アニメ無し）。フォーカスは問の見出し
   function beginQuestion(animateRing) {
     currentCard = 0;
+    // 前の問の読み上げ（答えの結果、開いた枠）を残さない（N1、2026-12-06）
+    els.playLive.textContent = "";
     renderPlay({ newlyOpened: 0, animateRing });
     els.cards.scrollLeft = 0;
     els.tabsWrap.scrollLeft = 0;
@@ -651,6 +659,23 @@
     }
   }
 
+  // 端末に合わせて「次のヒント」の形を決め直す（最初と、matchMedia が変わったとき）。
+  // PC: 隠さない・1 回で開く・aria-expanded なし・タイマーなし。そのほか: 半分隠した形から 2 回の操作
+  function applyHintMode() {
+    window.clearTimeout(hintTimer);
+    hintTimer = null;
+    hintArmed = false;
+    if (hintOneStep()) {
+      els.nextHint.dataset.mode = "pc";
+      els.nextHint.dataset.state = "open";
+      els.nextHint.removeAttribute("aria-expanded");
+    } else {
+      els.nextHint.dataset.mode = "tap";
+      els.nextHint.dataset.state = "tucked";
+      els.nextHint.setAttribute("aria-expanded", "false");
+    }
+  }
+
   function armHint() {
     hintArmed = true;
     els.nextHint.dataset.state = "armed";
@@ -665,19 +690,26 @@
     }, HINT_TUCK_MS);
   }
 
-  // 閉じた形に戻す。問が変わる、答える、スキップする、結果へ進むときは必ず呼ぶ
+  // 閉じた形に戻す。問が変わる、答える、スキップする、結果へ進むときは必ず呼ぶ（PC の形はそのまま）
   function tuckHint() {
     window.clearTimeout(hintTimer);
     hintTimer = null;
     hintArmed = false;
+    if (hintOneStep()) return;
     els.nextHint.dataset.state = "tucked";
     els.nextHint.setAttribute("aria-expanded", "false");
   }
 
+  applyHintMode();
+  if (pcHintMedia) {
+    if (typeof pcHintMedia.addEventListener === "function") pcHintMedia.addEventListener("change", applyHintMode);
+    else if (typeof pcHintMedia.addListener === "function") pcHintMedia.addListener(applyHintMode);
+  }
+
   els.nextHint.addEventListener("click", () => {
     if (!state || state.phase !== "question") return;
-    // 1 回目は出すだけ。state は変えない（点は下がらない）
-    if (!hintArmed) {
+    // PC 以外: 1 回目は出すだけ。state は変えない（点は下がらない）
+    if (!hintOneStep() && !hintArmed) {
       armHint();
       return;
     }

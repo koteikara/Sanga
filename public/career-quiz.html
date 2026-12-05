@@ -8,7 +8,7 @@
 <!-- 入口に載せるまでは検索に出さない。canonical・OGP も、入口に載せる PR で足す（docs/career-quiz.md） -->
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23EEF0F8' width='100' height='100' rx='22'/><rect fill='%23FFFFFF' x='14' y='20' width='72' height='60' rx='12'/><rect fill='%230E7490' x='26' y='34' width='26' height='8' rx='4'/><rect fill='%231B1F3B' x='26' y='50' width='48' height='9' rx='4'/><rect fill='%23DDE1EE' x='26' y='65' width='34' height='6' rx='3'/></svg>">
-<link rel="stylesheet" href="assets/career-quiz.css?v=52b9b93c">
+<link rel="stylesheet" href="assets/career-quiz.css?v=6b718f3f">
 <link rel="stylesheet" href="assets/topbar.css?v=2875c312">
 <link rel="preload" href="data/career-quiz.json?v=30e5b01c" as="fetch" crossorigin="anonymous">
 <script src="assets/analytics.js?v=1c3ec795" defer></script>
@@ -17,7 +17,7 @@
 <script src="assets/career-quiz-core.js?v=b88f776a" defer></script>
 <!-- 結果の画像を描く（ブラウザの中だけ。どこへも送らない）。読んでよいのはこのページだけ -->
 <script src="assets/career-quiz-share-image.js?v=eb47dca1" defer></script>
-<script src="assets/career-quiz.js?v=b7cdad59" defer></script>
+<script src="assets/career-quiz.js?v=3a518ed7" defer></script>
 </head>
 <body>
 
@@ -176,17 +176,22 @@
   <p class="visually-hidden" id="result-live" aria-live="polite"></p>
 </section>
 
+</main>
+
+<!-- フッターは main の外（2026-12-06）。下の余白に固定バーの高さを足し、出題中もバーの上に見える -->
 <footer class="page-foot">
   <p class="foot-links"><a href="index.html">SANGA TOOLBOX のトップへ</a> ／ <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a> ／ <a href="privacy.html">プライバシーポリシー</a></p>
 </footer>
 
-</main>
-
-<!-- 「次のヒント」。右端に半分隠す。1 回目で全部出て（点は下がらない）、2 回目で開く。3 秒で引っ込む -->
+<!-- 「次のヒント」。PC（マウスで幅 640px 以上）では全部出して 1 回で開く。そのほかは右端に半分隠し、
+     1 回目で全部出て（点は下がらない）、2 回目で開く。3 秒で引っ込む。どちらにするかは career-quiz.js が data-mode で決める -->
 <div class="hint-dock" id="hint-dock" hidden>
-  <button type="button" class="hint-button" id="next-hint" aria-expanded="false" data-state="tucked">
-    <span class="hint-arrow" aria-hidden="true">›</span>
-    <span class="hint-label"><span class="hint-main">次のヒント</span></span>
+  <button type="button" class="hint-button" id="next-hint" aria-label="次のヒント" aria-expanded="false" data-mode="tap" data-state="tucked">
+    <span class="hint-icon-wrap" aria-hidden="true">
+      <svg class="hint-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2V17h5v-.5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3.5z"/><path d="M9.5 20h5"/><path d="M10.5 22.5h3"/></svg>
+      <span class="hint-short">ヒント</span>
+    </span>
+    <span class="hint-main" aria-hidden="true">次のヒント</span>
   </button>
 </div>
 
