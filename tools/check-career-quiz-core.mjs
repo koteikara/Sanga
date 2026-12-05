@@ -1274,6 +1274,28 @@ test("掲載選手の一覧: 出題できる選手（学生時代のみ・プロ
   assert.match(js, /eligible\.school \|\| player\.eligible\.pro/, "一覧に載せる条件が変わった（ここと docs を直す）");
 });
 
+test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと合う。モーダルは見出しを持たず、画像にフォーカスできる", () => {
+  const image = fs.readFileSync(path.join(repoRoot, "public", "assets", "career-quiz-share-image.js"), "utf8");
+  const width = Number((image.match(/const WIDTH = (\d+);/) || [])[1]);
+  const height = Number((image.match(/const HEIGHT = (\d+);/) || [])[1]);
+  assert.deepEqual([width, height], [1200, 630], "画像の大きさ（docs/design/career-sanga-DESIGN.md §5.9）");
+
+  const html = fs.readFileSync(path.join(repoRoot, "public", "career-quiz.html"), "utf8");
+  const dialog = (html.match(/<dialog\b[^>]*id="share-dialog"[^>]*>[\s\S]*?<\/dialog>/) || [])[0];
+  assert.ok(dialog, "結果の画像のモーダルが無い");
+  assert.match(dialog, /^<dialog\b[^>]*\baria-label="結果の画像"/, "モーダルの名前は aria-label「結果の画像」");
+  assert.doesNotMatch(dialog, /aria-labelledby|<h[1-6]\b/, "モーダルに見出しを置かない（2026-12-06 に消した）");
+  const img = (dialog.match(/<img\b[^>]*id="share-image"[^>]*>/) || [])[0];
+  assert.ok(img, "モーダルに画像が無い");
+  assert.match(img, new RegExp(`width="${width}" height="${height}"`), "<img> の width / height を画像の大きさと合わせる");
+  assert.match(img, /tabindex="-1"/, "開いたときに画像へフォーカスする");
+
+  // 画面の結果の行の印は SVG の形（字の ○ × – に戻さない）
+  const js = fs.readFileSync(path.join(repoRoot, "public", "assets", "career-quiz.js"), "utf8");
+  assert.ok(!js.includes("RESULT_MARKS"), "結果の行の印を字で書いている");
+  assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解とスキップの × の形");
+});
+
 test("実データ: 16 通りの設定の人数が、検査の件数と合う", () => {
   const { EXPECTED } = createRequire(import.meta.url)(validatorPath);
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));

@@ -110,7 +110,6 @@
     resultLive: $("result-live"),
 
     dialog: $("share-dialog"),
-    dialogTitle: $("share-dialog-title"),
     image: $("share-image"),
     imageNote: $("share-image-note"),
     imageXNote: $("share-image-x-note"),
@@ -131,6 +130,7 @@
   let finishing = false; // 紫の板を動かしている間
   let shareText = ""; // いまの結果のシェア文（Core.shareText と同じ）
   let shareImage = null; // いまの結果の画像 { blob, file, url }。1 回の結果に 1 つだけ
+  let focusImageWhenReady = false; // モーダルを開いたとき画像がまだ無ければ、出たところで画像にフォーカスする
   let imageJob = null; // 作っている途中の画像（Promise）
 
   // ── 小さな道具 ─────────────────────────────────────────
@@ -846,7 +846,29 @@
 
   // ── 結果 ────────────────────────────────────────────
 
-  const RESULT_MARKS = { correct: "○", incorrect: "×", skip: "–" };
+  // 正誤の印（2026-12-06）。字ではなく SVG の形で描く: 正解は塗りの丸、不正解とスキップは ×。色だけにしない
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function resultMark(result) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "result-mark");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    let shape;
+    if (result === "correct") {
+      shape = document.createElementNS(SVG_NS, "circle");
+      shape.setAttribute("cx", "10");
+      shape.setAttribute("cy", "10");
+      shape.setAttribute("r", "8");
+    } else {
+      shape = document.createElementNS(SVG_NS, "path");
+      shape.setAttribute("d", "M5 5 L15 15 M15 5 L5 15");
+    }
+    svg.append(shape);
+    return svg;
+  }
   let xPostLink = ""; // いまの結果の X の投稿画面（Core.shareLinks と同じ）
 
   function renderResult() {
@@ -873,8 +895,7 @@
         const item = make("li", "result-row is-" + row.result);
         const no = make("span", "result-no");
         no.append(num(row.number), " 問");
-        const mark = make("span", "result-mark", RESULT_MARKS[row.result] || "");
-        mark.setAttribute("aria-hidden", "true");
+        const mark = resultMark(row.result);
         const points = make("span", "result-points");
         points.append(num(row.points), " 点");
         item.append(no, mark, make("span", "result-name", row.name), make("span", "result-text", row.text), points);
@@ -1004,8 +1025,14 @@
 
   function showShareImage(image) {
     els.image.src = image.url;
-    els.image.alt = `${Core.NAME} の結果。${image.summary.total} 問中 ${image.summary.correct} 問正解、${image.summary.score} 点。`;
+    // 選手の名前は入れない（画像の中の名前は、画面の結果の行で読める）
+    els.image.alt = `結果の画像。${image.summary.score} 点、${image.summary.correct} 問正解 / ${image.summary.total} 問`;
     els.image.hidden = false;
+    const focusAt = document.activeElement;
+    if (focusImageWhenReady && els.dialog.open && (focusAt === els.imageClose || !els.dialog.contains(focusAt))) {
+      els.image.focus();
+    }
+    focusImageWhenReady = false;
     imageMode = canShareFile(image.file) ? "native" : "x";
     els.imageShare.textContent = imageMode === "native" ? "この画像をシェア" : "画像を保存して X で投稿";
     els.imageXNote.hidden = imageMode === "native";
@@ -1037,8 +1064,14 @@
     // 「長押しで保存」はタッチの端末だけに出す（マウスの端末は「画像をダウンロード」で保存する）
     els.imageNote.hidden = !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     els.dialog.showModal();
-    els.dialogTitle.focus();
+    // 題（見出し）は置かない。ダイアログの名前は aria-label「結果の画像」。フォーカスは画像に置く。
+    // 画像を作っている間は「閉じる」にあり、出来たところで画像へ移す
+    focusImageWhenReady = true;
     prepareShareImage();
+    if (!els.image.hidden) {
+      focusImageWhenReady = false;
+      els.image.focus();
+    }
   });
 
   function downloadImage() {
@@ -1099,6 +1132,7 @@
 
   // Esc でも閉じる（dialog の既定）。閉じたら、開いたボタンへフォーカスを戻す
   els.dialog.addEventListener("close", () => {
+    focusImageWhenReady = false;
     if (!els.result.hidden) els.shareImageOpen.focus();
   });
 

@@ -31,7 +31,7 @@
 
 `public/assets/career-quiz-core.js` は、Career Path SANGA（サンガ選手の経歴クイズ）の規則（出題の対象、枠、四択、得点、シェア文、偏差値の計算）です。
 画面から切り離した関数の集まりで、クイズのページ `public/career-quiz.html` と、その画面のコード `public/assets/career-quiz.js` が読みます。
-`public/assets/career-quiz-share-image.js` は、クイズの結果を `<canvas>` で 1200×675 の PNG にする部品（`window.CareerQuizShareImage.render`）です。ブラウザの中だけで描き、どこへも送りません（2026-12-05）。
+`public/assets/career-quiz-share-image.js` は、クイズの結果を `<canvas>` で 1200×630（OGP 画像と同じ大きさ・紫の地）の PNG にする部品（`window.CareerQuizShareImage.render`）です。ブラウザの中だけで描き、どこへも送りません（2026-12-05。2026-12-06 に作り直した）。
 ページは入口にも sitemap にもつながず、`noindex` を付けています（2026-12-05時点）。仕様は `docs/career-quiz.md` です。
 
 同梱のフォントは `public/assets/dm-serif-display-latin.woff2`（DM Serif Display、SIL OFL 1.1、全文は `dm-serif-display-OFL.txt`）だけです。SUPPORTER TIMELINE の題と、Career Path SANGA の題が読みます。

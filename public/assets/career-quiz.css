@@ -67,6 +67,8 @@
   --wrong: #A3261C;
   --wrong-soft: #FBE9E7;
   --check: #7A5200;
+  /* 結果の行の正解の印（塗りの丸）。2026-12-06 Kou の指示書の項目 18。印の形にだけ使う（白の上で 5.7:1） */
+  --mark-correct: #7C3AED;
 
   /* 罫。Timeline の --line（#ded9e6）に当たる。色は増やさず --track と同じ値にする */
   --line: var(--track);
@@ -1313,17 +1315,15 @@ body {
 
 /* 「10 問」でも印と名前の位置がそろうよう、幅を 2 桁ぶん取る */
 .result-no { grid-area: no; min-width: 3.2em; color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.result-mark { grid-area: mark; font-weight: 700; font-size: 1.125rem; line-height: 1; }
+/* 印は SVG（20px）。正解は --mark-correct の塗りの丸、不正解とスキップは --wrong の ×（線 3、丸い端） */
+.result-mark { grid-area: mark; display: block; width: 20px; height: 20px; flex: none; }
+.result-mark circle { fill: var(--mark-correct); }
+.result-mark path { fill: none; stroke: var(--wrong); stroke-width: 3; stroke-linecap: round; }
 .result-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; font-size: 0.96rem; font-weight: 700; line-height: 1.5; }
-.result-text { grid-area: text; font-size: 0.84rem; }
+/* 「正解（1 枠目）」などの文は色を付けず --ink の太字。正誤は印の形で分かる（2026-12-06） */
+.result-text { grid-area: text; font-size: 0.84rem; color: var(--ink); font-weight: 700; }
 .result-points { grid-area: points; text-align: right; font-size: 0.78rem; white-space: nowrap; }
 
-.result-row.is-correct .result-mark,
-.result-row.is-correct .result-text { color: var(--correct); font-weight: 700; }
-.result-row.is-incorrect .result-mark,
-.result-row.is-incorrect .result-text { color: var(--wrong); font-weight: 700; }
-.result-row.is-skip .result-mark,
-.result-row.is-skip .result-text { color: var(--muted); font-weight: 700; }
 
 .share-label {
   display: block;
