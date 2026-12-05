@@ -1,0 +1,27 @@
+// sanga-quiz-events（docs/workers.md、docs/quiz-events.md）。
+// デプロイは Kou の明示的な OK のあと、手元から npx wrangler deploy する。GitHub Actions からは出さない。
+// secret は持たない。アカウント ID やトークンをここに書かない。
+// workers.dev のサブドメインはアカウントに既にあるもの（koteikara）を使うので、ここには書かない。
+// デプロイ後の公開 URL: https://sanga-quiz-events.koteikara.workers.dev
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sanga-quiz-events",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": true,
+  // 呼び出しごとのログ（invocation log）は残さない。
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // データセットはダッシュボードで作らない。最初の書き込みで自動で作られる。
+  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "sanga_quiz_events" }],
+  // 書き込みの量を抑える概算の上限（拠点ごと）。キーは固定で IP は使わない。
+  // namespace_id はこの Worker 専用。Free で拒否されたら、この ratelimits を消す（コードは無くても動く）。
+  "ratelimits": [{ "name": "EVENTS_LIMIT", "namespace_id": "1201", "simple": { "limit": 300, "period": 60 } }],
+  "vars": {
+    // 完全一致。www・http・GitHub Pages は受け付けない。
+    "ALLOWED_ORIGIN": "https://sangasanga.stars.ne.jp",
+    // カンマ区切り。クイズの名前は未定で、識別子 career-quiz は仮。
+    "ALLOWED_QUIZZES": "career-quiz",
+    // 1 回の問題数の上限。未定で、仮に 100。
+    "MAX_QUESTION": "100"
+  }
+}

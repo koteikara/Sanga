@@ -1,0 +1,5 @@
+# ローカルの秘密（この Worker は secret を持たないが、誤って置いても上げない）
+.dev.vars*
+.env*
+node_modules/
+.wrangler/

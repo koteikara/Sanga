@@ -25,6 +25,7 @@
 * FTP、SSH、サーバーパスワード、APIキー、トークンなどの認証情報は、リポジトリに作成・保存・変更しません。
 * `.env`、秘密鍵、サービスアカウントJSONなどの機密ファイルは、リポジトリにも本番アップロード対象にも含めません。
 * 本番反映前に、直前の本番ファイルを必ず退避します（Workflowが自動で行います）。
+* Cloudflare Worker（`workers/`）はこの手順の対象外です。サイトの本番反映では上がらず、デプロイは Kou の明示的な指示のあと手元から `wrangler deploy` で別に行います（`docs/workers.md`）。サイトの本番反映の指示は、Worker のデプロイの指示にはなりません。
 
 ## サーバー上のリポジトリ外ファイル
 
@@ -117,6 +118,7 @@ GitHub Pages上で `sanga202627season.html` を開き、本番反映前の表示
 * `.github/`
 * `docs/`
 * `tools/`
+* `workers/`（Cloudflare Worker のコード。`docs/workers.md`）
 * `README.md`
 * `AGENTS.md`
 * 認証情報

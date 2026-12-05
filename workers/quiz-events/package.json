@@ -1,0 +1,13 @@
+{
+  "name": "sanga-quiz-events",
+  "private": true,
+  "description": "クイズの回答・シェアボタン押下を Workers Analytics Engine に数える Worker（docs/quiz-events.md）",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

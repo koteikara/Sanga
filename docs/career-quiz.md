@@ -18,6 +18,7 @@
 | 規則のテスト `tools/check-career-quiz-core.mjs` | あり。`npm run check:career-quiz`（`check:static` から呼ぶ） |
 | ページ `public/career-quiz.html` | 無い。データと規則を読むページは、まだどこにも無い |
 | 偏差値 | 計算する関数だけある。統計のファイル、結果画面の表示、集計を更新する仕組みは無い（集計の自動化は Kou の OK 待ち） |
+| 計測（回答・シェアボタン・1回の結果） | 受け口の Worker `workers/quiz-events/` と送信ヘルパー `public/assets/quiz-events.js` がある。Worker は未デプロイで、ヘルパーはどのページも読まない。`runId` を増やしてヘルパーを呼ぶのは画面の PR（Q3）、`quiz_finished` を送るのは Q4。core はイベントを送らない（`docs/quiz-events.md`） |
 | 入口ページ・sitemap・OGP への掲載 | しない。名前が決まり、掲載の指示が出てから |
 
 `public/` に置いたファイルは、本番デプロイでサーバーへ上がります。`career-quiz-core.js` と `career-quiz.json` は 2026-12-05 のデプロイで本番にあります。学校名の表記をそろえた `career-quiz.json` は、マージのあとの本番デプロイで差し替わります。どちらもどのページからも読まれず、入口にも sitemap にもつながりません。
@@ -400,5 +401,6 @@ npm run check:career-quiz
 ## 関連文書
 
 - 出典と権利の状態: `docs/source-and-license.md`
+- クイズの計測（受けるイベント、集計の SQL）: `docs/quiz-events.md`
 - 検証コマンドの一覧: `AGENTS.md` の「基本検証」
 - 並行する PR が同じファイルを触るときの決まり: `docs/parallel-work-policy.md`
