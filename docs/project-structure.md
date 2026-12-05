@@ -32,6 +32,10 @@
 画面から切り離した関数の集まりで、まだどのページからも読みません（2026-12-05時点）。本番デプロイでファイルは上がりますが、
 入口にも sitemap にもつながりません。仕様は `docs/career-quiz.md` です。
 
+`public/assets/quiz-events.js` は、クイズの計測の送信ヘルパー（`window.SangaQuizEvents`）です。本番のホストでだけ `sendBeacon` で
+`workers/quiz-events/` の受け口へ送ります。読んでよいのはクイズのページ（`career-quiz.html`）だけで、いまはどのページも読みません（2026-12-05時点）。
+仕様は `docs/quiz-events.md` です。
+
 現行2ページのほかに、2025シーズンの日程ページ、スライドページ、求譲ツールなど過去に公開したページも含みます。全体像と各ページの位置づけは `docs/production-inventory-audit.md` を参照してください。`public/experiments/` は本番アップロードの対象外で、GitHub Pagesでのみ参照できます。
 
 ### `tools/`
@@ -40,14 +44,22 @@
 - 選手生成・検証: `generate-players-from-csv.js`、`validate-players.js`
 - キャリアサンガ（仮称）のデータ: `validate-career-quiz.js`（公開データ `career-quiz.json` の形、出題できる条件、件数、URL や内部メモが混ざっていないことを確かめる。`check:data` から呼ぶ。生成スクリプトはリポジトリに置かない。`docs/career-quiz.md`）
 - キャリアサンガ（仮称）の規則: `check-career-quiz-core.mjs`（`public/assets/career-quiz-core.js` のテスト。Node 標準の `node:test` と `vm` で、作り物の選手を使って得点表・枠・四択・ウィキのみの注記・シェア文・偏差値を確かめる。`check:career-quiz` から呼ぶ。`docs/career-quiz.md`）
+- クイズの計測: `check-quiz-events-client.mjs`（`public/assets/quiz-events.js` のテスト。`vm` に `location` と `navigator` を差し替えて読み、本番ホスト以外で送らないこと、本文、重複除外を確かめる。値の候補と上限が受け口の `workers/quiz-events/src/schema.js` と同じかも、ヘルパーのソースを読んで比べる。`check:workers` から呼ぶ。`docs/quiz-events.md`）
 - スカッド: `check-squad-layout.mjs`、背番号画像加工ツール
-- 公開アセット: `check-static-assets.mjs`（CSS波括弧数、HTMLのCSS/JS参照、入口ページの事前出力カードと `tools.json` の突き合わせ、Google の配信元からの読み込みが無いこと、HTML に `［未定` が残っていないこと、版数の突き合わせ）、`asset-versions.mjs`（CSS/JS/JSON/画像の `?v=` を内容ハッシュで生成・検証。`--check` で検出、引数なしで書き換え）、`build-seo.mjs`（入口ページのカード、`sitemap.xml`（`lastmod` 付き。記録は `tools/seo-lastmod.json`）/ `robots.txt`、各ページの OGP・canonical、お問い合わせのリンクの `href`（正本は `tools/site-links.json`）を生成。`--check` で検出。URL が未設定か形が違えば落ちる）、`ogp/make-ogp.mjs`（ページ別OGP画像の生成。Playwright必須）
+- 公開アセット: `check-static-assets.mjs`（CSS波括弧数、HTMLのCSS/JS参照、入口ページの事前出力カードと `tools.json` の突き合わせ、Google の配信元からの読み込みが無いこと、HTML に `［未定` が残っていないこと、`quiz-events.js` を読むのがクイズのページだけであること、版数の突き合わせ）、`asset-versions.mjs`（CSS/JS/JSON/画像の `?v=` を内容ハッシュで生成・検証。`--check` で検出、引数なしで書き換え）、`build-seo.mjs`（入口ページのカード、`sitemap.xml`（`lastmod` 付き。記録は `tools/seo-lastmod.json`）/ `robots.txt`、各ページの OGP・canonical、お問い合わせのリンクの `href`（正本は `tools/site-links.json`）を生成。`--check` で検出。URL が未設定か形が違えば落ちる）、`ogp/make-ogp.mjs`（ページ別OGP画像の生成。Playwright必須）
 - タイムライン: `generate-calendar-events.js`（チケット販売CSVと `matches.json` から `calendar-events` を生成）、`validate-calendar-events.js`
 - チケット販売スケジュール: `fetch-ticket-sales.js`（公式ページを取得。取得間隔は既定で24時間以上。2026-10-30から取得先は `https://www.sanga-fc.jp/ticket/schedule`（旧取得先の案内記事が404になったため戻した）。`www.sanga-fc.jp` が中間証明書を送らないため、ワークフローは `tools/certs/cybertrust-japan-sureserver-ca-g4.pem` を `NODE_EXTRA_CA_CERTS` で読む）、`parse-ticket-sales.js`（HTMLの表→CSV。列構成は `docs/sheets/ticket-sales.2026-08-28.csv` と同じ。画像だけの案内はCSVにしない）。日次ワークフローは `PAUSE_OFFICIAL_SANGA_FETCH=true` のあいだ、この取得と解析を実行しない（既存CSVは残す）。2026-10-27から停止し、2026-11-06に `false` で再開した。回帰確認用の作り物の入力は `tools/fixtures/`
 - ホーム戦の販売日時（Jリーグチケット、2026-10-15から）: `parse-away-tickets.js --section home`（ホーム節→`docs/sheets/home-tickets.current.csv`）、`fetch-away-sales.js --input docs/sheets/home-tickets.current.csv --out tmp/home-perform`、`parse-home-sales.js`（→`docs/sheets/home-sales.current.csv`）、`docs/sheets/home-sales.manual.csv`（Jリーグチケットに載らない大会の手入力。`--home-sales-manual`。日次取り込みは書き換えない）、`check-home-sales-merge.js`（`generate-calendar-events.js --home-sales` と `--home-sales-manual` の上書きの決まりを確かめる）
 - 文書生成: `generate-dom-inventory.mjs`（`docs/dom-inventory.md` を実装から生成、`--check` で差分検出）
 - ホテル・アウェイ遠征ガイド・ホーム観戦ガイド: `tools/hotels/`（楽天トラベルAPIからホテル候補を取得。`--all-home` でサンガスタジアムのホーム戦も）、`validate-hotels.js`、`generate-away-guide.js`（`matches.json`・`stadiums.json`・`docs/sheets/away-transport.csv`・`hotel-index.json` から `away-guide.json` を生成、`--check` で差分検出）、`validate-stadiums.js`（`home-guide.json` の検証も含む）
 - 本番からの取り込み: `fetch-production-files.mjs`、`ftp-client.mjs`（読み取り専用。手順は `docs/production-import.md`）、`check-import-tools.mjs`（検証用FTPサーバーを立てて動作確認）
+
+### `workers/`
+
+Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worker 名 `sanga-quiz-events`。クイズの回答とシェアボタンの押下を Workers Analytics Engine に数える受け口）だけです。
+`public/` の外なので、本番サーバーにも GitHub Pages にも上がりません。依存（`wrangler`）は Worker ごとの `package.json` に置きます。
+デプロイは Kou の明示的な OK のあと手元から `wrangler deploy` で行い、GitHub Actions からは出しません（2026-12-05時点で未デプロイ）。
+置き場所と手順は `docs/workers.md`、受けるイベントと集計は `docs/quiz-events.md` です。
 
 ### ルート直下 `package.json`
 
@@ -99,7 +111,8 @@ npm run check
 
 個別に実行する場合は `npm run check:static`（日程ページ）、`npm run check:squad`（予想スカッド）、
 `npm run check:timeline`（SUPPORTER TIMELINEの生成物と内容。チケット販売スケジュールの解析 `check:ticket-sales` を含む）、
-`npm run check:career-quiz`（キャリアサンガ（仮称）の規則。`check:static` からも呼ぶ）を使います。
+`npm run check:career-quiz`（キャリアサンガ（仮称）の規則。`check:static` からも呼ぶ）、
+`npm run check:workers`（クイズの計測の受け口 `workers/quiz-events/` と送信ヘルパー。`check:static` からも呼ぶ。`wrangler` は要らない）を使います。
 実体は `tools/` 配下の検証スクリプトで、追加の依存はありません。
 
 Playwrightを利用できる環境では、ローカルサーバーを起動して次も実行します。

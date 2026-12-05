@@ -203,6 +203,42 @@ function checkNoUndecidedMarks() {
   console.log(`「${UNDECIDED_MARK}」の残っているページはありません`);
 }
 
+// クイズの計測の送信ヘルパー（assets/quiz-events.js）を読んでよいのは、クイズのページだけ（docs/quiz-events.md）。
+// ほかのページが読むと、プライバシーポリシー（privacy.html「1-2」）に書いた範囲の外で計測が動く。
+// クイズのページ（career-quiz.html）はまだ無く、いまはどのページも読まない。
+const QUIZ_EVENTS_SCRIPT = "quiz-events.js";
+const QUIZ_EVENTS_PAGES = new Set(["career-quiz.html"]);
+
+function checkQuizEventsLoaders() {
+  const publicDir = path.join(rootDir, "public");
+  if (!fs.existsSync(path.join(publicDir, "assets", QUIZ_EVENTS_SCRIPT))) {
+    errors.push(`public/assets/${QUIZ_EVENTS_SCRIPT} がありません`);
+    return;
+  }
+  const loaders = [];
+  const found = [];
+  for (const file of listPublicFiles(publicDir, (name) => name.endsWith(".html"))) {
+    const relative = path.relative(publicDir, file).split(path.sep).join("/");
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, index) => {
+      if (!line.includes(QUIZ_EVENTS_SCRIPT)) return;
+      if (QUIZ_EVENTS_PAGES.has(relative)) loaders.push(relative);
+      else found.push(`public/${relative}:${index + 1}`);
+    });
+  }
+
+  if (found.length > 0) {
+    errors.push(`${QUIZ_EVENTS_SCRIPT} を読んでよいのは ${[...QUIZ_EVENTS_PAGES].join("・")} だけです（${found.join(", ")}）`);
+    return;
+  }
+
+  console.log(
+    loaders.length > 0
+      ? `${QUIZ_EVENTS_SCRIPT} を読むのは ${[...new Set(loaders)].join("・")} だけです`
+      : `${QUIZ_EVENTS_SCRIPT} を読むページはありません（読んでよいのは ${[...QUIZ_EVENTS_PAGES].join("・")} だけ）`
+  );
+}
+
 // CSSとJavaScriptの参照にはバージョンクエリを必ず付ける。
 // 付け忘れると、中身を直しても再訪した人には古いファイルが使われ続ける。
 // 実際に app.js からCDN依存を外したとき、参照側を上げ忘れていた。
@@ -273,6 +309,7 @@ checkHtmlReferences("privacy.html", [
 checkIndexPrerenderedLinks();
 checkNoGoogleEmbeds();
 checkNoUndecidedMarks();
+checkQuizEventsLoaders();
 
 checkAssetVersions();
 

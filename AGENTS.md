@@ -51,6 +51,7 @@
 | チケット販売スケジュールの取得・解析 | `docs/supporter-timeline-design.md` の「販売スケジュールの取得と解析」「公式サイトの利用条件」 |
 | 公式サイトからの情報取得 | `docs/news-extraction-research.md`、`docs/supporter-timeline-design.md` の「公式サイトの利用条件」 |
 | キャリアサンガ（仮称。経歴クイズ） | `docs/career-quiz.md` |
+| クイズの計測（Cloudflare Worker・送信ヘルパー・Analytics Engine） | `docs/quiz-events.md`、`docs/workers.md` |
 
 `docs/dom-inventory.md` は `tools/generate-dom-inventory.mjs` が実装から生成します。
 class名、id名、data属性の参照箇所は、文書を読むよりこの一覧と `grep` で確認するほうが確実です。
@@ -104,7 +105,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 | コマンド | 対象 |
 | --- | --- |
 | `npm run check` | 下記すべて |
-| `npm run check:static` | 日程ページ（データ・JS契約・公開アセット）、キャリアサンガ（仮称）の規則、入口ページとSEO用の生成物、本番取り込みスクリプト |
+| `npm run check:static` | 日程ページ（データ・JS契約・公開アセット）、キャリアサンガ（仮称）の規則、入口ページとSEO用の生成物、本番取り込みスクリプト、クイズの計測 |
 | `npm run check:timeline` | SUPPORTER TIMELINE（`calendar-events` の生成物が最新か、内容が仕様どおりか）。`check:static` から呼ぶ |
 | `npm run check:ticket-sales` | チケット販売スケジュールの解析（作り物の入力で結果が変わっていないか）。`check:timeline` から呼ぶ |
 | `npm run check:sync-stall` | 取り込みの滞りの判定（作り物の入力で結果が変わっていないか）。`check:timeline` から呼ぶ |
@@ -115,6 +116,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 | `npm run check:career-quiz` | キャリアサンガ（仮称）の規則 `public/assets/career-quiz-core.js`（出題の対象、枠、四択、得点、シェア文、偏差値の計算）。作り物の選手で確かめる。`check:static` から呼ぶ |
 | `npm run check:seo` | 入口ページのカード、`sitemap.xml` / `robots.txt`、各ページの OGP・canonical が `tools/build-seo.mjs` の生成結果と一致するか。`check:static` から呼ぶ。直すときは `npm run generate:seo` |
 | `npm run check:tools` | 本番取り込みスクリプト（JS構文と、検証用FTPサーバーを使った動作確認）。`check:static` から呼ぶ |
+| `npm run check:workers` | クイズの計測の受け口 `workers/quiz-events/`（検証・行への変換・応答・ログを出さないこと）と送信ヘルパー `public/assets/quiz-events.js`（受け口と値の候補・上限が揃っていることも）。`wrangler` なしで `node:test` だけで確かめる。`check:static` から呼ぶ |
 
 `npm run check:squad:browser` はPlaywrightを利用できる環境でのみ実行します。GitHub ActionsはPR時と
 本番デプロイ前に、3画面幅・4種類の控え人数・17フォーメーション・8スタイルの組み合わせをChromiumで

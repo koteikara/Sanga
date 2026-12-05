@@ -3,3 +3,8 @@ node_modules/
 
 # Python のバイトコード（experiments/stadium-3d/extract などの実行で生まれる）
 __pycache__/
+
+# ローカルの秘密（Worker の .dev.vars、各種 .env）を上げない。見本の .env.example は残す
+.dev.vars*
+.env*
+!.env.example

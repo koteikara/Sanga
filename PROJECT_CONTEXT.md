@@ -21,7 +21,7 @@ knowledge_mocs:
 | 言語 | Python 3 | アウェイ遠征ガイドのホテル候補を楽天トラベルAPIから取得する | `tools/hotels/*.py`、`tools/hotels/requirements.txt` |
 | 言語 | Python 3 + PyMuPDF（AGPL-3.0、同梱せず手元の仮想環境に入れる） | スタジアム座席図PDFから座席配置 `layout.json` を作る開発用ツール。画面とCIからは使わない | `experiments/stadium-3d/extract/`、`THIRD_PARTY_NOTICES.md` |
 | 開発ツール | Blender 4.2（`bpy`、GPL-3.0）+ glTF Transform（MIT）、同梱せず | 座席ビューの構造物に陰影を焼き付けた GLB を作る。画面は URL に `?baked` を付けたときだけ読む | `experiments/stadium-3d/bake/`、`experiments/stadium-3d/baked/`、`THIRD_PARTY_NOTICES.md` |
-| ランタイム | Node.js 24 | 検証・生成スクリプトの実行。npm依存なし | `package.json`（`dependencies` なし、lockファイルなし）、`.github/workflows/*.yml` の `node-version: '24'`（`check-latest: true`） |
+| ランタイム | Node.js 24 | 検証・生成スクリプトの実行。ルートはnpm依存なし（Workerの手元実行・デプロイ用の `wrangler` だけ `workers/quiz-events/` の開発依存） | `package.json`（`dependencies` なし、lockファイルなし）、`workers/quiz-events/package.json`、`.github/workflows/*.yml` の `node-version: '24'`（`check-latest: true`） |
 | フレームワーク | なし（素のDOM操作） | 公開ページはフレームワーク・バンドラを使わない | `public/assets/app.js`、`public/assets/squad-builder.js` |
 | UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
 | UI | modern-screenshot 4.6.5（MIT、静的同梱） | スカッド・日程のPNG生成 | `public/assets/vendor/modern-screenshot/`、`THIRD_PARTY_NOTICES.md` |
@@ -32,6 +32,7 @@ knowledge_mocs:
 | 外部サービス | 京都サンガF.C.公式サイト（読み取りのみ） | チケット販売スケジュール、ニュース一覧・記事の取得。2026-10-27から一時停止し、2026-11-06に再開（`PAUSE_OFFICIAL_SANGA_FETCH=false`）。`true` で再び止められる | `tools/fetch-ticket-sales.js`、`tools/fetch-news-list.js`、`tools/fetch-news-articles.js`、`.github/workflows/ticket-sales-sync.yml` |
 | 外部サービス | Jリーグチケット（読み取りのみ） | アウェイ席の販売状態と発売日時の取得。2026-10-15からホーム戦の販売段階の開始日時も読み、更新できなくなった公式の販売スケジュールを補う | `tools/fetch-away-tickets.js`、`tools/fetch-away-sales.js`、`tools/parse-home-sales.js` |
 | 外部サービス | Cloudflare Web Analytics | Cookieなしのアクセス解析。2026-10-15にトークンを設定。本番以外のホストでは送らない | `public/assets/analytics.js` |
+| 外部サービス | Cloudflare Workers Analytics Engine（クイズの回答・シェアボタン押下の数だけ） | 受け口の Worker `sanga-quiz-events`（`https://sanga-quiz-events.koteikara.workers.dev`）がデータセット `sanga_quiz_events` に1行ずつ書く。Cookie・ID・IP などは送らない。2026-12-05時点でコードだけ（未デプロイ。どのページも送信ヘルパーを読まない）。デプロイは手元から `wrangler deploy`（GitHub Actions からは出さない） | `workers/quiz-events/`、`public/assets/quiz-events.js`、`docs/quiz-events.md`、`docs/workers.md` |
 | 外部サービス | Google フォーム（リンクだけ） | お問い合わせの受付。サイトからはリンクするだけで、スクリプトも埋め込みも読まない。回答は Google に保存され、運営用 Google アカウントで見る | `tools/site-links.json`、`public/index.html`、`public/privacy.html` |
 | 外部サービス | 楽天トラベルAPI（VacantHotelSearch） | アウェイ遠征ガイドとホーム観戦ガイドの前泊・当日泊ホテル候補。週1回 `hotels-sync.yml` が取得して下書きPRを作る。認証情報は GitHub Secrets（`RAKUTEN_APP_ID` / `RAKUTEN_AFFILIATE_ID` / `RAKUTEN_ACCESS_KEY`）、許可サイトの判定に Origin ヘッダー（既定は本番ドメイン）を送る | `tools/hotels/rakuten_client.py`、`tools/hotels/build_match_hotels.py`、`.github/workflows/hotels-sync.yml`、`docs/hotels-operation-flow.md` |
 | 外部サービス | A8.net（アフィリエイト） | アウェイ遠征ガイドのバス（エアトリ）・宿（じゃらん）と、ホーム観戦ガイドの駐車場（特P、2026-10-16）の提携リンクと計測ピクセル。ホストは検証で px.a8.net / www*.a8.net に制限 | `public/data/affiliates.json`、`tools/validate-stadiums.js` |
@@ -42,7 +43,7 @@ knowledge_mocs:
 | テスト | 自作Node.jsスクリプト（`node --check` と検証ツール） | JS構文、データ契約、公開アセット参照、版数、生成物の一致 | `package.json` の `check:*`、`tools/validate-*.js`、`tools/check-*.mjs` |
 | テスト | Playwright 1.62.0 + Chromium（CIで都度インストール） | スカッドの実ブラウザレイアウト検証 | `.github/workflows/squad-checks.yml`、`tools/check-squad-layout.mjs` |
 | テスト | 検証用FTPサーバー | 本番取り込みスクリプトの動作確認 | `tools/check-import-tools.mjs` |
-| テスト | Node.js 標準の `node:test` と `vm`（追加の依存なし） | キャリアサンガ（仮称）の規則を、作り物の選手で確かめる | `tools/check-career-quiz-core.mjs`、`package.json` の `check:career-quiz` |
+| テスト | Node.js 標準の `node:test` と `vm`（追加の依存なし） | キャリアサンガ（仮称）の規則を、作り物の選手で確かめる。クイズの計測の受け口と送信ヘルパーも、`wrangler` なしで確かめる | `tools/check-career-quiz-core.mjs`、`package.json` の `check:career-quiz`、`workers/quiz-events/test/`、`tools/check-quiz-events-client.mjs`、`package.json` の `check:workers` |
 | 開発ツール | `tools/asset-versions.mjs` | CSS/JS/JSON/画像の `?v=` を内容ハッシュで揃える | `package.json` の `fix:asset-versions` |
 | 開発ツール | `tools/generate-dom-inventory.mjs` | DOMフック一覧 `docs/dom-inventory.md` を実装から生成 | `package.json` の `docs:dom-inventory` |
 | 開発ツール | Claude Code スキル humanizer-ja | 公開ページの日本語文言の推敲 | `.claude/skills/humanizer-ja/` |
@@ -71,7 +72,7 @@ flowchart LR
 
 ## 重要な設計判断
 
-- **依存パッケージを持たない**: `package.json` に `dependencies` がなく、lockファイルもありません。検証は `node --check` と自作スクリプトで完結させ、手元とCIで同じ `npm run check:*` を呼びます。ワークフローYAMLへ検証コマンドを直接書かない方針です（`AGENTS.md`「基本検証」）。
+- **依存パッケージを持たない**: `package.json` に `dependencies` がなく、lockファイルもありません（Worker の手元実行・デプロイに使う `wrangler` は `workers/quiz-events/` の中だけに置き、CI は入れません）。検証は `node --check` と自作スクリプトで完結させ、手元とCIで同じ `npm run check:*` を呼びます。ワークフローYAMLへ検証コマンドを直接書かない方針です（`AGENTS.md`「基本検証」）。
 - **Playwrightはリポジトリに入れず、CIで都度インストール**: `squad-checks.yml` が `npm install --no-save --package-lock=false` で固定版を入れます。手元での実ブラウザ検証は任意です。
 - **modern-screenshot をCDNではなく静的同梱**: iOS Safariでの画像生成の安定と、公開物の自己完結のためと読めます。`THIRD_PARTY_NOTICES.md` にライセンス表示を集約しています（同梱に切り替えた理由の記録は未確認）。
 - **公式サイトへの負荷を抑える**: `robots.txt` の `Crawl-delay: 10` に従い、1日1回・1リクエスト、ステップ間に `sleep 10` を置きます（`ticket-sales-sync.yml` のコメント、`docs/supporter-timeline-design.md`「公式サイトの利用条件」）。`PAUSE_OFFICIAL_SANGA_FETCH=true` のあいだ、日次ジョブは公式サイトへリクエストを送りません（2026-10-27〜2026-11-06は停止。現在は `false`）。
@@ -88,6 +89,7 @@ flowchart LR
 - **入口ページのカードとSEO用ファイルは生成して置く**: 検索エンジンとJavaScript無効の人にも一覧が見えるよう、`tools/build-seo.mjs` が `tools.json` からカードを `index.html` に書き、`sitemap.xml` / `robots.txt` と各ページの `og:image` / canonical をそろえます。`fix:asset-versions` から呼び、`check:seo` でずれを検出します（`docs/site-index.md`）。
 - **入口に載せる外部サイトは別の節に分ける**: 別のサポーターが運営するツールは `tools.json` の `section: "community"` とし、現役のグリッドに混ぜず「サポーター仲間のツール」（`#community`）に出します。「外部サイト」のバッジと運営者のXを付けます。サムネイルは現役と同じく、こちらで公開ページを撮った画面（`alt` は `thumbAlt`）で、相手サイトのロゴやHTMLは入れず、https のURLにクエリを付けません。sitemap には入れません（2026-12-03、`docs/site-index.md`「サポーター仲間のツール」）。
 - **アクセス解析はCookieなしで、本番ホストだけ**: Cloudflare Web Analytics を選び、トークン未設定のあいだは送信しない形で入れ物だけ先に置いています（`docs/site-index.md`「アクセス解析」）。
+- **クイズの計測は人を追わない決まった値だけ**: クイズの回答とシェアボタンの押下は、Web Analytics とは別に Cloudflare Worker ＋ Workers Analytics Engine で数えます。人ごとの ID・Cookie・IP・ブラウザの種類・国・URL は送らず書かず、`runId` はページを開いてからの回の番号（保存しない）に限ります。受け口は本番オリジンと完全一致する小さな JSON だけを、許可リストで厳しく確かめてから書きます。送信ヘルパーは本番ホストで `sendBeacon` だけを使い、読むのはクイズのページだけです。Worker のデプロイはサイトのデプロイと分け、Kou の明示的な OK のあと手元から行います。デプロイのあとの確かめの1件の書き込み（`runId` 10000。集計の SQL で除く）にも、別に Kou の OK を取ります（2026-12-05、`docs/quiz-events.md`、`docs/workers.md`）。
 - **CSS/JS/JSONのキャッシュ版数は内容ハッシュ**: 生成物と参照の版数ずれで2日続けてCIが落ちた経緯から、`generate:timeline:public` が `fix:asset-versions` まで実行します。`?v=` の付いたJSONは `fetch` の `cache: "no-store"` を使わない（版数がキャッシュキーになる）。版数の無い `data/hotels/*.json` はこれまでどおり `no-store`。各ページは読むJSONを `<link rel="preload" as="fetch" crossorigin="anonymous">` で先に取り、JSの `fetch`（既定の `same-origin`）と二重に取らない。
 - **空の箱で下を押さない**: 年間スケジュール、タイムライン、アウェイ／ホーム観戦ガイド、予想スカッドは、JSがJSONを描くまで箱が空で、注記やフッターが一度に下がっていた。描画後の高さに近い `min-height` を `:empty` か `.is-loading` に置き、中身が入ったら外す（2026-10-27、Chromiumで測った値。試合数や開いている月が変わるとずれる）。日程ページは、カードが無いあいだ「該当する試合はありません」を出さない。
 - **公開ページの日本語は humanizer-ja で推敲**: 書く人や道具が変わっても同じ基準で読めるよう、スキルをリポジトリ内に置いています（`.claude/skills/humanizer-ja/README.md`）。
@@ -104,6 +106,7 @@ npm run check:static     # 日程ページ、タイムライン生成物、公�
 npm run check:squad      # 予想スカッドの構文・データ・静的契約
 npm run check:timeline   # チケット販売・アウェイ・ニュース解析と calendar-events
 npm run check:career-quiz   # キャリアサンガ（仮称）の規則（check:static からも呼ぶ）
+npm run check:workers       # クイズの計測の受け口と送信ヘルパー（check:static からも呼ぶ。wrangler 不要）
 BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwright必須
 ```
 
