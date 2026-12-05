@@ -428,6 +428,15 @@
     );
   }
 
+  // 長い経歴の文（クラブ→クラブ（学校）など。いまのデータで最長 43 字）は字を小さくして、
+  // 320px の画面でもカードが「次のヒント」の位置まで伸びないようにする
+  function textSizeClass(text) {
+    const length = Array.from(text).length;
+    if (length >= 34) return " is-longer";
+    if (length >= 25) return " is-long";
+    return "";
+  }
+
   // 経歴のカルーセル（古い順）。閉じた枠の中身は DOM に出さない（view の text が null）
   function renderCards(view, newlyOpened) {
     const answered = view.phase !== "question";
@@ -439,7 +448,7 @@
         head.append(make("span", "card-label", box.label), make("span", "card-count num", `${index + 1}/${count}`));
         card.append(head);
         if (box.text !== null) {
-          card.append(make("p", "card-text", box.text));
+          card.append(make("p", "card-text" + textSizeClass(box.text), box.text));
           // 答え合わせで見せる、開く前に答えた枠。注記（ウィキのみ）はこの枠では出さない
           if (answered && !box.open) card.append(make("span", "card-note", "開く前に答えた枠"));
         } else {

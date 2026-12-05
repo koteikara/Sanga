@@ -316,7 +316,8 @@ body.is-playing .quiz {
 }
 .sheet [tabindex="-1"]:focus,
 .share-dialog [tabindex="-1"]:focus { outline: none; }
-.sheet [tabindex="-1"]:focus-visible {
+.sheet [tabindex="-1"]:focus-visible,
+.share-dialog [tabindex="-1"]:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -673,6 +674,10 @@ body.is-playing .quiz {
   line-height: 1.4;
 }
 
+/* 長い経歴の文は字を小さくする（career-quiz.js が字数で付ける。25 字以上 / 34 字以上） */
+.card-text.is-long { font-size: 1.125rem; }
+.card-text.is-longer { font-size: 1rem; }
+
 .card-closed {
   margin: auto 0 0;
   color: var(--muted);
@@ -1016,7 +1021,7 @@ body.is-playing .quiz {
     white-space: nowrap;
     border: 0;
   }
-  .tabs-wrap { margin-top: 4px; }
+  .cards { padding-top: 6px; }
 }
 
 /* 横向きのスマートフォンなど、背が低くて幅のある画面では、四択を 1 行に並べてバーを低くする */
