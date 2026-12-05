@@ -1208,6 +1208,72 @@ test("データの検査（validate-career-quiz.js）も、国籍は全員か無
   assert.ok(validateData(bad).errors.some((error) => error.includes("nationality は")), "形の違う値");
 });
 
+// ── 設定の面の文と、規則の突き合わせ（2026-12-06） ─────────────────
+
+test("難易度の決め方（career-quiz.html の折りたたみ）の数が、規則（tierOf）と合う", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "public", "career-quiz.html"), "utf8");
+  const block = html.match(/<details class="fold difficulty-help" id="difficulty-help">([\s\S]*?)<\/details>/);
+  assert.ok(block, "career-quiz.html に #difficulty-help が無い");
+  const text = block[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const school = text.match(/学生時代のみ: (\d) つ以上＝やさしい、(\d) つ＝ふつう（「むずかしい」はありません）/);
+  const pro = text.match(/プロも含む: (\d) つ以上＝やさしい、(\d)〜(\d) つ＝ふつう、0（プロの経歴だけ）＝むずかしい/);
+  assert.ok(school, "学生時代のみの行の形が変わった");
+  assert.ok(pro, "プロも含むの行の形が変わった");
+  assert.ok(text.includes("指定なし（混ぜる）: 区別せず、全部から出します"));
+
+  // 学校段の数ごとに、どの難易度の対象に入るか（pool を通して tierOf を見る）
+  function tierFor(mode, stageCount) {
+    const player = makePlayer({ stageCount, pro: "北クラブ→京都" });
+    player.eligible = { school: true, pro: true, schoolStages: stageCount };
+    const tiers = ["easy", "normal", "hard"].filter(
+      (difficulty) => core.pool([player], { mode, target: "ob", difficulty }).length === 1
+    );
+    assert.equal(tiers.length, 1, `${mode} ${stageCount}: 難易度がちょうど 1 つに決まる`);
+    return tiers[0];
+  }
+  const easyFrom = Number(school[1]);
+  const normalAt = Number(school[2]);
+  for (let count = easyFrom; count <= 4; count += 1) assert.equal(tierFor("school", count), "easy", `学生時代のみ ${count}`);
+  assert.equal(tierFor("school", normalAt), "normal", `学生時代のみ ${normalAt}`);
+  assert.equal(normalAt, easyFrom - 1);
+  // 学生時代のみで出せるのは学校段が 2 つ以上（データの検査の recomputeEligible と同じ条件）。それより少ない数は文に書かない
+  const { recomputeEligible } = createRequire(import.meta.url)(validatorPath);
+  const schoolStagesOf = (count) => Object.fromEntries(["elementary", "juniorHigh", "high", "university"].slice(0, count).map((key) => [key, `東${key}学校`]));
+  assert.equal(recomputeEligible(schoolStagesOf(normalAt)).school, true, `学校段 ${normalAt} は学生時代のみで出せる`);
+  assert.equal(recomputeEligible(schoolStagesOf(normalAt - 1)).school, false, `学校段 ${normalAt - 1} は学生時代のみで出せない`);
+
+  const [, proEasy, proFrom, proTo] = pro.map(Number);
+  for (let count = proEasy; count <= 4; count += 1) assert.equal(tierFor("pro", count), "easy", `プロも含む ${count}`);
+  for (let count = proFrom; count <= proTo; count += 1) assert.equal(tierFor("pro", count), "normal", `プロも含む ${count}`);
+  assert.equal(proTo, proEasy - 1);
+  assert.equal(proFrom, 1);
+  assert.equal(tierFor("pro", 0), "hard", "プロも含む 0");
+});
+
+test("掲載選手の一覧: 出題できる選手（学生時代のみ・プロも含むのどちらか）だけ。人数を docs と合わせる", () => {
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
+  const now = listed.filter((player) => player.group === "now");
+  const ob = listed.filter((player) => player.group === "ob");
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06）。データを差し替えたら両方を直す
+  assert.deepEqual(
+    { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
+    { all: 297, listed: 276, now: 41, ob: 235, neither: 21 }
+  );
+  // 同じ名前の 2 人は両方載る
+  assert.deepEqual(listed.filter((player) => player.name === "パウリーニョ").map((player) => player.id), ["M201", "M398"]);
+  // データの並び（id の順）のまま
+  const ids = data.players.map((player) => player.id);
+  assert.deepEqual(ids, ids.slice().sort(), "データが id の順に並んでいる");
+
+  // 画面のコードは、名前を HTML として入れない。コンソールにも出さない
+  const js = fs.readFileSync(path.join(repoRoot, "public", "assets", "career-quiz.js"), "utf8");
+  for (const word of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "console."]) {
+    assert.ok(!js.includes(word), `career-quiz.js に ${word} がある`);
+  }
+  assert.match(js, /eligible\.school \|\| player\.eligible\.pro/, "一覧に載せる条件が変わった（ここと docs を直す）");
+});
+
 test("実データ: 16 通りの設定の人数が、検査の件数と合う", () => {
   const { EXPECTED } = createRequire(import.meta.url)(validatorPath);
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));

@@ -542,14 +542,74 @@ body.is-playing .quiz {
   font-weight: 700;
 }
 
-.sheet-foot {
-  margin-top: 24px;
-  font-size: 0.8125rem;
+/* 導入文の下の案内。出典: timeline.css の .section-note（0.84rem、--muted） */
+.setup-notes {
+  margin: 0 0 20px;
+  font-size: 0.84rem;
   color: var(--muted);
 }
 
-.sheet-foot p { margin: 0 0 4px; }
-.sheet-foot a { color: var(--muted); }
+.setup-notes p { margin: 0 0 4px; }
+.setup-notes a { color: var(--muted); }
+
+/* 折りたたみ（難易度の決め方、掲載選手の一覧）。出典: timeline.css の .fold
+   （1px の罫、角 4px、padding 0 14px 14px、見出し 0.9rem の 700・高さ 44px、中身 0.84rem） */
+.fold {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  background: var(--card);
+  color: var(--ink);
+  margin-top: 12px;
+  padding: 0 14px 14px;
+  font-size: 0.84rem;
+}
+.fold:not([open]) { padding-bottom: 0; }
+.fold > summary {
+  min-height: var(--tap);
+  margin: 0 -14px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  list-style-position: inside;
+}
+.sheet .fold > summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.fold[open] > summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.fold p { margin: 0 0 8px; }
+.fold ul { margin: 0; padding-left: 1.2em; }
+.fold li + li { margin-top: 4px; }
+
+.difficulty-help { margin-top: 10px; }
+
+/* 掲載選手の一覧。名前だけを段に流す（リンクやボタンにしない） */
+.player-list { margin-top: 16px; }
+.player-list .num { font-variant-numeric: tabular-nums; }
+.list-group {
+  margin: 12px 0 4px;
+  font-weight: 700;
+}
+.list-group:first-child { margin-top: 0; }
+.player-list ul.names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  column-width: 11.5rem;
+  column-gap: 16px;
+}
+.player-list ul.names li {
+  margin: 0;
+  padding: 2px 0;
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}
+.player-list ul.names li + li { margin-top: 0; }
 
 /* ---------------- 出題（紫の地の上に直接置く。大きな白いカードで包まない） ---------------- */
 

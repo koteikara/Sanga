@@ -46,6 +46,9 @@
     pool: $("pool-info"),
     status: $("setup-status"),
     start: $("start-button"),
+    playerList: $("player-list"),
+    playerListSummary: $("player-list-summary"),
+    playerListGroups: $("player-list-groups"),
 
     play: $("play"),
     playSetting: $("play-setting"),
@@ -313,6 +316,32 @@
   function renderSetup() {
     renderDifficulty();
     renderPool();
+  }
+
+  // 掲載選手の一覧（設定の面にだけ置く。出題・結果の面では、面ごと隠れる）。
+  // 載せるのは、学生時代のみ・プロも含むのどちらかで出題できる選手（eligible.school || eligible.pro）。
+  // 2026/2027シーズンのチーム → OB の順に、それぞれデータの並び（id の順）のまま名前だけを並べる。
+  // 同じ名前の 2 人（パウリーニョ）は両方載せる。名前は textContent で入れる（HTML として解釈させない）。
+  // 読みのデータは無いので、かなを推測して足さない。名前をコンソールに出さない。
+  function renderPlayerList() {
+    const listed = players.filter((player) => player.eligible.school || player.eligible.pro);
+    const groups = [
+      { group: "now", label: Core.LABELS.target.current },
+      { group: "ob", label: Core.LABELS.target.ob },
+    ];
+    const parts = [];
+    for (const { group, label } of groups) {
+      const members = listed.filter((player) => player.group === group);
+      if (members.length === 0) continue;
+      const title = make("p", "list-group");
+      title.append(label, "（", num(members.length), "人）");
+      const names = make("ul", "names");
+      names.append(...members.map((player) => make("li", null, player.name)));
+      parts.push(title, names);
+    }
+    els.playerListSummary.replaceChildren("掲載選手の一覧（", num(listed.length), "人）");
+    els.playerListGroups.replaceChildren(...parts);
+    els.playerList.hidden = false;
   }
 
   els.form.addEventListener("change", (event) => {
@@ -1079,6 +1108,7 @@
       els.setup.setAttribute("aria-busy", "false");
       els.status.textContent = "";
       renderSetup();
+      renderPlayerList();
     })
     .catch(() => {
       fail("選手のデータを読み込めませんでした。通信を確かめて、ページを読み込み直してください。");

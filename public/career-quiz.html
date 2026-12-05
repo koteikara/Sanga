@@ -8,7 +8,7 @@
 <!-- 入口に載せるまでは検索に出さない。canonical・OGP も、入口に載せる PR で足す（docs/career-quiz.md） -->
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23EEF0F8' width='100' height='100' rx='22'/><rect fill='%23FFFFFF' x='14' y='20' width='72' height='60' rx='12'/><rect fill='%230E7490' x='26' y='34' width='26' height='8' rx='4'/><rect fill='%231B1F3B' x='26' y='50' width='48' height='9' rx='4'/><rect fill='%23DDE1EE' x='26' y='65' width='34' height='6' rx='3'/></svg>">
-<link rel="stylesheet" href="assets/career-quiz.css?v=95e445fe">
+<link rel="stylesheet" href="assets/career-quiz.css?v=52b9b93c">
 <link rel="stylesheet" href="assets/topbar.css?v=2875c312">
 <link rel="preload" href="data/career-quiz.json?v=30e5b01c" as="fetch" crossorigin="anonymous">
 <script src="assets/analytics.js?v=1c3ec795" defer></script>
@@ -17,7 +17,7 @@
 <script src="assets/career-quiz-core.js?v=b88f776a" defer></script>
 <!-- 結果の画像を描く（ブラウザの中だけ。どこへも送らない）。読んでよいのはこのページだけ -->
 <script src="assets/career-quiz-share-image.js?v=eb47dca1" defer></script>
-<script src="assets/career-quiz.js?v=d4f3c8ba" defer></script>
+<script src="assets/career-quiz.js?v=b7cdad59" defer></script>
 </head>
 <body>
 
@@ -55,6 +55,12 @@
 <section class="sheet setup" id="setup" aria-labelledby="setup-title" aria-busy="true">
   <h2 class="sheet-title" id="setup-title" tabindex="-1">設定</h2>
   <p class="lead">小学・中学・高校・大学（「プロも含む」では在籍したクラブも）の経歴を古い順に 1 枠ずつ開いて、京都サンガF.C. に在籍した選手を 4 人の候補から当てます。1 回 10 問。少ない枠で当てるほど点が高く、1 問 最大10 点です。</p>
+  <!-- データの考え方・訂正・計測の案内。導入文のすぐ下（2026-12-06。それまではカードの下） -->
+  <div class="setup-notes">
+    <p>公表されている事実を人手で整理しています。誤りがあるかもしれません。公式の文章や写真は使っていません。</p>
+    <p>削除・訂正はこちら: <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a></p>
+    <p>回答の集計について: <a href="privacy.html#quiz-events">プライバシーポリシー</a></p>
+  </div>
 
   <form class="setup-form" id="setup-form" novalidate>
     <fieldset class="field">
@@ -78,6 +84,16 @@
     <fieldset class="field" id="difficulty-field">
       <legend>難易度</legend>
       <div class="options options-stack" id="difficulty-options"></div>
+      <!-- 難易度の決め方。数は CareerQuizCore の tierOf と合わせる（tools/check-career-quiz-core.mjs が文と規則を突き合わせる） -->
+      <details class="fold difficulty-help" id="difficulty-help">
+        <summary>難易度の決め方</summary>
+        <p>難易度は、その選手の学生時代の経歴（小学・中学・高校・大学）が、いくつわかっているかで決めています。多いほど手がかりが多く、「やさしい」です。選手の知名度や実績では決めていません。</p>
+        <ul>
+          <li>学生時代のみ: 3 つ以上＝やさしい、2 つ＝ふつう（「むずかしい」はありません）</li>
+          <li>プロも含む: 3 つ以上＝やさしい、1〜2 つ＝ふつう、0（プロの経歴だけ）＝むずかしい</li>
+          <li>指定なし（混ぜる）: 区別せず、全部から出します</li>
+        </ul>
+      </details>
     </fieldset>
     <p class="field-note" id="difficulty-none" hidden>2026/2027シーズンのチームは難易度を選びません。出題できる選手から、まとめて出します。</p>
 
@@ -87,11 +103,12 @@
     <button type="submit" class="btn btn-primary btn-wide btn-start" id="start-button" disabled>はじめる</button>
   </form>
 
-  <div class="sheet-foot">
-    <p>公表されている事実を人手で整理しています。誤りがあるかもしれません。公式の文章や写真は使っていません。</p>
-    <p>削除・訂正はこちら: <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a></p>
-    <p>回答の集計について: <a href="privacy.html#quiz-events">プライバシーポリシー</a></p>
-  </div>
+  <!-- 掲載選手の一覧。career-quiz.js がデータを読んでから作る（名前だけ。textContent で入れる）。設定の面にだけ置く -->
+  <details class="fold player-list" id="player-list" hidden>
+    <summary id="player-list-summary">掲載選手の一覧</summary>
+    <div id="player-list-groups"></div>
+  </details>
+
 </section>
 
 <!-- 2. 出題。見出し → 開いた枠の状態 → タブ → カルーセル → 答え合わせ。四択と点数は下の固定バー（#play-bar） -->
