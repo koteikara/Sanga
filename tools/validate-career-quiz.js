@@ -16,7 +16,9 @@ const QUIZ_ID = 'career-quiz';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const TOP_KEYS = ['version', 'generated', 'quiz', 'players'];
-const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible'];
+// nationality は任意（2026-12-06 時点の公開データには無い）。入れるなら全員に入れる（validateData で見る）。
+const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible', 'nationality'];
+const NATIONALITY_PATTERN = /^[a-z]{2}$/;
 const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible'];
 const SCHOOL_STAGE_KEYS = ['elementary', 'juniorHigh', 'high', 'university'];
 const STAGE_KEYS = [...SCHOOL_STAGE_KEYS, 'pro'];
@@ -385,6 +387,9 @@ function validatePlayer(player, index, seenIds, errors) {
   if (!POSITIONS.includes(player.position)) {
     errors.push(`${where}: position は ${POSITIONS.join(' / ')} のどれかにしてください（${JSON.stringify(player.position)}）。`);
   }
+  if (player.nationality !== undefined && (typeof player.nationality !== 'string' || !NATIONALITY_PATTERN.test(player.nationality))) {
+    errors.push(`${where}: nationality は ISO 3166-1 の 2 文字（小文字。日本は jp）にしてください（${JSON.stringify(player.nationality)}）。`);
+  }
   if (player.proSource !== undefined && !PRO_SOURCES.includes(player.proSource)) {
     errors.push(`${where}: proSource は ${PRO_SOURCES.join(' / ')} のどれかにしてください（${JSON.stringify(player.proSource)}）。`);
   }
@@ -566,6 +571,12 @@ function validateData(data, options = {}) {
   data.players.forEach((player, index) => {
     if (!validatePlayer(player, index, seenIds, errors)) allValid = false;
   });
+
+  // 国籍は全員に有るか、全員に無いか。途中まで入ったデータは、四択の区分が偏るので受け付けない。
+  const withNationality = data.players.filter((player) => isPlainObject(player) && player.nationality !== undefined).length;
+  if (withNationality > 0 && withNationality !== data.players.length) {
+    errors.push(`nationality: ${data.players.length} 人のうち ${withNationality} 人にしかありません。入れるなら全員に入れてください（CSV の「国籍」列）。`);
+  }
 
   if (options.expectedCount !== null && options.expectedCount !== undefined && data.players.length !== options.expectedCount) {
     errors.push(`件数: 選手が ${data.players.length} 人です（--expected-count は ${options.expectedCount}）。`);
