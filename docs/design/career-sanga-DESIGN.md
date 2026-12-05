@@ -24,7 +24,7 @@
 - 2026-12-06 同日: 設定の面。説明の 3 段落を導入文の下へ上げる。難易度の決め方と掲載選手の一覧を折りたたみで足す（§5.1）。
 - 2026-12-06 同日: 結果の画像を OGP（`ogp.jpg`）と同じ 1200×630 の紫の地に作り直す。白いカードは使わない。正解は塗りの丸、不正解・スキップは ×（§5.9）。モーダルの見出し「結果」は消す。
 - 2026-12-06 同日: 正誤の印。シェア文は 🟣 / ❌ / ❌、画面の結果の行は SVG の丸（`#7C3AED`）と ×（`--wrong`）、画像は丸 `#A66BE0` と × `#FF6B6B`（§5.7、§5.9）。答え合わせのパネルの緑はそのまま（Kou があとで決めるかもしれない）。
-- 2026-12-06 同日: 文言。「ウィキのみ」→「Wikipedia のみ」、「今のチーム」→「2026/2027シーズンのチーム」、「1 問 最大10 点」。
+- 2026-12-06 同日: 文言。Wikipedia のみの注記の呼び名を「Wikipedia のみ」に、今季の在籍の対象の呼び名を「2026/2027シーズンのチーム」にそろえる（旧称は使わない）、「1 問 最大10 点」。
 - 保留（Kou の決定待ち。この版では変えない）: 「次のヒント」の半分隠した形の見える幅は 78%（31px / 23px のぞき）のまま。
 
 Q3 の起点は main `438ed20`（#437 マージ後、2026-12-05 21:17 JST。サイトは未デプロイ）。作り直しは Draft PR #438 の同じブランチに積む。
@@ -315,7 +315,7 @@ CSS の共有の仕方: 共有ファイルに切り出さない。入口の `ind
 
 - 題: 紫の地の上に、Timeline と同じ並び。`<h1 class="page-title">` の中に `.head-title`（`display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; overflow: hidden`）と副題。`.head-title` の中は、紫の丸いキャラ（`.mate-round`、`aria-hidden`。出典: `timeline.css`。幅 `clamp(26px, 7.5vw, 34px)`、`linear-gradient(155deg, #efc4f7 0%, #c2409f 100%)`、影 `0 4px 10px rgba(20, 0, 18, 0.38)`、目は幅 11%・高さ 26%・`#241a2e`、`mate-blink` 6.2 秒。動きを減らす設定と `:root[data-motion="off"]` では止める）と、DM Serif Display の「Career Path SANGA」。Timeline の帯に縮む動き（`.is-stuck`）は写さない
 - 非公式の一文は設定の面で目立つ位置（題の下）。出題・結果でも出る
-- フッター（2026-12-06）: `<main>` の外、`main` の直後で固定バーより前に置く。幅 `min(100%, 40rem)`、左右 auto、左右の余白 16px、0.8rem。`body` は `min-height: 100dvh; display: flex; flex-direction: column`、`main` は残りの高さを取る（`flex: 1 0 auto`、幅 100%）ので、中身が短い面でもフッターは画面の下に来る。下の余白は `calc(var(--bar-h, 0px) + 12px + env(safe-area-inset-bottom))` で、出題中もスクロールの最後で 3 つのリンクが固定バーの上に見える。リンクの行は右を 64px 空け、半分隠した「次のヒント」（52px）と重ならない。紫の地の上なので、文字とリンクは `--ink-on-backdrop` / `--ink-dim-on-backdrop`
+- フッター（2026-12-06）: `<main>` の外、DOM では「次のヒント」と固定バーのあと（`position: fixed` なので見た目の位置は変わらない。Tab と読み上げの順が、問 → 「次のヒント」 → スキップ → 四択 → フッターになる。それまでは固定バーより前で、四択の前にフッターの 3 つのリンクを通っていた）。幅 `min(100%, 40rem)`、左右 auto、左右の余白 16px、0.8rem。`body` は `min-height: 100dvh; display: flex; flex-direction: column`、`main` は残りの高さを取る（`flex: 1 0 auto`、幅 100%）ので、中身が短い面でもフッターは画面の下に来る。下の余白は `calc(var(--bar-h, 0px) + 12px + env(safe-area-inset-bottom))` で、出題中もスクロールの最後で 3 つのリンクが固定バーの上に見える。リンクの行は右を 64px 空け、半分隠した「次のヒント」（52px）と重ならない。紫の地の上なので、文字とリンクは `--ink-on-backdrop` / `--ink-dim-on-backdrop`
 
 ---
 

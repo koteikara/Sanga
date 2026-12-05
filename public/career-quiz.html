@@ -14,7 +14,7 @@
 <script src="assets/analytics.js?v=1c3ec795" defer></script>
 <!-- クイズの計測（本番のホストのときだけ送る。privacy.html「1-2」）。読んでよいのはこのページだけ -->
 <script src="assets/quiz-events.js?v=d6cad09b" defer></script>
-<script src="assets/career-quiz-core.js?v=b88f776a" defer></script>
+<script src="assets/career-quiz-core.js?v=81b94075" defer></script>
 <!-- 結果の画像を描く（ブラウザの中だけ。どこへも送らない）。読んでよいのはこのページだけ -->
 <script src="assets/career-quiz-share-image.js?v=5d9bae83" defer></script>
 <script src="assets/career-quiz.js?v=4b4e0ca5" defer></script>
@@ -180,11 +180,6 @@
 
 </main>
 
-<!-- フッターは main の外（2026-12-06）。下の余白に固定バーの高さを足し、出題中もバーの上に見える -->
-<footer class="page-foot">
-  <p class="foot-links"><a href="index.html">SANGA TOOLBOX のトップへ</a> ／ <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a> ／ <a href="privacy.html">プライバシーポリシー</a></p>
-</footer>
-
 <!-- 「次のヒント」。PC（マウスで幅 640px 以上）では全部出して 1 回で開く。そのほかは右端に半分隠し、
      1 回目で全部出て（点は下がらない）、2 回目で開く。3 秒で引っ込む。どちらにするかは career-quiz.js が data-mode で決める -->
 <div class="hint-dock" id="hint-dock" hidden>
@@ -214,6 +209,13 @@
   <h3 class="visually-hidden" id="choices-title">候補</h3>
   <ol class="choices" id="choices" aria-labelledby="choices-title"></ol>
 </div>
+
+<!-- フッターは main の外（2026-12-06）。下の余白に固定バーの高さを足し、出題中もバーの上に見える。
+     DOM では「次のヒント」と固定バーのあとに置く（Tab と読み上げの順が、問 → ヒント → スキップ → 四択 → フッターになる。
+     ヒントとバーは position: fixed なので、見た目の位置は変わらない） -->
+<footer class="page-foot">
+  <p class="foot-links"><a href="index.html">SANGA TOOLBOX のトップへ</a> ／ <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a> ／ <a href="privacy.html">プライバシーポリシー</a></p>
+</footer>
 
 <!-- 最後の問のあとに左右から閉じる紫の板（飾り。動きを減らす設定では出さない） -->
 <div class="curtain" id="curtain" aria-hidden="true" hidden><span class="curtain-half curtain-left"></span><span class="curtain-half curtain-right"></span></div>

@@ -48,7 +48,7 @@
 - 日程生成・検証: `generate-matches-from-csv.js`、`validate-matches.js`、`validate-generated-matches.js`、`validate-app-contract.js`
 - 選手生成・検証: `generate-players-from-csv.js`、`validate-players.js`
 - Career Path SANGA（経歴クイズ）のデータ: `validate-career-quiz.js`（公開データ `career-quiz.json` の形、出題できる条件、件数、URL や内部メモが混ざっていないことを確かめる。`check:data` から呼ぶ。生成スクリプトはリポジトリに置かない。`docs/career-quiz.md`）
-- Career Path SANGA（経歴クイズ）の規則: `check-career-quiz-core.mjs`（`public/assets/career-quiz-core.js` のテスト。Node 標準の `node:test` と `vm` で、作り物の選手を使って得点表・枠・四択・ウィキのみの注記・シェア文・偏差値を確かめ、実データでも 16 通りを遊び切る（データが無ければ失敗）。`check:career-quiz` から呼ぶ。`docs/career-quiz.md`）
+- Career Path SANGA（経歴クイズ）の規則: `check-career-quiz-core.mjs`（`public/assets/career-quiz-core.js` のテスト。Node 標準の `node:test` と `vm` で、作り物の選手を使って得点表・枠・四択・Wikipedia のみの注記・シェア文・偏差値を確かめ、実データでも 16 通りを遊び切る（データが無ければ失敗）。`check:career-quiz` から呼ぶ。`docs/career-quiz.md`）
 - Career Path SANGA（経歴クイズ）の書体: `check-career-quiz-fonts.mjs`（`career-quiz.css` の `@font-face` が DM Serif Display の 1 つだけで、使うのは題だけ、消した書体（Shippori・JetBrains）や外部の書体が無い、題と `CareerQuizCore.NAME` が ASCII、結果の画像が DM Serif で描くのはタイトルの 1 か所だけ、を確かめる。`check:career-quiz` から呼ぶ。2026-12-06 に書き直し。`docs/career-quiz.md`「フォント」）
 - クイズの計測: `check-quiz-events-client.mjs`（`public/assets/quiz-events.js` のテスト。`vm` に `location` と `navigator` を差し替えて読み、本番ホスト以外で送らないこと、本文、重複除外を確かめる。値の候補と上限が受け口の `workers/quiz-events/src/schema.js` と同じかも、ヘルパーのソースを読んで比べる。`check:workers` から呼ぶ。`docs/quiz-events.md`）
 - スカッド: `check-squad-layout.mjs`、背番号画像加工ツール
@@ -85,7 +85,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | --- | --- | --- |
 | 日程 | `public/data/matches.json` | 53件。IDはLocalStorage状態と関係する |
 | 選手 | `public/data/players.json` | 43件（マスコット2件を含む。2026-12-04時点） |
-| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 297人（今のチーム42、OB255。データの基準日 2026-12-04）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
+| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 297人（2026/2027シーズンのチーム42、OB255。データの基準日 2026-12-04）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |
