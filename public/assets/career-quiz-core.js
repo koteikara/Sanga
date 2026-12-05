@@ -38,6 +38,8 @@
   });
 
   const SHARE_MARKS = { correct: "🟢", incorrect: "🔴", skip: "🔴" };
+  // シェア文の難易度だけは、指定なしを短く「混ぜる」と書く。画面の呼び名（LABELS）は変えない。
+  const SHARE_DIFFICULTY_LABELS = Object.freeze(Object.assign({}, LABELS.difficulty, { mixed: "混ぜる" }));
 
   // ── 設定 ─────────────────────────────────────────────
 
@@ -80,10 +82,16 @@
     };
   }
 
-  function settingLabel(setting) {
+  // 設定の 1 行（ヒント・対象・難易度）。今のチームは難易度を省く。
+  function joinSetting(setting, difficultyLabels) {
     const parts = [LABELS.mode[setting.mode], LABELS.target[setting.target]];
-    if (hasDifficulty(setting.target)) parts.push(LABELS.difficulty[setting.difficulty]);
+    if (hasDifficulty(setting.target)) parts.push(difficultyLabels[setting.difficulty]);
     return parts.join("・");
+  }
+
+  // 画面用。指定なしは「指定なし（混ぜる）」。
+  function settingLabel(setting) {
+    return joinSetting(setting, LABELS.difficulty);
   }
 
   // ── データ ────────────────────────────────────────────
@@ -145,8 +153,8 @@
     return new Set(players.map((player) => player.name)).size;
   }
 
-  // 人数、名前の種類、問数、遊べるか。同じ名前の選手は 1 回に 1 人しか出さないので、
-  // 問数と「四択が作れるか」は名前の種類で数える。
+  // 人数、名前の種類、問数、遊べるか。同じ名前の選手は、正解としては 1 回に 1 人しか出さず、
+  // 1 つの四択にも並べないので、問数と「四択が作れるか」は名前の種類で数える。
   function poolInfo(players, setting) {
     const members = pool(players, setting);
     const names = distinctNameCount(members);
@@ -235,6 +243,8 @@
 
   // 1 回ぶんの問と四択を先に全部決める。乱数を使うのはここだけ。
   // 設定が選べないもの、または四択が作れない対象なら null。
+  // 正解には、同じ名前の選手を 1 回に 1 人しか使わない。別の問の不正解に、同じ名前のもう 1 人が
+  // 出ることはある（防ぐと、狭い対象で四択が作れなくなるおそれがあるため、防がない）。
   function start(players, setting, rng) {
     const random = typeof rng === "function" ? rng : Math.random;
     if (!isValidSetting(setting)) return null;
@@ -378,12 +388,12 @@
     };
   }
 
-  // シェア文。選手の名前と偏差値は入れない。
+  // シェア文。選手の名前と偏差値は入れない。3 行目の指定なしは「混ぜる」（画面の呼び名より短い）。
   function shareText(result, setting) {
     return [
       NAME + " " + result.total + "問チャレンジ " + result.score + "点（" + result.correct + "/" + result.total + "）",
       result.rows.map((row) => SHARE_MARKS[row.result]).join(""),
-      settingLabel(setting),
+      joinSetting(setting, SHARE_DIFFICULTY_LABELS),
       HASHTAG,
       PAGE_URL,
     ].join("\n");
@@ -415,8 +425,10 @@
   }
 
   // 偏差値 = 50 + 10 × (点 − 平均) ÷ 標準偏差 を四捨五入。標準偏差は渡された値（母集団の標準偏差）を
-  // そのまま使い、ここで作り直さない。回数が足りない、標準偏差が 0 以下、数でない、のどれかなら null。
-  function deviation(stat, points) {
+  // そのまま使い、ここで作り直さない。次のどれかなら null:
+  // 自分の回が 10 問でない（total が 10 でない、省略、数でない）、回数が足りない、標準偏差が 0 以下、数でない。
+  function deviation(stat, points, total) {
+    if (total !== MAX_QUESTIONS) return null;
     if (!isPlainObject(stat)) return null;
     const { n, mean, sd } = stat;
     if (![n, mean, sd, points].every((value) => typeof value === "number" && Number.isFinite(value))) return null;

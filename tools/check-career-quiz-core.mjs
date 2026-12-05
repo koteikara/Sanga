@@ -128,7 +128,7 @@ function assertRunIsSound(players, setting, state, label) {
   const answerIds = state.questions.map((question) => question.player.id);
   const answerNames = state.questions.map((question) => question.player.name);
   assert.equal(new Set(answerIds).size, answerIds.length, `${label}: 同じ id が 2 度出た`);
-  assert.equal(new Set(answerNames).size, answerNames.length, `${label}: 同じ名前が 2 度出た`);
+  assert.equal(new Set(answerNames).size, answerNames.length, `${label}: 正解に同じ名前が 2 度出た`);
 
   for (const question of state.questions) {
     const answer = byId.get(question.player.id);
@@ -442,7 +442,7 @@ test("四択: 不正解は同じ設定の対象からだけ引く", () => {
   }
 });
 
-test("同じ名前の 2 人: 1 回に 1 人だけ。四択にも並ばない。名前に区別のラベルを付けない", () => {
+test("同じ名前の 2 人: 正解としては 1 回に 1 人だけ。1 つの四択に並ばない。名前に区別のラベルを付けない", () => {
   const setting = { mode: "pro", target: "ob", difficulty: "hard" };
   const twins = LEAGUE.filter((player) => player.name === "同名選手");
   assert.equal(twins.length, 2);
@@ -452,11 +452,11 @@ test("同じ名前の 2 人: 1 回に 1 人だけ。四択にも並ばない。�
     const state = core.start(LEAGUE, setting, seeded(seed));
     assert.equal(state.questions.length, 7, "8 人いるが、名前は 7 種類なので 7 問");
     const asAnswer = state.questions.filter((question) => twinIds.has(question.player.id));
-    assert.ok(asAnswer.length <= 1, `seed ${seed}: 同じ回に 2 人とも出た`);
+    assert.ok(asAnswer.length <= 1, `seed ${seed}: 同じ回に 2 人とも正解として出た`);
     appeared += asAnswer.length;
     for (const question of state.questions) {
       const inChoices = question.choices.filter((choice) => twinIds.has(choice.id));
-      assert.ok(inChoices.length <= 1, `seed ${seed}: 四択に 2 人とも並んだ`);
+      assert.ok(inChoices.length <= 1, `seed ${seed}: 1 つの四択に 2 人とも並んだ`);
       for (const choice of inChoices) assert.equal(choice.name, "同名選手");
     }
   }
@@ -476,7 +476,7 @@ test("乱数を固定すると同じ 1 回になる。乱数を省いても動�
   assertRunIsSound(LEAGUE, setting, core.start(LEAGUE, setting, () => 0.999999999), "乱数がほぼ 1");
 });
 
-test("16 通りの設定 × 乱数 200 通り: 同じ id・同じ名前が 2 度出ない、四択が決まりどおり", () => {
+test("16 通りの設定 × 乱数 200 通り: 正解に同じ id・同じ名前が 2 度出ない、四択が決まりどおり", () => {
   for (const setting of core.settings()) {
     for (let seed = 1; seed <= 200; seed += 1) {
       const state = core.start(LEAGUE, setting, seeded(seed * 7919));
@@ -774,7 +774,7 @@ test("シェア文: 形は決まった 5 行。選手の名前と偏差値は入
   assert.ok(!text.includes("偏差値"));
 });
 
-test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。今のチームは難易度を省く。指定なしは「指定なし（混ぜる）」", () => {
+test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。今のチームは難易度を省く。指定なしは「混ぜる」", () => {
   const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current", difficulty: null }).split("\n");
   assert.equal(nine[0], "キャリアサンガ 9問チャレンジ 61点（7/9）");
   assert.equal(nine[1], "🟢🟢🔴🟢🔴🟢🟢🟢🟢");
@@ -782,10 +782,32 @@ test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。
   assert.equal(nine[2], "プロも含む・今のチーム");
 
   const lines = (setting) => core.shareText(fakeResult("oooooooooo", 100), setting).split("\n");
-  assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[2], "プロも含む・全員・指定なし（混ぜる）");
+  assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[2], "プロも含む・全員・混ぜる");
+  assert.ok(!core.shareText(fakeResult("oooooooooo", 100), { mode: "pro", target: "all", difficulty: "mixed" }).includes("指定なし"));
+  assert.equal(lines({ mode: "school", target: "ob", difficulty: "mixed" })[2], "学生時代のみ・OB・混ぜる");
+  assert.equal(lines({ mode: "school", target: "ob", difficulty: "normal" })[2], "学生時代のみ・OB・ふつう");
+  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[2], "プロも含む・今のチーム");
   assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[2], "プロも含む・OB・むずかしい");
   assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[2], "学生時代のみ・全員・易しい");
   assert.equal(lines({ mode: "school", target: "current" })[2], "学生時代のみ・今のチーム");
+});
+
+test("シェア文の「混ぜる」はシェア文だけ。画面の呼び名は「指定なし（混ぜる）」のまま", () => {
+  for (const setting of core.settings()) {
+    const third = core.shareText(fakeResult("oooooooooo", 100), setting).split("\n")[2];
+    const screen = core.settingLabel(setting);
+    if (setting.difficulty === "mixed") {
+      assert.ok(screen.endsWith("・指定なし（混ぜる）"), screen);
+      assert.equal(third, screen.replace(/指定なし（混ぜる）$/, "混ぜる"), settingKey(setting));
+    } else {
+      assert.equal(third, screen, settingKey(setting));
+    }
+    assert.ok(!third.includes("指定なし"), settingKey(setting));
+  }
+  assert.equal(core.settingLabel({ mode: "school", target: "ob", difficulty: "mixed" }), "学生時代のみ・OB・指定なし（混ぜる）");
+  assert.equal(core.LABELS.difficulty.mixed, "指定なし（混ぜる）");
+  const mixedOption = core.difficultyOptions("school", "ob").find((option) => option.value === "mixed");
+  assert.equal(mixedOption.label, "指定なし（混ぜる）");
 });
 
 test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
@@ -820,21 +842,34 @@ test("シェアのリンク: X は text だけ、LINE は本文を URL エンコ
 // ── 偏差値 ────────────────────────────────────────────
 
 test("偏差値: 100 回未満と、標準偏差が 0 以下では出さない", () => {
-  assert.equal(core.deviation({ n: 99, mean: 60, sd: 15 }, 75), null);
-  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, 75), 60);
-  assert.equal(core.deviation({ n: 142, mean: 61.4, sd: 17.2 }, 73), 57);
-  assert.equal(core.deviation({ n: 500, mean: 60, sd: 0 }, 75), null);
-  assert.equal(core.deviation({ n: 500, mean: 60, sd: -1 }, 75), null);
+  assert.equal(core.deviation({ n: 99, mean: 60, sd: 15 }, 75, 10), null);
+  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, 75, 10), 60);
+  assert.equal(core.deviation({ n: 142, mean: 61.4, sd: 17.2 }, 73, 10), 57);
+  assert.equal(core.deviation({ n: 500, mean: 60, sd: 0 }, 75, 10), null);
+  assert.equal(core.deviation({ n: 500, mean: 60, sd: -1 }, 75, 10), null);
+});
+
+test("偏差値: 自分の回が 10 問でなければ出さない（問数を省いたとき、数でないときも）", () => {
+  const stat = { n: 100, mean: 60, sd: 15 };
+  assert.equal(core.deviation(stat, 75, 10), 60);
+  assert.equal(core.deviation(stat, 75, 9), null, "9 問の回");
+  assert.equal(core.deviation(stat, 75), null, "問数を省いた");
+  assert.equal(core.deviation(stat, 75, "10"), null, "文字の 10");
+  for (const total of [0, 1, 11, 100, 9.5, NaN, Infinity, null, undefined, [10], { total: 10 }]) {
+    assert.equal(core.deviation(stat, 75, total), null, String(total));
+  }
+  assert.equal(core.deviation({ n: 99, mean: 60, sd: 15 }, 75, 10), null, "10 問でも 100 回未満なら出さない");
+  assert.equal(core.deviation(stat, 75, core.MAX_QUESTIONS), 60);
 });
 
 test("偏差値: 四捨五入する。渡された標準偏差をそのまま使い、標本の補正を掛けない", () => {
-  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 61), 56, "55.5 は 56");
-  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 60), 55);
-  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 39), 45, "44.5 は 45");
-  assert.equal(core.deviation({ n: 100, mean: 50, sd: 10 }, 50), 50);
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 61, 10), 56, "55.5 は 56");
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 60, 10), 55);
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 39, 10), 45, "44.5 は 45");
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 10 }, 50, 10), 50);
   // 標本の補正（÷(N−1)）を掛けると 95 になる。母集団の値のままなら 95.5 で 96。
-  assert.equal(core.deviation({ n: 100, mean: 49.5, sd: 10 }, 95), 96);
-  assert.equal(core.deviation({ n: 100, mean: 90, sd: 5 }, 0), -130, "0〜100 に丸めない");
+  assert.equal(core.deviation({ n: 100, mean: 49.5, sd: 10 }, 95, 10), 96);
+  assert.equal(core.deviation({ n: 100, mean: 90, sd: 5 }, 0, 10), -130, "0〜100 に丸めない");
 });
 
 test("偏差値: 数でない値、統計が無いときは出さない", () => {
@@ -851,9 +886,9 @@ test("偏差値: 数でない値、統計が無いときは出さない", () => 
     { n: NaN, mean: 60, sd: 15 },
     { mean: 60, sd: 15 },
   ];
-  for (const stat of broken) assert.equal(core.deviation(stat, 75), null, JSON.stringify(stat));
-  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, "75"), null);
-  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, NaN), null);
+  for (const stat of broken) assert.equal(core.deviation(stat, 75, 10), null, JSON.stringify(stat));
+  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, "75", 10), null);
+  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, NaN, 10), null);
 });
 
 test("統計から同じ設定の項目を探す。指定なしは指定なしの行だけ、今のチームは難易度なしの行", () => {
@@ -881,7 +916,7 @@ test("統計から同じ設定の項目を探す。指定なしは指定なし�
     assert.equal(core.findStat(empty, { mode: "school", target: "ob", difficulty: "normal" }), null);
   }
   assert.equal(core.findStat({ settings: [null, 3, "x"] }, { mode: "school", target: "ob", difficulty: "normal" }), null);
-  assert.equal(core.deviation(core.findStat(stats, { mode: "school", target: "ob", difficulty: "normal" }), 73), 57);
+  assert.equal(core.deviation(core.findStat(stats, { mode: "school", target: "ob", difficulty: "normal" }), 73, 10), 57);
 });
 
 // ── データの形 ──────────────────────────────────────────
