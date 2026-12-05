@@ -10,7 +10,7 @@ Cloudflare Workers Analytics Engine に数える仕組みの現行仕様です�
 | 部分 | 状態 |
 | --- | --- |
 | 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | コードとテストがある。**まだデプロイしていない**（`docs/workers.md`） |
-| データセット `sanga_quiz_events` | まだ無い。デプロイのあと、最初の書き込みで自動で作られる |
+| データセット `sanga_quiz_events` | まだ無い。デプロイのあと、確かめの1件（`runId` 10000。送るのは Kou の OK のあと）を書いたときに自動で作られる |
 | 送信ヘルパー `public/assets/quiz-events.js` | ある。**どのページもまだ読まない**。読むのはクイズのページ（Q3、`career-quiz.html`）だけ |
 | `quiz_answered` / `quiz_share_clicked`（v1） | 受け口とヘルパーがある。送るのはクイズのページができてから（Q3） |
 | `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から |
@@ -189,6 +189,8 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 
 数は `count()` ではなく `SUM(_sample_interval)` で数えます（書き込みが多いと間引かれ、残った行に重みが付くため）。時刻はタイムゾーンを第2引数で渡します。
 
+**デプロイのあとの確かめの1行は数えません。** デプロイの直後に、確かめとして `quiz_answered` を1件だけ書きます（`runId` 10000・`q` 100・`skip`。手順と、送る前に Kou の OK を取ることは `docs/workers.md`「デプロイ」）。実際の回答ではないので、下の SQL は `runId` が 10000 の行を除きます。`runId` は「ページを開いてからの回の番号」で、実際に 10000 に届くことはまず無いため、この値を確かめの印にしています。
+
 ### 問題番号ごと・結果ごとの回答数（週、JST の月曜0時〜翌月曜0時）
 
 ```bash
@@ -197,10 +199,13 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
   --data "SELECT toUInt32(double1) AS q, blob3 AS result, SUM(_sample_interval) AS n
           FROM sanga_quiz_events
           WHERE blob1 = 'quiz_answered' AND blob2 = 'career-quiz'
+            AND double2 < 10000
             AND timestamp >= toDateTime('2026-12-07 00:00:00', 'Asia/Tokyo')
             AND timestamp <  toDateTime('2026-12-14 00:00:00', 'Asia/Tokyo')
           GROUP BY q, result ORDER BY q, result FORMAT JSON"
 ```
+
+- `double2 < 10000`: `double2` は `runId`。デプロイのあとの確かめの1行（`runId` 10000）を除く。
 
 1問目の合計を「始めた回数」の目安、各問題の合計の落ち方を「どこでやめたか」の段差として読みます。
 
@@ -214,6 +219,8 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
           AND timestamp <  toDateTime('2026-12-14 00:00:00', 'Asia/Tokyo')
         GROUP BY target ORDER BY n DESC FORMAT JSON"
 ```
+
+- `runId` の条件は付けない: `quiz_share_clicked` の行には `runId` が無く（`double1` は 0、`double2` は書かない）、確かめの1行は `quiz_answered` なので、`blob1` の条件で既に外れる。見分ける印が無いので、確かめのためにシェアのイベントを送ることはしない。
 
 表記は「シェアボタンを押した回数」です。
 
@@ -230,10 +237,13 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
         FROM sanga_quiz_events
         WHERE blob1 = 'quiz_finished' AND blob2 = 'career-quiz' AND blob5 = 'v2'
           AND double3 = 10
+          AND double4 < 10000
           AND timestamp >= toDateTime('2026-09-22 00:00:00', 'Asia/Tokyo')
           AND timestamp <  toDateTime('2026-12-21 00:00:00', 'Asia/Tokyo')
         GROUP BY mode, target, difficulty ORDER BY mode, target, difficulty FORMAT JSON"
 ```
+
+- `double4 < 10000`: `double4` は `runId`。確かめの送信には `runId` 10000 を使う決まりなので、`quiz_finished` で確かめる日が来ても除けるように付けておく（今の確かめの1行は `quiz_answered` で、`blob1` の条件でも外れる）。
 
 - ばらつきは**母集団の標準偏差**（N で割る。標本の標準偏差は使わない）: `sd = √max(0, s2 / n − mean²)`。Analytics Engine の SQL には標準偏差の集計関数も `sqrt` も無い（2026-12-05、公式の SQL リファレンスで確認。`pow` はある）ので、`n`・`s1`・`s2` を受け取ってから計算する。N=1 なら 0。
 - `mean` と `sd` は、サンプリングの重み（`_sample_interval`）を掛けた形で出している。
@@ -243,6 +253,7 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 ### 読むときの注意
 
 - データセットがまだ無い（1件も書かれていない）と `SHOW TABLES` に出ません。その週は「計測開始前」と書きます。
+- 確かめの1行が入った週に、回答数の表で `q` 100 の `skip` が1件出ていたら、`double2 < 10000` が抜けています。
 - 1回の週報のクエリは数回で、Free の読み取り（1日1万回）に対して十分小さい。
 - 保持は3か月で、後から遡れません。週報に数字を残します。
 
@@ -273,7 +284,11 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 
 - レート制限のバインディングが Free で使えるか（バインディングが無くても動く。拒否されたら `wrangler.jsonc` の `ratelimits` を消す）。
 - Free で Analytics Engine の書き込み上限を超えたときの挙動。
-- `wrangler dev` での `writeDataPoint` の見え方: 2026-12-05 に wrangler 4.171.0 で試したところ、204 が返り、書き込みは画面にもログにも何も出なかった。レート制限も60秒に300回を超えても 429 にならなかった。書き込む中身と 429 の扱いはテストで確かめる。
+- `wrangler dev` での `writeDataPoint` の見え方: 2026-12-05 に wrangler 4.171.0 で試したところ、204 が返り、書き込みは画面にもログにも何も出なかった。書き込む中身はテストで確かめる。
+
+手元で確かめたこと:
+
+- レート制限（`wrangler dev`、wrangler 4.171.0、2026-12-05）: 同じ本文の POST を続けて送ると、約300回で 429 になる。350回を約3秒で送ると、手元では2回とも300回が 204・50回が 429、別の環境では297回が 204・53回が 429 だった。レート制限は拠点ごとの概算なので、何回目で 429 になるかは正確ではない。本番で拠点が分かれれば、合計で300回を超えて通ることもある前提で考える。
 
 ## 検査
 
@@ -281,8 +296,8 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 
 - `node --check` で `workers/quiz-events/src/index.js`・`src/schema.js`・`public/assets/quiz-events.js` の構文。
 - `workers/quiz-events/test/schema.test.mjs`: 正しい本文が表どおりの行になること（`quiz_answered` は blob 5・double 2、`quiz_share_clicked` は double 1、`quiz_finished` は `double4` が `runId`）、規則外（別のイベント名、版の食い違い、許可外の識別子、`q` / `runId` / `score` などの範囲外・小数・文字列、知らない欄、そのイベントで使わない欄、整合の崩れ）を捨てること、行に IP・ブラウザの種類・国などが入る余地が無いこと。
-- `workers/quiz-events/test/worker.test.mjs`: 受け口の応答（上の「受け口の動き」の表）を、作り物のバインディングで確かめる。
-- `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、今のチーム相当では `difficulty` 無し、指定なしでは `mixed`）。
+- `workers/quiz-events/test/worker.test.mjs`: 受け口の応答（上の「受け口の動き」の表）を、作り物のバインディングで確かめる。`console` の `log`・`info`・`warn`・`debug`・`error` などを作り物に替え、204・403・400・413・429（ほかの 4xx も）では1回も呼ばないこと、500 の2つ（`E_NO_DATASET`・`E_WRITE`）とレート制限の例外（`E_RATELIMIT`）では固定のコードの `console.error` だけを出すことも確かめる。
+- `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、今のチーム相当では `difficulty` 無し、指定なしでは `mixed`）。値の候補と上限（`MODES`・`AUDIENCES`・`RESULTS`・`DIFFICULTIES`・`SHARE_TARGETS`・`MAX_QUESTION`・`MAX_RUN_ID`・`QUIZ_PATTERN`）が受け口の `src/schema.js`（`MAX_QUESTION` は `wrangler.jsonc` の vars とも）と同じであることを、ヘルパーのソースから `var 名前 = 値;` の行を読んで比べる（ヘルパーの公開 API は増やさない）。
 
 `tools/check-static-assets.mjs` は、`quiz-events.js` を読むページが `career-quiz.html` 以外に無いことを見ます。CI は `wrangler` を入れません。
 
@@ -301,7 +316,7 @@ curl -i -X POST http://localhost:8787/ -H 'Origin: https://sangasanga.stars.ne.j
 
 ## 変えるときに触る場所
 
-- 欄・値・列を変える: `workers/quiz-events/src/schema.js`、`public/assets/quiz-events.js`（同じ規則を書き直してある）、両方のテスト、この文書、`public/privacy.html`（記録する項目が変わるとき）。既にある列の意味は変えない。
+- 欄・値・列を変える: `workers/quiz-events/src/schema.js`、`public/assets/quiz-events.js`（同じ規則を書き直してある。値の候補と上限が揃っているかは `tools/check-quiz-events-client.mjs` が見る）、両方のテスト、この文書、`public/privacy.html`（記録する項目が変わるとき）。既にある列の意味は変えない。
 - クイズの名前が決まった: 識別子を変えるなら `wrangler.jsonc` の `ALLOWED_QUIZZES` と呼び出し側。画面に出す名前はこの仕組みでは扱わない。
 - 問題数の上限: `wrangler.jsonc` の `MAX_QUESTION` と `public/assets/quiz-events.js` の `MAX_QUESTION`。
 - Worker の設定を変えたら、デプロイするまで本番は変わらない（`docs/workers.md`）。

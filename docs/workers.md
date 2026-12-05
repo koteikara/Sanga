@@ -35,7 +35,7 @@
 | バインディング | `EVENTS`（Analytics Engine、データセット `sanga_quiz_events`。最初の書き込みで自動で作られる）、`EVENTS_LIMIT`（レート制限、`namespace_id` は `"1201"`、60秒に300回。無くても動く） |
 | vars | `ALLOWED_ORIGIN`（`https://sangasanga.stars.ne.jp`、完全一致）、`ALLOWED_QUIZZES`（`career-quiz`。仮の識別子）、`MAX_QUESTION`（`100`。仮） |
 | secret | 持たない |
-| ログ | 呼び出しごとのログ（invocation log）は止めている。`console.log` はしない。`console.error` は固定のコード（`E_RATELIMIT`、`E_NO_DATASET`、`E_WRITE`）だけ |
+| ログ | 呼び出しごとのログ（invocation log）は止めている。`console.log` はしない。`console.error` は固定のコード（`E_RATELIMIT`、`E_NO_DATASET`、`E_WRITE`）だけ（`test/worker.test.mjs` が確かめる） |
 
 ### 手元で動かす（デプロイではない）
 
@@ -45,14 +45,38 @@ npm ci
 npx wrangler dev
 ```
 
-`http://localhost:8787/` に、`docs/quiz-events.md` の「手元での確かめ方」の `curl` を送ります。手元の Analytics Engine は書き込みを受けても何も表示せず、レート制限も60秒に300回を超えて送っても 429 になりませんでした（2026-12-05、wrangler 4.171.0）。書き込む中身と 429 の扱いは `npm run check:workers` のテストで確かめます。
+`http://localhost:8787/` に、`docs/quiz-events.md` の「手元での確かめ方」の `curl` を送ります。手元の Analytics Engine は書き込みを受けても何も表示しません。レート制限は、同じ本文の POST を続けて送ると約300回で 429 になります（2026-12-05、wrangler 4.171.0。350回を約3秒で送ると、手元では2回とも300回が 204・50回が 429、別の環境では297回が 204・53回が 429）。レート制限は拠点ごとの概算なので、何回目で 429 になるかは正確ではありません。書き込む中身と 429 の扱いは `npm run check:workers` のテストで確かめます。
 
 ### デプロイ（Kou の明示的な OK のあと）
 
 1. `wrangler whoami` で、手元が SANGA TOOLBOX を置いている Cloudflare アカウントを指していることを確かめる（出力はどこにも貼らない）。違っていたら止める。
 2. `cd workers/quiz-events && npm ci && npx wrangler deploy`
 3. レート制限の設定が Free で拒否されたら、`wrangler.jsonc` の `ratelimits` を消してからデプロイする（コードはバインディングが無くても動く）。消したら、この表と `docs/quiz-events.md` も直す。
-4. 本番のサイトから1件送り、SQL API で `SHOW TABLES` にデータセットが出ること、件数が増えることを確かめる（`docs/quiz-events.md`「集計の読み方」）。
+4. **書き込みの確かめ（1件だけ）。この送信は本番のデータセットへの書き込みなので、Worker のデプロイの OK とは別に、Kou の OK を取ってから行う。** 本番のオリジンを名乗って次の1件を送り、204 が返ることを確かめる。データセット `sanga_quiz_events` は、この最初の書き込みで作られる。2回以上は送らない。
+
+   ```bash
+   curl -i -X POST https://sanga-quiz-events.koteikara.workers.dev/ \
+     -H 'Origin: https://sangasanga.stars.ne.jp' -H 'Content-Type: text/plain' \
+     --data '{"v":1,"event":"quiz_answered","quiz":"career-quiz","runId":10000,"q":100,"result":"skip"}'   # 204
+   ```
+
+   `runId` 10000（上限）・`q` 100（上限）・`skip` は、実際の回答と見分けるための値。集計の SQL は、この行を `double2 < 10000` で除く（`docs/quiz-events.md`「集計の読み方」）。
+5. **読み取りの確かめ。Kou が Account Analytics Read のトークンを渡したときだけ行う。** トークンとアカウント ID は環境変数で使い、リポジトリ・PR・コミットに書かない。確かめること:
+   - `SHOW TABLES` に `sanga_quiz_events` が出る。
+   - 4 の1行が見える（`blob1` が `quiz_answered`、`blob3` が `skip`、`double1` が 100、`double2` が 10000）。
+
+   ```bash
+   curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_engine/sql" \
+     -H "Authorization: Bearer $CF_AE_TOKEN" --data "SHOW TABLES"
+   curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_engine/sql" \
+     -H "Authorization: Bearer $CF_AE_TOKEN" \
+     --data "SELECT timestamp, blob1, blob2, blob3, double1, double2, _sample_interval
+             FROM sanga_quiz_events
+             WHERE blob1 = 'quiz_answered' AND double2 = 10000
+             LIMIT 10 FORMAT JSON"
+   ```
+
+   すぐに見えなければ、数分おいて読み直す（送り直さない）。
 
 設定（`wrangler.jsonc`）を変えたときも、デプロイするまで本番の Worker は変わりません。
 

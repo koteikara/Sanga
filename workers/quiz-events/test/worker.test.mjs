@@ -31,6 +31,23 @@ async function send(request, envSet = makeEnv()) {
   return { response, written: envSet.written };
 }
 
+// console の出力先を作り物に替えて fn を走らせ、呼ばれたものを「メソッド: 文字列」の配列で返す。
+const CONSOLE_METHODS = ['log', 'info', 'warn', 'debug', 'error', 'trace', 'dir', 'table'];
+async function captureConsole(fn) {
+  const calls = [];
+  const originals = {};
+  for (const method of CONSOLE_METHODS) {
+    originals[method] = console[method];
+    console[method] = (...args) => calls.push(`${method}: ${args.map(String).join(' ')}`);
+  }
+  try {
+    await fn();
+  } finally {
+    for (const method of CONSOLE_METHODS) console[method] = originals[method];
+  }
+  return calls;
+}
+
 test('正しい本文は 204 で、1 行だけ書く。本文なし、ヘッダーは no-store と Vary', async () => {
   const { response, written } = await send(post(ANSWERED));
   assert.equal(response.status, 204);
@@ -147,26 +164,51 @@ test('レート制限: 固定キー "events" で数え、だめなら 429 で書
 
   // レート制限が例外を投げても、計測は止めない
   const broken = makeEnv({ limit: () => { throw new Error('x'); } });
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args.join(' '));
-  try {
+  const logs = await captureConsole(async () => {
     assert.equal((await send(post(ANSWERED), broken)).response.status, 204);
-  } finally {
-    console.error = original;
-  }
-  assert.deepEqual(errors, ['quiz-events: E_RATELIMIT']);
+  });
+  assert.deepEqual(logs, ['error: quiz-events: E_RATELIMIT']);
 });
 
 test('データセットのバインディングが無ければ 500（固定コードだけをログに出す）', async () => {
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args.join(' '));
-  try {
+  const logs = await captureConsole(async () => {
     const response = await worker.fetch(post(ANSWERED), { ...VARS });
     assert.equal(response.status, 500);
-  } finally {
-    console.error = original;
+  });
+  assert.deepEqual(logs, ['error: quiz-events: E_NO_DATASET']);
+});
+
+test('書き込みが例外を投げたら 500（固定コードだけをログに出し、例外の中身は出さない）', async () => {
+  const env = { ...VARS, EVENTS: { writeDataPoint: () => { throw new Error('write failed: career-quiz'); } } };
+  const logs = await captureConsole(async () => {
+    assert.equal((await worker.fetch(post(ANSWERED), env)).status, 500);
+  });
+  assert.deepEqual(logs, ['error: quiz-events: E_WRITE']);
+});
+
+test('ログに何も出さない: 204・403・400・413・429（ほかの 4xx も）。本文・ヘッダー・例外を出さない', async () => {
+  const withHeaders = { 'User-Agent': 'Mozilla/5.0 test', 'CF-Connecting-IP': '203.0.113.7', 'CF-IPCountry': 'JP', Referer: `${ORIGIN}/career-quiz.html?x=1` };
+  const cases = [
+    ['204', () => send(post(ANSWERED, { headers: withHeaders })), 204],
+    ['204 quiz_finished', () => send(post('{"v":2,"event":"quiz_finished","quiz":"career-quiz","runId":2,"score":73,"correct":8,"total":10,"mode":"school","target":"ob"}')), 204],
+    ['204 quiz_share_clicked', () => send(post('{"v":1,"event":"quiz_share_clicked","quiz":"career-quiz","target":"x"}')), 204],
+    ['403 ほかのオリジン', () => send(post(ANSWERED, { origin: 'https://example.com', headers: withHeaders })), 403],
+    ['403 Origin なし', () => send(post(ANSWERED, { origin: null })), 403],
+    ['403 OPTIONS', () => send(new Request(URL_ROOT, { method: 'OPTIONS', headers: { Origin: 'https://example.com' } })), 403],
+    ['400 JSON でない', () => send(post('not json')), 400],
+    ['400 UTF-8 でない', () => send(post(new Uint8Array([0x7b, 0xff, 0x7d]))), 400],
+    ['400 知らない欄', () => send(post('{"v":1,"event":"quiz_answered","quiz":"career-quiz","runId":1,"q":1,"result":"correct","uid":"abc"}', { headers: withHeaders })), 400],
+    ['400 範囲外', () => send(post('{"v":1,"event":"quiz_answered","quiz":"career-quiz","runId":1,"q":101,"result":"correct"}')), 400],
+    ['413', () => send(post(JSON.stringify({ v: 1, pad: 'x'.repeat(1100) }))), 413],
+    ['429', () => send(post(ANSWERED), makeEnv({ limit: () => ({ success: false }) })), 429],
+    ['404', () => send(post(ANSWERED, { url: `${URL_ROOT}events` })), 404],
+    ['405', () => send(new Request(URL_ROOT, { method: 'GET', headers: { Origin: ORIGIN } })), 405],
+    ['415', () => send(post(ANSWERED, { type: 'text/html' })), 415],
+  ];
+  for (const [label, run, status] of cases) {
+    const logs = await captureConsole(async () => {
+      assert.equal((await run()).response.status, status, label);
+    });
+    assert.deepEqual(logs, [], label);
   }
-  assert.deepEqual(errors, ['quiz-events: E_NO_DATASET']);
 });

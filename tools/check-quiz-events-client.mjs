@@ -12,9 +12,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
+import * as schema from "../workers/quiz-events/src/schema.js";
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const helperPath = path.join(repoRoot, "public", "assets", "quiz-events.js");
 const helperSource = fs.readFileSync(helperPath, "utf8");
+const wranglerPath = path.join(repoRoot, "workers", "quiz-events", "wrangler.jsonc");
 
 const PRODUCTION_HOST = "sangasanga.stars.ne.jp";
 const ENDPOINT = "https://sanga-quiz-events.koteikara.workers.dev/";
@@ -243,6 +246,32 @@ test("finished: 規則外は送らない（Worker と同じ整合の検査）", 
   page.api.finished({ ...finish, runId: 2, score: 100, correct: 10 });
   page.api.finished({ ...finish, runId: 3, score: 8, correct: 8 });
   assert.equal(page.calls.length, 3);
+});
+
+// ヘルパーの定数は IIFE の中の var で、外からは見えない（公開 API にはしない）。
+// ソースから `var 名前 = 値;` の行を1つだけ探し、値の書き方そのものを読む。
+function helperConstant(name) {
+  const lines = [...helperSource.matchAll(new RegExp(`^\\s*var ${name} = (.+);\\s*$`, "gm"))];
+  assert.equal(lines.length, 1, `quiz-events.js に var ${name} が1行だけあること`);
+  return lines[0][1];
+}
+
+test("値の候補と上限が受け口（workers/quiz-events/src/schema.js）と同じ", () => {
+  // 配列は JSON として読める書き方（二重引用符の文字列だけ）であることも確かめる。
+  for (const name of ["MODES", "AUDIENCES", "RESULTS", "DIFFICULTIES", "SHARE_TARGETS"]) {
+    assert.deepEqual(JSON.parse(helperConstant(name)), [...schema[name]], name);
+  }
+  assert.equal(Number(helperConstant("MAX_RUN_ID")), schema.MAX_RUN_ID, "MAX_RUN_ID");
+  // 問題数の上限は、受け口では wrangler.jsonc の vars（読めないときは DEFAULT_MAX_QUESTION）。
+  const maxQuestion = Number(helperConstant("MAX_QUESTION"));
+  assert.equal(maxQuestion, schema.DEFAULT_MAX_QUESTION, "MAX_QUESTION と DEFAULT_MAX_QUESTION");
+  const vars = [...fs.readFileSync(wranglerPath, "utf8").matchAll(/"MAX_QUESTION"\s*:\s*"(\d+)"/g)];
+  assert.equal(vars.length, 1, "wrangler.jsonc に MAX_QUESTION が1つだけあること");
+  assert.equal(maxQuestion, Number(vars[0][1]), "MAX_QUESTION と wrangler.jsonc の vars");
+  const pattern = helperConstant("QUIZ_PATTERN").match(/^\/(.+)\/([a-z]*)$/);
+  assert.ok(pattern, "QUIZ_PATTERN は正規表現リテラル");
+  assert.equal(pattern[1], schema.QUIZ_PATTERN.source, "QUIZ_PATTERN の中身");
+  assert.equal(pattern[2], schema.QUIZ_PATTERN.flags, "QUIZ_PATTERN のフラグ");
 });
 
 test("送り先は Cloudflare の受け口だけで、ID・時刻・URL・保存の道具を使わない", () => {

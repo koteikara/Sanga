@@ -16,11 +16,13 @@ export const DEFAULT_MAX_QUESTION = 100;
 // クイズの識別子の形。許す識別子そのものは vars の ALLOWED_QUIZZES で持つ。
 export const QUIZ_PATTERN = /^[a-z0-9-]{1,32}$/;
 
-const RESULTS = ['correct', 'incorrect', 'skip'];
-const DIFFICULTIES = ['easy', 'normal', 'hard', 'mixed'];
-const SHARE_TARGETS = ['x', 'line', 'copy', 'native'];
-const MODES = ['school', 'pro'];
-const AUDIENCES = ['current', 'ob', 'all'];
+// 値の候補。送信ヘルパーの同名の定数と同じであることを tools/check-quiz-events-client.mjs が確かめる
+// （そのために export している。Worker の中では schema.js だけが使う）。
+export const RESULTS = Object.freeze(['correct', 'incorrect', 'skip']);
+export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard', 'mixed']);
+export const SHARE_TARGETS = Object.freeze(['x', 'line', 'copy', 'native']);
+export const MODES = Object.freeze(['school', 'pro']);
+export const AUDIENCES = Object.freeze(['current', 'ob', 'all']);
 
 // イベントごとに、許す版と欄。ここに無いイベント・版・欄は捨てる。
 // 版はイベントごとに持つ（quiz_answered と quiz_share_clicked は 1、quiz_finished は 2）。

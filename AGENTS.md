@@ -116,7 +116,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 | `npm run check:career-quiz` | キャリアサンガ（仮称）の規則 `public/assets/career-quiz-core.js`（出題の対象、枠、四択、得点、シェア文、偏差値の計算）。作り物の選手で確かめる。`check:static` から呼ぶ |
 | `npm run check:seo` | 入口ページのカード、`sitemap.xml` / `robots.txt`、各ページの OGP・canonical が `tools/build-seo.mjs` の生成結果と一致するか。`check:static` から呼ぶ。直すときは `npm run generate:seo` |
 | `npm run check:tools` | 本番取り込みスクリプト（JS構文と、検証用FTPサーバーを使った動作確認）。`check:static` から呼ぶ |
-| `npm run check:workers` | クイズの計測の受け口 `workers/quiz-events/`（検証・行への変換・応答）と送信ヘルパー `public/assets/quiz-events.js`。`wrangler` なしで `node:test` だけで確かめる。`check:static` から呼ぶ |
+| `npm run check:workers` | クイズの計測の受け口 `workers/quiz-events/`（検証・行への変換・応答・ログを出さないこと）と送信ヘルパー `public/assets/quiz-events.js`（受け口と値の候補・上限が揃っていることも）。`wrangler` なしで `node:test` だけで確かめる。`check:static` から呼ぶ |
 
 `npm run check:squad:browser` はPlaywrightを利用できる環境でのみ実行します。GitHub ActionsはPR時と
 本番デプロイ前に、3画面幅・4種類の控え人数・17フォーメーション・8スタイルの組み合わせをChromiumで
