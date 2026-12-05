@@ -17,7 +17,7 @@
 | 名前 | **Career Path SANGA**（副題「サンガ選手の経歴クイズ」、ハッシュタグ `#キャリアパスサンガ`）。2026-12-05 21:31 JST に Kou が決めた。それまでの仮称は使わない（下の「名前」） |
 | 出題の規則 `public/assets/career-quiz-core.js` | あり。画面から切り離した関数の集まり。ページ（`career-quiz.html`）が読む |
 | 規則のテスト `tools/check-career-quiz-core.mjs` | あり。`npm run check:career-quiz`（`check:static` から呼ぶ） |
-| ページ `public/career-quiz.html` | あり（2026-12-05）。画面のコード `public/assets/career-quiz.js`、見た目 `public/assets/career-quiz.css`、自己ホストのフォント `public/assets/fonts/`。下の「ページ」。サイトの本番に出るのは、Kou のデプロイの OK のあと |
+| ページ `public/career-quiz.html` | あり（2026-12-05。同じ日の 22:51 JST の決定で、白いカードの見た目に作り直した）。画面のコード `public/assets/career-quiz.js`、結果の画像を描く部品 `public/assets/career-quiz-share-image.js`、見た目 `public/assets/career-quiz.css`、自己ホストのフォント `public/assets/fonts/`。下の「ページ」。サイトの本番に出るのは、Kou のデプロイの OK のあと |
 | 偏差値 | 計算する関数だけある。統計のファイル、結果画面の表示、集計を更新する仕組みは無い（集計の自動化は Kou の OK 待ち） |
 | 計測（回答・シェアボタン・1回の結果） | 受け口の Worker `workers/quiz-events/` と送信ヘルパー `public/assets/quiz-events.js` がある。Worker は 2026-12-05 にデプロイ済み（`docs/workers.md`）。ヘルパーを読むのはクイズのページだけで、`quiz_answered` と `quiz_share_clicked` を送る（本番のホストのときだけ。下の「ページ」の「計測」）。`quiz_finished` は Q4。core はイベントを送らない（`docs/quiz-events.md`） |
 | 入口ページ・sitemap・OGP への掲載 | しない。ページには `noindex` を付け、`tools/build-seo.mjs` の `PAGES` にも入れていない。名前は決まったが、掲載は別の指示が出てから |
@@ -329,9 +329,10 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 ## ページ `public/career-quiz.html`
 
-2026-12-05 に足しました。画面のコードは `public/assets/career-quiz.js`、見た目は `public/assets/career-quiz.css` です。出題・枠・四択・得点・シェア文は `career-quiz-core.js` を呼ぶだけで、画面の側では決めません。
+2026-12-05 に足し、同じ日に白いカードの見た目（下の「見た目」）に作り直しました。画面のコードは `public/assets/career-quiz.js`、結果の画像を描く部品は `public/assets/career-quiz-share-image.js`、見た目は `public/assets/career-quiz.css` です。出題・枠・四択・得点・シェア文は `career-quiz-core.js` を呼ぶだけで、画面の側では決めません。
 
-- 読み込むもの: `assets/topbar.css`（共通のトップバー）、`assets/analytics.js`（アクセス解析。本番のホストのときだけ）、`assets/quiz-events.js`（計測）、`assets/career-quiz-core.js`、`assets/career-quiz.js`、`data/career-quiz.json`。`?v=` は `npm run fix:asset-versions` がそろえます。
+- 読み込むもの: `assets/topbar.css`（共通のトップバー）、`assets/analytics.js`（アクセス解析。本番のホストのときだけ）、`assets/quiz-events.js`（計測）、`assets/career-quiz-core.js` → `assets/career-quiz-share-image.js` → `assets/career-quiz.js`（この順。どれも `defer`）、`data/career-quiz.json`。`?v=` は `npm run fix:asset-versions` がそろえます。
+- `career-quiz-share-image.js` と `quiz-events.js` を読んでよいのは、このページだけです（`tools/check-static-assets.mjs` が確かめる）。
 - head には `<meta name="robots" content="noindex">` を置き、canonical・OGP・`twitter:card` は置きません。`tools/build-seo.mjs` の `PAGES` にも入れていません（入口に載せる PR で足す）。
 - JavaScript が動かない端末では「このクイズは JavaScript が必要です」と出し、「はじめる」は押せないままです。
 - お問い合わせのリンクは `data-site-link="contact-form"` で、href は `tools/build-seo.mjs` が書きます。
@@ -342,10 +343,13 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 | 画面 | 出すもの |
 | --- | --- |
-| 設定 | 遊び方の説明、ヒント・対象・難易度（`fieldset` のラジオ）、人数、「はじめる」、データの考え方（「公表されている事実を人手で整理しています。誤りがあるかもしれません。公式の文章や写真は使っていません。」）、削除・訂正（お問い合わせ）とプライバシーポリシーへのリンク |
-| 出題 | ドットと「3 / 10 問」、合計点、設定の 1 行、「開いた枠 1/4　いま当てると 10 点」、枠のカード（`ol`。開いた枠は中身、閉じた枠は「まだ見えません」と伏せ線）、「次のヒント」（全部開いたら消して「ヒントはすべて開きました」）、四択（番号と名前）、「スキップ」 |
-| 発表（出題と同じ面） | 「正解」「不正解」「スキップ」の文字、その問の点、答えの名前とポジション、全部の枠（開く前に答えた枠には「開く前に答えた枠」と書く）、四択の「正解」「あなたの答え」、ウィキのみの注記（当てはまるときだけ）、「次の問題へ」（最後の問は「結果を見る」） |
-| 結果 | 合計点、正解数、各問の結果（名前、「4枠中2枠目で正解」/「不正解」/「スキップ」、点）、シェア文と、コピー・X・LINE（`navigator.share` がある端末では「ほかのアプリで共有」も）のボタン、「もう一度遊ぶ」。偏差値はまだ出さない（Q4） |
+| 設定（白いカード） | 遊び方の説明、ヒント・対象・難易度（`fieldset` のラジオ）、人数、「はじめる」、データの考え方（「公表されている事実を人手で整理しています。誤りがあるかもしれません。公式の文章や写真は使っていません。」）、削除・訂正（お問い合わせ）とプライバシーポリシーへのリンク |
+| 出題（紫の地の上に直接置く） | 上から、問の見出しと設定の 1 行、「開いた枠 1/4　いま当てると 10 点」、全部の枠のタブの 1 行（ラベルだけ）、経歴のカルーセル（`ol`。開いた枠は中身、閉じた枠は「まだ見えません」と丸い棒）。画面の右端に「次のヒント」（半分隠す。全部開いたら消して「ヒントはすべて開きました」）。下の固定バーに、進行のリング（真ん中に「3/10」）、合計点、開いた枠の文の写し、「スキップ」、四択（2×2） |
+| 発表（出題と同じ面） | 白いカードに「正解」「不正解」「スキップ」の文字、その問の点、答えの名前とポジション、ウィキのみの注記（当てはまるときだけ）、「次の問題へ」（最後の問は「結果を見る」）。カルーセルは全部の枠の中身を出す（開く前に答えた枠には「開く前に答えた枠」と書く）。固定バーの四択に「正解」「あなたの答え」。「スキップ」は消す |
+| 結果（白いカード） | 合計点のリング（弧は「得点 ÷ 満点」）と「/ 満点 点」、正解数、各問の結果（「1 問」、○ × – の印、名前、「4枠中2枠目で正解」/「不正解」/「スキップ」、点）、「結果を画像でシェア」（下の「結果の画像」）、シェア文と、コピー・X・LINE（`navigator.share` がある端末では「ほかのアプリで共有」も）のボタン、「もう一度遊ぶ」。偏差値はまだ出さない（Q4） |
+
+- 満点は「問数 × 10」です（`summary.total × CareerQuizCore.MAX_POINTS`）。10 人に満たない設定では 100 より小さくなります。作り直しの前は「/ 100 点」と書いた固定の文字で、10 問に満たない回と食い違っていました（2026-12-05 に直した）。
+- 最後の問の「結果を見る」を押すと、紫の板が左右から閉じ、閉じきったら結果に切り替えて、板が開きます（閉じる 600ms、開く 500ms。`transitionend` と、保険の `setTimeout`）。板が動いている間は「結果を見る」を押せません。例外が出ても板は外します。OS の「視差効果を減らす」では板を出さず、すぐ結果に切り替えます。計測は板と関係なく、答えた時点で送ります。
 
 設定:
 
@@ -355,33 +359,57 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 - 遊んでいる途中では設定を変えられません。「もう一度遊ぶ」で設定の画面に戻り、選んでいた設定はそのまま残ります（保存はしない）。
 - 選手データを読めない・形が違う（`isValidData()` が偽）ときは、理由を日本語で出し、「はじめる」を押せないままにします。読み込み中は設定の面に `aria-busy="true"` を付けます。
 
+出題の面:
+
+- カルーセルは横 1 列（CSS の scroll-snap）。中央に 1 枚、両隣が端からのぞきます。1 枚ずつ止まります。いま中央にある枠は JavaScript の変数 `currentCard` が 1 つだけ持ち、スクロールが止まったとき（`scrollend`。無い端末は 100ms の間引き）に、中心に最も近いカードで更新します。「次のヒント」とタブで動かすときは、その場で更新します。
+- タブを押すと、その枠のカードが中央へ動きます（開く操作ではない。点は動かない）。いまの枠のタブには `aria-current="true"` と下の線。タブの行は、いまの枠のタブが見えるよう横に動きます。枠が 1 つだけの問では、タブの行を出しません。
+- カルーセルにフォーカスがあるときは ← → で 1 枚ずつ動きます。新しい問の最初は、カルーセルとタブの行を先頭へすぐ戻します。
+- 「次のヒント」は 2 回の操作で開きます。1 回目（タップ、Enter、Space）では開かず、ボタンが左へ全部出て「次のヒント（点が下がる）」が読めるようになり（`aria-expanded="true"`、`data-state="armed"`）、点は下がりません。2 回目で `CareerQuizCore.openNext` を呼んで次の枠を開き、カルーセルがその枠を中央へ動かします。1 回目のあと 3 秒、2 回目が無ければ閉じた形（`data-state="tucked"`）に戻ります。キーボードのフォーカス（`:focus-visible`）があるあいだは時間では戻さず、フォーカスが外れたとき、または Esc で戻します。問が変わる、答える、スキップする、結果へ進むときは、タイマーを止めて必ず閉じた形に戻します。
+- 下の固定バーと「次のヒント」の高さは、JavaScript が `--bar-h` と `--dock-h` に入れ（`ResizeObserver`）、本文の下の余白と `scroll-padding-bottom` に使います。フォーカスやスクロールの先が、バーの下に隠れないようにするためです。背の低い画面（高さ 640px 以下）では、見出しの下の「開いた枠」の行を見た目から外し（読み上げには残す）、同じ文をバーで見せます。
+- 枠が 22 ある問（レナンモッタ M361、プロも含む）でも、問を出した直後に 4 人の候補が 390×844 と 320×568 の画面に全部入ります。
+- 11 枠以上の問では、2 つ目の枠を開いても点は 10 のままです（`ceil(10 × (N − k + 1) ÷ N)`。N が 11 以上で k が 2 なら 10）。規則どおりで、不具合ではありません。
+
 フォーカスと読み上げ:
 
 - 「はじめる」「次の問題へ」で問の見出しへ、答える・スキップで発表の見出しへ、最後の問のあとは「結果」の見出しへ、「もう一度遊ぶ」で「設定」の見出しへ移します。
 - 「次のヒント」で最後の枠を開いてボタンが消えたら、「ヒントはすべて開きました」へ移します。
-- 答えの結果（正誤、点、答えの名前、注記）、開いた枠の中身、結果の点数は、`aria-live="polite"` の領域でも読み上げます。
-- 幅 640px 未満では、「次のヒント」を枠の束の下に貼り付けます（`position: sticky`）。枠が多くても押せるようにするためです。
+- 答えの結果（正誤、点、答えの名前、注記）、開いた枠の中身、「次のヒント」の 1 回目の「次のヒントを開くと点が下がります。もう一度押すと開きます。」、結果の点数は、`aria-live="polite"` の領域でも読み上げます。
+- 進行のリングは `role="progressbar"`（`aria-valuetext` は「10問中3問目」）。固定バーの「開いた枠」の写しは `aria-hidden="true"` で、読み上げは見出しの下の行だけです。
+- タブの読み上げの名前は「高校、開いています」「プロ3、まだ見えません」（答えたあとの、開く前に答えた枠は「開く前に答えた枠」）。閉じた枠のクラブ名・学校名は、タブにも DOM にも出しません。
 
-端末には何も保存しません。Cookie、localStorage、sessionStorage、IndexedDB を使わず、URL のクエリも読みません。
+端末には何も保存しません。Cookie、localStorage、sessionStorage、IndexedDB を使わず、URL のクエリやハッシュも読み書きしません。結果の画像は Blob の URL（`URL.createObjectURL`）としてメモリに置くだけで、「もう一度遊ぶ」で `URL.revokeObjectURL` します。
+
+### 結果の画像
+
+結果の「結果を画像でシェア」で、モーダル（`<dialog>`、`showModal()`）を開きます。見出しは「結果」。フォーカスはモーダルの中に閉じ、Esc か「閉じる」で閉じると「結果を画像でシェア」へ戻ります。
+
+- 画像は `career-quiz-share-image.js` の `window.CareerQuizShareImage.render({ summary, settingLabel, name, subtitle, hashtag, url })` が、ブラウザの中の `<canvas>`（ページには付けない）で描きます。1200×675 の PNG の Blob を返します。`name` などには `CareerQuizCore` の `NAME`・`SUBTITLE`・`HASHTAG`・`PAGE_URL` を渡します。外部のライブラリ・画像・ネットワークは使わず、どこへも送りません（`privacy.html` の「1-2」に 1 文がある）。この部品はページの要素を読み書きしません（フォントの読み込みの `document.fonts` だけ使う）。
+- 入っているもの: タイトルと副題、「10問チャレンジ」と設定の 1 行、点数のリング（弧は「得点 ÷ 満点」）と「/ 満点 点」、「7 問正解 / 10 問」、各問の印（○ 正解、× 不正解、– スキップ。形で描く）・Q 番号・選手名・点（2 列。10 問に満たないときは多い方を左）、`#キャリアパスサンガ`、URL（`https://` を除く）、「京都サンガF.C. の非公式ファン向けクイズ」。画面に出ている名前・結果・設定のほかは入れません。シェア文ではスキップは 🔴 のままで、画像では – で描きます。
+- 書体: タイトルと副題だけ Shippori Mincho（下の「フォント」の字の中で書く）、数字は JetBrains Mono、選手名とそれ以外の字はシステムのゴシック（`700 28px system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif` の形）。描く前に `document.fonts.load()` を書体と字を指定して呼び、`document.fonts.ready` を待ちます。読めなくても止めません。選手名は 28px から 18px まで縮めて列に収め、それでも入らないときだけ「…」で切ります。
+- 画像は「結果を画像でシェア」を押したときに 1 回だけ作り、同じ結果のあいだは使い回します。作っている間は「この画像をシェア」「画像をダウンロード」を押せず、「画像を作っています…」と出します。画面には `<img>`（長押しで保存できる）で出し、`alt` は「Career Path SANGA の結果。10 問中 7 問正解、70 点。」の形です。「画像を長押しすると写真に保存できます」は、タッチの端末（`pointer: coarse`）だけに出します。
+- 「この画像をシェア」: `navigator.canShare({ files: [file] })` が真の端末では、クリックの処理の中で `await` を挟まずに `navigator.share({ files: [file], text: シェア文 })` を呼びます（iOS の Safari は、クリックのあとに非同期の処理を挟むと共有を許さないことがあるため、画像は先に作っておく）。取り消し（`AbortError`）では何も出さず、ほかの失敗では「共有できませんでした。画像をダウンロードして投稿してください。」と出します。
+- ファイルを共有できない端末（PC など）では、ボタンの文を「画像を保存して X で投稿」にし、押すと同じクリックの中で画像をダウンロードして、X の投稿画面（シェア文入り）を新しいタブで開きます。X には画像を自動では付けられないので、その旨を注記に出し、状況の文に「X の投稿画面が開かないときはこちら」のリンクも出します。
+- iOS の注意: 共有シートでファイルと文を一緒に渡しても、渡す先のアプリによっては文が落ちて画像だけになることがあります（ブラウザとアプリの側の動きで、ページからは直せない）。文が要るときのために、結果の画面の文章のシェア（コピー、X、LINE）はそのまま残しています。
+- 計測: `navigator.share` を呼んだとき `quiz_share_clicked` の `native`、PC の方法で X を開いたとき `x` を送ります。「画像をダウンロード」と「結果を画像でシェア」（モーダルを開くだけ）は送りません（受け口に対応する種類が無く、足さない）。
 
 ### 計測
 
 `window.SangaQuizEvents`（`quiz-events.js`）があるときだけ呼び、失敗してもクイズを止めません。本番のホスト以外では、ヘルパーが何も送りません。識別子 `quiz` は `CareerQuizCore.QUIZ_ID`（`career-quiz`）です。
 
 - `quiz_answered`（`v: 1`）: 1 問が終わったとき（正解・不正解・スキップ）に 1 回。`runId`、`q`（何問目、1 始まり）、`result`。難易度のある設定（OB・全員）では `difficulty`（`easy` / `normal` / `hard` / `mixed`。学生時代のみでも選んだ値）を付け、今のチームでは付けません。同じ `runId` の同じ問は、ヘルパーが 1 回にまとめます。
-- `quiz_share_clicked`（`v: 1`）: シェアのボタン（`copy` / `x` / `line` / `native`）を押したとき。`runId` は付けません。
+- `quiz_share_clicked`（`v: 1`）: シェアのボタン（`copy` / `x` / `line` / `native`）を押したとき。`runId` は付けません。結果の画像のモーダルでは、「この画像をシェア」で `navigator.share` を呼んだとき `native`、ファイルを共有できない端末で X を開いたとき `x`（上の「結果の画像」）。
 - `runId` はページを開いたときに 1 です。最初の「はじめる」では増やさず、「もう一度遊ぶ」を押すたびに 1 増やします。メモリ上の変数だけで、保存しません。10000 は 2026-12-05 の確かめの1行に使った番号なので付けず、9999 の次に行きそうなら増やさずに、それからの回は送りません。
 - `quiz_finished`（1 回の点数）は、まだ送りません（Q4 で結果の画面から送る）。
 - 選手の名前・ID、枠の数、何枠目で当てたか、点数、ヒントのモード、対象は送りません。
 
 ### 見た目
 
-正本は `docs/design/career-sanga-DESIGN.md`（方向 B「スカウティングファイル」。Kou が 2026-12-05 13:08 JST に選んだ）です。紫の地の上にマニラ紙の資料（設定、枠のカード、四択、結果）を置きます。
+正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。Kou が 2026-12-05 22:51 JST に決めた）です。紫の地の上に、ほぼ白のカード（設定、経歴の枠、答え合わせ、結果、下の固定バー、モーダル）を、大きくぼかした薄い影と 24px の角で置きます。罫線や飾りは引きません。それまでの方向 B「スカウティングファイル」（マニラ紙のカード、13:08 JST）と、閉じた枠を 3 列の小さい札にする案（旧 S1）はやめました。
 
-- ページ地は入口と同じ CSS の背景です（2026-12-05 21:00 JST の決定）。値は `public/assets/index.css` の `.bg` / `.bg-blob-*` / `drift-*` からコピーし、`career-quiz.css` に出典を書いています。値を変えるときは両方を揃えます。WebGL の星雲（`index-nebula.js`）と動きのトグル（`index-motion.js`）は入れません。
-- 色とフォントは `career-quiz.css` の `:root` のトークンだけで書きます。紫の地の上の文字は白（`--ink-on-backdrop`）と白 72%（`--ink-dim-on-backdrop`）、フォーカスは `--focus-on-backdrop`。紙の面のアクセントは `--tab`（`#7A2E0E`）の 1 色だけで、クラブの紫 `#72246C` と金は使いません。
-- 動きは `opacity` と `transform` だけ、入場は ease-out です。OS の「視差効果を減らす」（`prefers-reduced-motion: reduce`）では、背景のブロブ、画面とカードの入場、ボタンの沈みを止めます。
-- DESIGN.md の本文は、受け取った原稿のまま入れています。原稿は名前が決まる前に書かれたので、本文に出てくる仮称は、いまの Career Path SANGA のことです（見た目の決まりは同じ）。
+- ページ地は入口と同じ CSS の背景です（2026-12-05 21:00 JST の決定。今も有効）。値は `public/assets/index.css` の `.bg` / `.bg-blob-*` / `drift-*` からコピーし、`career-quiz.css` に出典を書いています。値を変えるときは両方を揃えます。WebGL の星雲（`index-nebula.js`）と動きのトグル（`index-motion.js`）は入れません。
+- 色とフォントは `career-quiz.css` の `:root` のトークンだけで書きます。カードの面は `--card`（`#FFFFFF`）と `--tile`（`#EEF0F8`）、文字は `--ink`（`#1B1F3B`）と `--muted`（`#565B75`）、アクセントは `--accent`（`#0E7490`、青緑）の 1 色だけです。正誤は `--correct` / `--wrong` と文字か形（色だけにしない）。紫の地の上の文字は白（`--ink-on-backdrop`）と白 72%（`--ink-dim-on-backdrop`）、フォーカスは `--focus-on-backdrop`。クラブの紫 `#72246C` と金は使いません。
+- 動きは `opacity` と `transform` だけ、入場は ease-out です（例外: リングの `stroke-dasharray` と、ページ地のブロブ）。リングの弧は 400ms で伸び、数字は同じ時間で入れ替わります。「次のヒント」の出入りは 200ms、紫の板は閉じる 600ms・開く 500ms。OS の「視差効果を減らす」（`prefers-reduced-motion: reduce`）では、背景のブロブ、画面とカードの入場、カルーセルのスムーズなスクロール（`behavior: "auto"` にする）、リングの伸びと数字の入れ替え、「次のヒント」の出入り、紫の板（出さずにすぐ結果）を止めます。3 秒で引っ込めるタイマーは残します。
+- DESIGN.md は、Kou から受け取った原稿を、中身を変えずに置いています。受け取った原稿は Markdown の記号（見出し・表・箇条書き・コード）が落ちていたので、それ以前の版の書き方に合わせて記号だけを戻しました（2026-12-05）。
 
 ### フォント
 
@@ -389,11 +417,13 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 | 書体 | 使う所 | ファイル（`public/assets/fonts/`） | 入っている字 |
 | --- | --- | --- | --- |
-| Shippori Mincho SemiBold（600） | 見出し（表示名と副題、設定、この経歴の選手は？、正解・不正解・スキップ、結果、各問の結果、シェア） | `shippori-mincho-semibold-subset.woff2`（14,596 バイト）、`shippori-mincho-OFL.txt` | 英数字と記号（U+0020–007E）と、見出しに使う 30 字 |
-| JetBrains Mono Medium（500）・Bold（700） | 数字（問の番号、点数、枠の数、四択の番号、人数） | `jetbrains-mono-medium-latin.woff2`（8,720 バイト）、`jetbrains-mono-bold-latin.woff2`（8,848 バイト）、`jetbrains-mono-OFL.txt` | 英数字と記号（U+0020–007E） |
+| Shippori Mincho SemiBold（600） | 見出し（表示名と副題、設定、この経歴の選手は？、正解・不正解・スキップ、結果、各問の結果、シェア、モーダルの「結果」）と、結果の画像のタイトルと副題 | `shippori-mincho-semibold-subset.woff2`（14,596 バイト）、`shippori-mincho-OFL.txt` | 英数字と記号（U+0020–007E）と、見出しに使う 30 字 |
+| JetBrains Mono Medium（500）・Bold（700） | 数字（リングの「3/10」、点数、枠の数、四択の番号、人数、結果の画像の点数と Q 番号） | `jetbrains-mono-medium-latin.woff2`（8,720 バイト）、`jetbrains-mono-bold-latin.woff2`（8,848 バイト）、`jetbrains-mono-OFL.txt` | 英数字と記号（U+0020–007E） |
 
-- 見出しの 30 字: `このはアイェガキクサシスズップン不各問定手果正歴経結解設選？`
-- 見出しの文言を変えてサブセットに無い字を使うと、その字だけ端末の明朝で出ます。作り直すときは、手元に fontTools（`pip install fonttools brotli`。リポジトリの依存にはしない）を入れ、もとの `ShipporiMincho-SemiBold.ttf` から次のように作ります。
+- 見出しの 30 字: `このはアイェガキクサシスズップン不各問定手果正歴経結解設選？`。一覧はフォントの隣の `shippori-mincho-semibold-subset-chars.txt` にも置いています（ASCII は書かない。別に全部入っている）。
+- 明朝で描く文字列（`career-quiz.html` の見出し、答え合わせの見出しに入る「正解」「不正解」「スキップ」、結果の画像のタイトルと副題）が、ASCII とこの 30 字の中にあるかは、`tools/check-career-quiz-fonts.mjs`（`npm run check:career-quiz`、`check:static` から呼ぶ）が確かめます。字が足りないと失敗します。選手名・学校名・クラブ名は、画面でも画像でも明朝にしません（字の種類が多いため。システムのゴシック）。
+- 字の一覧とフォントの中身が合っていることは、2026-12-05 に fontTools で確かめました（フォントの字は ASCII 95 字と、一覧の 30 字の計 125 字。足りない字も余分な字も無い）。
+- 見出しの文言を変えてサブセットに無い字を使うと、上の検査が失敗します。作り直すときは、手元に fontTools（`pip install fonttools brotli`。リポジトリの依存にはしない）を入れ、もとの `ShipporiMincho-SemiBold.ttf` から次のように作り、字の一覧のファイルも同じ字に直します。
 
   ```bash
   pyftsubset ShipporiMincho-SemiBold.ttf --text="（見出しに使う字）" --unicodes="U+0020-007E" \
@@ -404,14 +434,17 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 ### 画面の確かめ方
 
-`npm run check:static` は、ページが決まったファイル（`assets/topbar.css`、`assets/career-quiz.css`、`assets/career-quiz-core.js`、`assets/career-quiz.js`、`assets/quiz-events.js`、`assets/analytics.js`、お問い合わせのリンク、`privacy.html`、`index.html`）を参照していることと、`career-quiz.css` の波括弧の数を見ます（`tools/check-static-assets.mjs`）。画面の動きは CI では確かめていません。変えたときは、手元で `python3 -m http.server -d public 8000` を立て、幅 1366 と 390 で次を見ます（2026-12-05 は Playwright で確かめた。そのときの画面は `docs/ai/screenshots/2026-12-05-career-quiz-q3/`。枠が 1 つの問と 10 人未満の設定は実データに無いので、作り物のデータを読ませて見た）。
+`npm run check:static` は、ページが決まったファイル（`assets/topbar.css`、`assets/career-quiz.css`、`assets/career-quiz-core.js`、`assets/career-quiz-share-image.js`、`assets/career-quiz.js`、`assets/quiz-events.js`、`assets/analytics.js`、お問い合わせのリンク、`privacy.html`、`index.html`）を参照していること、`career-quiz.css` の波括弧の数、見出しの明朝の字（上の「フォント」）を見ます（`tools/check-static-assets.mjs`、`tools/check-career-quiz-fonts.mjs`）。画面の動きは CI では確かめていません。変えたときは、手元で `python3 -m http.server -d public 8000` を立て、幅 1366×768、390×844、320×568 で次を見ます（2026-12-05 の作り直しは Playwright で確かめた。そのときの画面は `docs/ai/screenshots/2026-12-05-career-quiz-q3/`。枠が 1 つの問と 10 人未満の設定は実データに無いので、作り物のデータを読ませて見た）。
 
 - 設定の初期値、今のチームで難易度が消える、学生時代のみに「むずかしい」が無い、指定なしの人数が合計と同じ。
-- 1 枠目だけ開いて始まり、古い順に開く、全部開くとボタンが消える。枠が 1 つ、7 つ以上、10 以上（例: 奥川雅也 M306 をプロも含むで）、長い名前で、横にはみ出さない。
-- 正解・不正解・スキップ、ウィキのみの注記が開いた枠だけで決まる、指定なしで最後まで遊べる。
-- キーボードだけで設定から結果まで行ける。`prefers-reduced-motion: reduce` で動きが止まる。
+- 1 枠目だけ開いて始まり（閉じた枠の中身が DOM に無い）、古い順に開く、全部開くと「次のヒント」が消える。枠が 1 つ、7 つ、10 以上（奥川雅也 M306 をプロも含むで 14 枠）、22（レナンモッタ M361）、長い名前で、横にはみ出さない。
+- 390×844 と 320×568 で、問の直後に 4 人の候補が画面に入り、固定バーが画面の高さの 40% 以下（答え合わせ中は 45% 以下）。「次のヒント」がカードの文字に重ならない。ヒントで開いた枠が、画面の中で固定バーより上に出る。
+- 「次のヒント」の 2 回の操作（1 回目で `aria-expanded="true"`、開いた枠の数は変わらない。3 秒で戻る。キーボードの Tab → Enter → Enter で開ける）。
+- 正解・不正解・スキップ、ウィキのみの注記が開いた枠だけで決まる、指定なしで最後まで遊べる、結果の点が得点の式と合う。
+- キーボードだけで設定から結果、画像のモーダルまで行ける。`prefers-reduced-motion: reduce` で動きが止まる（カルーセルは `behavior: "auto"`、リング・「次のヒント」の動きなし、紫の板なし、ブロブなし）。
+- 結果の画像が 1200×675 の PNG（`image/png`）。`navigator.canShare` が真の端末では `navigator.share({ files, text })` を await を挟まずに呼び、偽の端末ではダウンロードと X の投稿画面（ハッシュタグと URL 入り）。画像を作るときに通信が無い。
 - コンソールのエラー、外部への通信（シェアのリンクを押す前）、Cookie と保存領域が無い。
-- 計測: `navigator.sendBeacon` を差し替え、本番のホストを装って、1 回目の `runId` が 1、「もう一度遊ぶ」のあとは 2 で 1 問目も送る、今のチームは `difficulty` が無い、指定なしは `mixed`。
+- 計測: `navigator.sendBeacon` を差し替え、本番のホストを装って、1 回目の `runId` が 1、「もう一度遊ぶ」のあとは 2 で 1 問目も送る、今のチームは `difficulty` が無い、指定なしは `mixed`。画像のシェアは `native`、PC の方法は `x`。
 
 ## 検査
 
@@ -467,7 +500,7 @@ npm run check:career-quiz
 
 表示名は **Career Path SANGA**、副題は **サンガ選手の経歴クイズ**、ハッシュタグは **`#キャリアパスサンガ`** です（Kou、2026-12-05 21:31 JST に決定）。表示名の大文字・小文字はこのまま書き、前に「KYOTO」や「京都」を付けません。それまでの仮称は使いません。
 
-- 副題は、ページの見出しの下、`<title>` の後半（`Career Path SANGA｜サンガ選手の経歴クイズ｜SANGA TOOLBOX`）、シェア文の 2 行目に出します。
+- 副題は、ページの見出しの下、`<title>` の後半（`Career Path SANGA | サンガ選手の経歴クイズ | SANGA TOOLBOX`。区切りは前後に空白を置いた半角の `|`）、シェア文の 2 行目、結果の画像の副題に出します。
 - 非公式の一文（「京都サンガF.C. の非公式ファン向けクイズです。」）は、そのまま残します。
 - 計測の識別子 `career-quiz`（Worker の `ALLOWED_QUIZZES`、`quiz` の値）と、ファイル名（`career-quiz.html`、`career-quiz.json`、`career-quiz*.js`、`career-quiz.css`）は変えません。
 
@@ -475,8 +508,9 @@ npm run check:career-quiz
 
 - `public/assets/career-quiz-core.js` の `NAME`、`SUBTITLE`、`HASHTAG`（シェア文の 1・2・5 行目）。ページのファイル名を変えるなら `PAGE_URL` も。`QUIZ_ID` は計測の識別子なので、名前だけを変えるなら触りません（変えるなら Worker の `ALLOWED_QUIZZES` と一緒に。`docs/quiz-events.md`）。
 - `tools/check-career-quiz-core.mjs` の、名前とシェア文のテスト。
-- `public/career-quiz.html` の `<title>`、description、見出し（表示名と副題）。
-- 見出しに新しい字が増えるなら、`public/assets/fonts/shippori-mincho-semibold-subset.woff2`（上の「フォント」）。
+- `public/career-quiz.html` の `<title>`（区切りは半角の ` | `）、description、見出し（表示名と副題）。
+- 結果の画像は `career-quiz-core.js` の `NAME`・`SUBTITLE`・`HASHTAG`・`PAGE_URL` を受け取って描くので、`career-quiz-share-image.js` は触りません。
+- 見出しや画像のタイトル・副題に新しい字が増えるなら、`public/assets/fonts/shippori-mincho-semibold-subset.woff2` と、字の一覧 `shippori-mincho-semibold-subset-chars.txt`（上の「フォント」。`tools/check-career-quiz-fonts.mjs` が足りない字を知らせる）。
 - `public/privacy.html` の「1-2」と「5.」の表。
 - この文書と、`AGENTS.md`、`docs/project-structure.md`、`PROJECT_CONTEXT.md`、`docs/source-and-license.md`。
 
@@ -485,6 +519,7 @@ npm run check:career-quiz
 - 公開 JSON に、出典の URL、確認状況のメモ、ウィキペディアや公式ページへのリンクを入れない。
 - 選手写真、エンブレム、ロゴ、公式の文章や表を使わない。`players.json` と `assets/players/`・`assets/logos/`・`assets/thumbs/`・`assets/squad/` をクイズから参照しない。
 - クイズは利用者の端末に何も保存しない（Cookie、LocalStorage などを使わない）。URL のクエリやハッシュも読まない。
+- 結果の画像はブラウザの中で作り、どこへも送らない。画像を作るために外部のライブラリ（html2canvas など）・CDN・外部の画像を使わない。
 - ページに入口の WebGL の星雲や動きのトグルを入れない。背景のために新しい JavaScript を書かない。
 - `career-quiz-core.js` は、画面（DOM）、通信、時計に触れない。乱数は引数で受け取る。
 - もとの CSV、生成スクリプト、出典のログをリポジトリに入れない。
@@ -492,7 +527,7 @@ npm run check:career-quiz
 ## 保留事項
 
 - 名前は決まった（2026-12-05）。入口ページ・sitemap・OGP への掲載（`noindex` を外す、`PAGES` に入れる、シェア画像）は、別の指示で進める。
-- `public/privacy.html` の最終更新日は、ページを本番に出す日（Asia/Tokyo）に合わせる（サイトの本番デプロイの OK のとき）。
+- `public/privacy.html` の最終更新日（いまは 2026年12月5日）は、ページを本番に出す日（Asia/Tokyo）に合わせる。2026-12-06 以降にデプロイするなら、デプロイの直前に日付を直し、`node tools/build-seo.mjs` を実行してからコミットする（サイトの本番デプロイの OK のとき。この PR の実装のコミットでは動かさない）。
 - プロ経歴が空の 23 人は、いまは埋めない。出典が見つかったら CSV を直して作り直す。
 - 出題できる条件を緩めるかどうかは未定。緩めるなら人数を取り直す。
 - 偏差値を出す回数の線（100 回）は仮の値。変えるなら `DEVIATION_MIN_COUNT` とテストを直す。

@@ -145,7 +145,7 @@
 
 利用箇所:
 
-- `public/assets/career-quiz.css`: `public/assets/fonts/shippori-mincho-semibold-subset.woff2` を `@font-face` で読み込む（Career Path SANGA の見出し）。
+- `public/assets/career-quiz.css`: `public/assets/fonts/shippori-mincho-semibold-subset.woff2` を `@font-face` で読み込む（Career Path SANGA の見出し）。結果の画像（`public/assets/career-quiz-share-image.js` がブラウザの中で描く PNG）のタイトルと副題にも、この書体で描く（2026-12-05）。
 
 ライセンス全文: `public/assets/fonts/shippori-mincho-OFL.txt`
 
@@ -164,7 +164,7 @@
 
 利用箇所:
 
-- `public/assets/career-quiz.css`: `public/assets/fonts/jetbrains-mono-medium-latin.woff2`・`jetbrains-mono-bold-latin.woff2` を `@font-face` で読み込む（Career Path SANGA の点数・問題番号などの数字）。
+- `public/assets/career-quiz.css`: `public/assets/fonts/jetbrains-mono-medium-latin.woff2`・`jetbrains-mono-bold-latin.woff2` を `@font-face` で読み込む（Career Path SANGA の点数・問題番号などの数字。結果の画像の点数と Q 番号にも使う）。
 
 ライセンス全文: `public/assets/fonts/jetbrains-mono-OFL.txt`
 
