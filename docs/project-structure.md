@@ -58,7 +58,7 @@
 
 Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worker 名 `sanga-quiz-events`。クイズの回答とシェアボタンの押下を Workers Analytics Engine に数える受け口）だけです。
 `public/` の外なので、本番サーバーにも GitHub Pages にも上がりません。依存（`wrangler`）は Worker ごとの `package.json` に置きます。
-デプロイは Kou の明示的な OK のあと手元から `wrangler deploy` で行い、GitHub Actions からは出しません（2026-12-05時点で未デプロイ）。
+デプロイは Kou の明示的な OK のあと手元から `wrangler deploy` で行い、GitHub Actions からは出しません（2026-12-05にデプロイ済み。初回は同じ本体を Cloudflare API で上げた）。
 置き場所と手順は `docs/workers.md`、受けるイベントと集計は `docs/quiz-events.md` です。
 
 ### ルート直下 `package.json`

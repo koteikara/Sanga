@@ -31,7 +31,7 @@
   const LABELS = Object.freeze({
     mode: Object.freeze({ school: "学生時代のみ", pro: "プロも含む" }),
     target: Object.freeze({ current: "今のチーム", ob: "OB", all: "全員" }),
-    difficulty: Object.freeze({ easy: "易しい", normal: "ふつう", hard: "むずかしい", mixed: "指定なし（混ぜる）" }),
+    difficulty: Object.freeze({ easy: "やさしい", normal: "ふつう", hard: "むずかしい", mixed: "指定なし（混ぜる）" }),
     stage: Object.freeze({ elementary: "小学", juniorHigh: "中学", high: "高校", university: "大学" }),
     pro: "プロ",
     result: Object.freeze({ correct: "正解", incorrect: "不正解", skip: "スキップ" }),

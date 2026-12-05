@@ -35,11 +35,14 @@ const HOME_CLUB = '京都';
 const LOAN_SUFFIX = '（期限付き）';
 
 // 学校名の表記（docs/career-quiz.md の「学校名の表記」）。値は CSV で直してから JSON を作り直す。
-// ここでは戻りだけを落とす。中学・小学の市立・区立・町立は公式の校名なので見ない。
+// ここでは戻りだけを落とす。中学・小学の市立・区立・町立・村立は公式の校名なので見ない。
 const SCHOOL_LONG_FORM = '高等学校';
 const HIGH_FORBIDDEN_PREFIXES = ['県立', '府立', '都立', '道立', '私立'];
 // 高校段で「市立」を残すのは、通称としてよく使うこの3校だけ（完全一致）。
 const HIGH_ALLOWED_CITY_SCHOOLS = ['市立船橋高校', '市立浦和高校', '市立西宮高校'];
+// 中学段・小学段で、略称の「中」「小」のまま残してよい校名（完全一致）。公式の短い校名が見つかったときだけ足し、
+// 足すときは理由を PR に書く。空なら、略称は1つも許さない。
+const JUNIOR_ALLOWED_SHORT_SCHOOLS = [];
 
 // クイズの公開ファイルから参照してはいけないもの。スカッド用の選手データと画像を、
 // クイズに混ぜないための検査。
@@ -226,6 +229,50 @@ function schoolNameProblems(stages, where, errors) {
   }
 }
 
+// 中学・小学の校名が、略称の「中」「小」で終わっているか（「中学校」「中等教育学校」「小学校」は略称ではない）。
+function isJuniorSchoolAbbreviation(name) {
+  if (name.endsWith('中')) return !name.endsWith('中学校') && !name.endsWith('中等教育学校');
+  if (name.endsWith('小')) return !name.endsWith('小学校');
+  return false;
+}
+
+// 中学・小学の学校名らしいか。クラブ名（セゾンＦＣ、京都サンガF.C. U-15 など）は当てはまらない。
+function looksLikeJuniorSchool(text) {
+  return /(中学校|小学校|中等教育学校|義務教育学校)$/.test(text)
+    || /市立|区立|町立|村立|附属|付属/.test(text)
+    || isJuniorSchoolAbbreviation(text);
+}
+
+// 要素から学校名を取り出す。取り出せなければ null（クラブだけの要素）。
+// 「チーム名（学校名）」なら括弧の中、「学校名（夜間部）」のように括弧の中が学校名でなければ外側を見る。
+function juniorSchoolName(part) {
+  const paren = /^([^（）]*)（([^（）]*)）$/.exec(part);
+  if (paren) {
+    const [, outer, inner] = paren;
+    if (looksLikeJuniorSchool(inner)) return inner;
+    return looksLikeJuniorSchool(outer) ? outer : null;
+  }
+  if (/[（）]/.test(part)) return null;
+  return looksLikeJuniorSchool(part) ? part : null;
+}
+
+// 中学段・小学段の略称の残りを探す。高校・大学・プロは見ない（高校は schoolNameProblems）。
+// 値を「→」で分け、さらに「／」で分けた部分ごとに学校名を取り出す（「大津市立南郷中学校／セゾンFC」など）。
+function juniorSchoolAbbreviationProblems(stages, where, errors) {
+  for (const key of ['elementary', 'juniorHigh']) {
+    const value = stages[key];
+    if (typeof value !== 'string') continue;
+    for (const element of value.split('→')) {
+      for (const raw of element.split('／')) {
+        const name = juniorSchoolName(raw.trim());
+        if (name === null || !isJuniorSchoolAbbreviation(name) || JUNIOR_ALLOWED_SHORT_SCHOOLS.includes(name)) continue;
+        const long = name.endsWith('中') ? '中学校' : '小学校';
+        errors.push(`${where}: stages.${key} の「${name}」が略称の「${name.slice(-1)}」で終わっています（「${long}」にそろえます）: ${JSON.stringify(value)}`);
+      }
+    }
+  }
+}
+
 function findForbiddenText(value, trail, errors) {
   if (typeof value === 'string') {
     const lowered = value.toLowerCase();
@@ -397,6 +444,7 @@ function validatePlayer(player, index, seenIds, errors) {
   }
 
   schoolNameProblems(player.stages, where, errors);
+  juniorSchoolAbbreviationProblems(player.stages, where, errors);
 
   // eligible は、stages から計算し直した値と一致すること。
   const eligible = player.eligible;
@@ -483,8 +531,8 @@ function summarize(counts) {
     `選手 ${counts.total}`,
     `今 ${counts.groups.now}`,
     `OB ${counts.groups.ob}`,
-    `学校出題可 ${schoolEasy + schoolNormal}（易しい ${schoolEasy}・ふつう ${schoolNormal}）`,
-    `プロ出題可 ${proEasy + proNormal + proHard}（易しい ${proEasy}・ふつう ${proNormal}・むずかしい ${proHard}）`,
+    `学校出題可 ${schoolEasy + schoolNormal}（やさしい ${schoolEasy}・ふつう ${schoolNormal}）`,
+    `プロ出題可 ${proEasy + proNormal + proHard}（やさしい ${proEasy}・ふつう ${proNormal}・むずかしい ${proHard}）`,
     `どちらにも出ない ${counts.overlap.neither}`,
     `proWikiOnly あり ${sum(counts.proWikiOnly)}（official_and_wiki ${counts.proWikiOnly.official_and_wiki}・wiki ${counts.proWikiOnly.wiki}・wikidata ${counts.proWikiOnly.wikidata}）`,
   ].join(' / ');
