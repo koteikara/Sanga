@@ -1,13 +1,15 @@
 /* Career Path SANGA（サンガ選手の経歴クイズ）のページ（career-quiz.html）
  *
- * 見た目の正本は docs/design/career-sanga-DESIGN.md（方向 B「スカウティングファイル」）。
- * ページ地は入口と同じ紫の背景、その上にマニラ紙の資料（設定、ヒントのカード、四択、結果）を置く。
+ * 見た目の正本は docs/design/career-sanga-DESIGN.md（方向 B-2「白いカードの横並び」、2026-12-05 22:51 JST）。
+ * ページ地は入口と同じ紫の背景。その上に、ほぼ白のカード（設定、経歴の枠、答え合わせ、結果）を置き、
+ * 出題中は四択と点数を画面の下の固定バーに置く。
  *
  * 決まり
  *  - 色とフォントは :root のトークンだけで書く。以降に生の色や font-family を散らさない
- *  - 動かすのは transform と opacity だけ。入場は ease-out。prefers-reduced-motion: reduce で止める
+ *  - 動かすのは transform と opacity だけ（例外: リングの stroke-dasharray とページ地のブロブ）。
+ *    入場は ease-out。prefers-reduced-motion: reduce で止める
  *  - 紫の地の上の文字は --ink-on-backdrop / --ink-dim-on-backdrop、フォーカスは --focus-on-backdrop。
- *    --ink・--muted・--tab は紙の面の上だけで使う
+ *    --ink・--muted・--accent はカードの面の上だけで使う
  *  - フォントは自己ホストの2つだけ（assets/fonts/。ライセンスは同じ場所の *-OFL.txt）。CDN は使わない
  *  - トップバーは assets/topbar.css（このファイルの後に読む）
  */
@@ -41,9 +43,11 @@
   unicode-range: U+0020-007E;
 }
 
+
 /* ---------------- トークン ---------------- */
 
-:root {
+:root,
+::backdrop {
   /* ページ地。出典: public/assets/index.css の背景（.bg / .bg-blob-* / drift-*）。
      値を変えるときは両方を揃える。共有ファイルにはしない（入口の読み込みと版数が変わるため）。 */
   --purple-deep: #2a0a2b;
@@ -58,37 +62,56 @@
   /* 地の上の文字とフォーカス */
   --ink-on-backdrop: #ffffff;
   --ink-dim-on-backdrop: rgba(255, 255, 255, 0.72);
-  --focus-on-backdrop: #F3EDE0;
+  --focus-on-backdrop: #ffffff;
+  /* 地の上の閉じた枠のタブの枠線（白 55%）と、紫の板の合わせ目 */
+  --edge-on-backdrop: rgba(255, 255, 255, 0.55);
+  --seam-on-backdrop: rgba(255, 255, 255, 0.18);
 
-  /* 紙の面 */
-  --paper: #F3EDE0;
-  --sheet: #FFFBF4;
-  --closed: #E7DFD0;
-  --ink: #1A1814;
-  --muted: #5A554C;
-  --line: #D3C8B4;
-  --tab: #7A2E0E;
+  /* カードの面（DESIGN.md §2.2）。これ以外の色を増やさない */
+  --card: #FFFFFF;
+  --tile: #EEF0F8;
+  --track: #DDE1EE;
+  --ink: #1B1F3B;
+  --muted: #565B75;
+  --accent: #0E7490;
+  --accent-soft: #E3F4F8;
+  --on-accent: #FFFFFF;
+  --edge: #7C829F;
 
-  /* 意味の色（紙の面の上だけ。必ず文字を添える） */
-  --correct: #0F5C5B;
-  --wrong: #8A271A;
-  --check: #6A4A00;
+  /* 意味の色（カードの面の上だけ。必ず文字か形を添える） */
+  --correct: #0B6B4F;
+  --correct-soft: #E4F4EE;
+  --wrong: #A3261C;
+  --wrong-soft: #FBE9E7;
+  --check: #7A5200;
 
-  /* 開いたカードのごく薄い影（DESIGN.md §4 の上限） */
-  --shadow-open: 0 1px 0 rgba(26, 24, 20, 0.06);
+  /* 影（大きくぼかして薄く。色つき・光る影は使わない） */
+  --shadow-card: 0 16px 48px rgba(12, 4, 24, 0.30), 0 2px 6px rgba(12, 4, 24, 0.12);
+  --shadow-closed: 0 4px 16px rgba(12, 4, 24, 0.18);
+  --shadow-bar: 0 -12px 40px rgba(12, 4, 24, 0.35);
+  --shadow-float: 0 8px 24px rgba(12, 4, 24, 0.35);
+  /* モーダルの後ろ（::backdrop はこのブロックで値を受け取る） */
+  --scrim: rgba(12, 4, 24, 0.72);
 
   --font-body: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-heading: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-num: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --tap: 44px;
-  --radius-card: 2px;
-  --radius-button: 4px;
+  --radius-card: 24px;
+  --radius-tile: 16px;
+  --radius-pill: 999px;
 }
 
 /* ---------------- 土台 ---------------- */
 
 * { box-sizing: border-box; }
+
+html {
+  /* フォーカスやスクロールの先が、下の固定バーと「次のヒント」の下に隠れないようにする。
+     --bar-h と --dock-h は career-quiz.js が実際の高さを入れる（出していないときは 0） */
+  scroll-padding-bottom: calc(var(--bar-h, 0px) + var(--dock-h, 0px) + 16px);
+}
 
 body {
   margin: 0;
@@ -109,9 +132,9 @@ body {
   top: 8px;
   z-index: 10;
   padding: 8px 14px;
-  border-radius: var(--radius-button);
-  background: var(--ink-on-backdrop);
-  color: var(--purple-deep);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
 }
 .skip-link:focus { left: 12px; }
 
@@ -201,7 +224,12 @@ body {
   padding-right: max(16px, env(safe-area-inset-right));
 }
 
-/* 紫の地の上に直接置く文字（タイトル、非公式の一文、フッター） */
+/* 出題の間は、下の固定バーと「次のヒント」の分だけ下を空け、本文とフッターが隠れないようにする */
+body.is-playing .quiz {
+  padding-bottom: calc(var(--bar-h, 0px) + var(--dock-h, 0px) + 24px + env(safe-area-inset-bottom));
+}
+
+/* 紫の地の上に直接置く文字（タイトル、非公式の一文、出題の見出し、フッター） */
 .page-head {
   padding: 28px 0 20px;
 }
@@ -254,42 +282,42 @@ body {
   text-underline-offset: 3px;
 }
 
-/* 地の上のフォーカスは明るいリング。--tab は地の上では見えない */
-.skip-link:focus-visible,
-.page-head a:focus-visible,
-.page-foot a:focus-visible {
+/* 地の上のフォーカスは白いリング（--accent は地の上では使わない） */
+:focus-visible {
   outline: 3px solid var(--focus-on-backdrop);
   outline-offset: 2px;
 }
+[tabindex="-1"]:focus { outline: none; }
 
-/* ---------------- 紙の面 ---------------- */
+/* ---------------- カード（設定・答え合わせ・結果・モーダル） ---------------- */
 
 .sheet {
-  background: var(--paper);
+  background: var(--card);
   color: var(--ink);
-  border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  padding: 20px 16px 24px;
+  box-shadow: var(--shadow-card);
+  padding: 24px 20px;
 }
 
-.sheet + .sheet { margin-top: 24px; }
-
 /* 画面を出したときの入場。opacity と transform だけ、ease-out */
-.sheet.is-entering { animation: sheet-in 260ms ease-out; }
+.is-entering { animation: enter-in 260ms ease-out; }
 
-@keyframes sheet-in {
+@keyframes enter-in {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: none; }
 }
 
-.sheet :focus-visible {
-  outline: 3px solid var(--tab);
+/* カードの面の上のフォーカスは --accent のリング */
+.sheet :focus-visible,
+.play-bar :focus-visible,
+.share-dialog :focus-visible {
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-
-.sheet [tabindex="-1"]:focus { outline: none; }
+.sheet [tabindex="-1"]:focus,
+.share-dialog [tabindex="-1"]:focus { outline: none; }
 .sheet [tabindex="-1"]:focus-visible {
-  outline: 3px solid var(--tab);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -297,13 +325,13 @@ body {
   margin: 0 0 12px;
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   line-height: 1.4;
   letter-spacing: 0.02em;
 }
 
 .sub-title {
-  margin: 28px 0 8px;
+  margin: 28px 0 10px;
   font-family: var(--font-heading);
   font-weight: 600;
   font-size: 1.125rem;
@@ -331,42 +359,48 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   min-height: var(--tap);
   min-width: var(--tap);
-  padding: 8px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-button);
-  background: var(--sheet);
+  padding: 10px 18px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--radius-tile);
+  background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 1rem;
-  line-height: 1.4;
-  text-align: center;
+  font-weight: 700;
+  line-height: 1.3;
   text-decoration: none;
   cursor: pointer;
   transition: transform 100ms ease-out;
 }
 
-/* 押したときだけ 1px 沈める */
+/* 押したとき 1px 沈める */
 .btn:active:not(:disabled) { transform: translateY(1px); }
 
-/* 主な操作（はじめる、次のヒント、次の問題へ、もう一度遊ぶ）は --tab の細い枠と文字。塗りつぶさない */
-.btn-tab {
-  border: 2px solid var(--tab);
-  color: var(--tab);
-  font-weight: 700;
+/* 主ボタン（はじめる、次の問題へ、結果を画像でシェア、この画像をシェア） */
+.btn-primary {
+  min-height: 52px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn:disabled {
-  border-color: var(--line);
+  border-color: var(--tile);
+  background: var(--tile);
   color: var(--muted);
-  cursor: not-allowed;
+  cursor: default;
 }
+
+.btn-wide { width: 100%; }
 
 /* ---------------- 設定 ---------------- */
 
+.setup-form { margin: 0; }
+
 .field {
-  margin: 0 0 16px;
+  margin: 0 0 20px;
   padding: 0;
   border: 0;
   min-width: 0;
@@ -374,7 +408,7 @@ body {
 
 .field legend {
   padding: 0;
-  margin-bottom: 6px;
+  margin: 0 0 8px;
   font-weight: 700;
 }
 
@@ -384,28 +418,27 @@ body {
   gap: 8px;
 }
 
-.options-stack {
-  flex-direction: column;
-}
+.options-stack { flex-direction: column; }
 
 .option {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: var(--tap);
-  padding: 8px 14px 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-button);
-  background: var(--paper);
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 2px solid var(--tile);
+  border-radius: var(--radius-tile);
+  background: var(--tile);
+  color: var(--ink);
   cursor: pointer;
 }
 
 .option input {
-  flex: none;
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: var(--tab);
+  flex: none;
+  accent-color: var(--accent);
 }
 
 .option-label { min-width: 0; }
@@ -413,27 +446,26 @@ body {
 .option-count {
   margin-left: auto;
   padding-left: 12px;
-  font-size: 0.875rem;
   color: var(--muted);
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 
-/* 選んだもの。ラジオの丸と太字で示し、色だけに頼らない */
 .option:has(input:checked) {
-  border-color: var(--tab);
-  background: var(--sheet);
+  border-color: var(--accent);
+  background: var(--accent-soft);
   font-weight: 700;
 }
 
 .option:has(input:focus-visible) {
-  outline: 3px solid var(--tab);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 .option input:focus-visible { outline: none; }
 
 .option:has(input:disabled) {
   color: var(--muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .option-reason {
@@ -443,20 +475,20 @@ body {
 }
 
 .field-note {
-  margin: -4px 0 16px;
+  margin: -8px 0 20px;
   font-size: 0.875rem;
   color: var(--muted);
 }
 
 .pool {
-  margin: 0 0 4px;
+  margin: 0 0 12px;
 }
 
 .setup-status {
-  margin: 0 0 16px;
-  font-size: 0.875rem;
+  margin: 0 0 12px;
   color: var(--muted);
 }
+
 .setup-status:empty { display: none; }
 
 .setup-status.is-error {
@@ -464,191 +496,462 @@ body {
   font-weight: 700;
 }
 
-.btn-start {
-  min-width: 10rem;
-  min-height: 48px;
-}
-
 .sheet-foot {
   margin-top: 24px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-.sheet-foot p { margin: 0 0 4px; }
-.sheet-foot a { color: var(--muted); }
-
-/* ---------------- 出題 ---------------- */
-
-.progress {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-  margin-bottom: 4px;
-}
-.progress p { margin: 0; }
-
-.progress-count .num { font-size: 1.0625rem; }
-
-.progress-score { color: var(--muted); }
-.progress-score .num { color: var(--ink); }
-
-/* 何問目かのドット。いまは --tab、済みは --ink、先は罫の色。数字の「3 / 10 問」も並べる */
-.dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dot {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--sheet);
-}
-.dot.is-done { background: var(--ink); border-color: var(--ink); }
-.dot.is-current { background: var(--tab); border-color: var(--tab); transform: scale(1.2); }
-
-.question-title { margin-top: 8px; }
-
-.box-status {
-  margin: 0 0 8px;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-.box-status .num { color: var(--ink); }
-
-/* ヒントの資料カード。古い順の ol。タブのラベルは閉じていても見える */
-.cards {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--closed);
-}
-
-.card-tab {
-  padding: 10px 8px 10px 10px;
-  border-right: 1px solid var(--line);
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.card-body {
-  min-width: 0;
-  padding: 10px 12px;
-}
-
-.card-text {
-  margin: 0;
-  font-size: 1.0625rem;
-  overflow-wrap: anywhere;
-}
-
-.card.is-open {
-  border-left: 3px solid var(--tab);
-  background: var(--sheet);
-  box-shadow: var(--shadow-open);
-}
-.card.is-open .card-tab { color: var(--tab); }
-
-.card.is-closed .card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-/* 伏せ線。画像にせず、斜めの細い線を繰り返す */
-.redact {
-  display: block;
-  height: 10px;
-  border-radius: 1px;
-  background: repeating-linear-gradient(-45deg, var(--muted) 0 1px, transparent 1px 6px);
-  opacity: 0.55;
-}
-
-/* 枠が多いときは、閉じたカードを詰める。開いたカードは読める高さを保つ */
-.cards.is-many { gap: 6px; }
-.cards.is-many .card.is-closed .card-tab,
-.cards.is-many .card.is-closed .card-body { padding-top: 5px; padding-bottom: 5px; }
-.cards.is-many .card.is-closed .card-body { flex-direction: row; align-items: center; gap: 10px; }
-.cards.is-many .card.is-closed .redact { flex: 1 1 auto; max-width: 8rem; order: 2; }
-
-/* 発表で見せる、開く前に答えた枠 */
-.card.is-revealed .card-body { color: var(--ink); }
-.card-note {
-  display: block;
-  margin-top: 2px;
   font-size: 0.8125rem;
   color: var(--muted);
 }
 
-/* 開いたときは中身をフェードで出す */
-.card.is-new .card-body { animation: card-in 220ms ease-out; }
+.sheet-foot p { margin: 0 0 4px; }
+.sheet-foot a { color: var(--muted); }
 
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: none; }
+/* ---------------- 出題（紫の地の上に直接置く。大きな白いカードで包まない） ---------------- */
+
+.play-head {
+  margin: 0 0 4px;
 }
 
-.hint-bar {
-  margin: 0 0 20px;
-}
-
-.hints-done {
+.screen-title {
   margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.4;
+  color: var(--ink-on-backdrop);
+}
+
+.play-head .setting-line {
+  margin: 2px 0 0;
+  color: var(--ink-dim-on-backdrop);
+}
+
+.box-status {
+  margin: 8px 0 4px;
   font-size: 0.875rem;
+  color: var(--ink-dim-on-backdrop);
+}
+
+/* タブの 1 行。枠が多ければ横にスクロールする（スクロールバーは出さない。snap は使わない） */
+.tabs-wrap {
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs-wrap::-webkit-scrollbar { display: none; }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: max-content;
+}
+
+/* 押せる範囲は高さ 44px、見た目の丸薬は約 32px */
+.tab {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-on-backdrop);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab-pill {
+  display: block;
+  padding: 3px 12px;
+  border: 1.5px solid var(--edge-on-backdrop);
+  border-radius: var(--radius-pill);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 開いた枠は白の塗り、閉じた枠は塗りなし（形で分ける） */
+.tab.is-open .tab-pill {
+  border-color: var(--card);
+  background: var(--card);
+  color: var(--ink);
+}
+
+/* いま中央にある枠。下に 3px の線（開いた枠は --accent、閉じた枠は白） */
+.tab[aria-current="true"] .tab-pill { box-shadow: inset 0 -3px 0 var(--ink-on-backdrop); }
+.tab.is-open[aria-current="true"] .tab-pill { box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* 経歴のカルーセル。中央に 1 枚、両隣が端からのぞく。まっすぐのスライドだけ */
+.cards-wrap {
+  margin: 4px -16px 0;
+  container-type: inline-size;
+}
+
+.cards {
+  /* カードの幅と、最初と最後のカードも中央に来る左右の余白。幅は入れ物（.cards-wrap）の幅で決める */
+  --card-w: min(78vw, 20rem);
+  --side: calc((100% - var(--card-w)) / 2);
+  position: relative;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 12px var(--side) 32px;
+  scroll-padding-inline: var(--side);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.cards::-webkit-scrollbar { display: none; }
+
+@supports (width: 1cqi) {
+  .cards {
+    --card-w: min(78cqi, 20rem);
+    --side: calc((100cqi - var(--card-w)) / 2);
+  }
+}
+
+/* マウスの端末では細いスクロールバーを見せる */
+@media (hover: hover) and (pointer: fine) {
+  .cards { scrollbar-width: thin; scrollbar-color: var(--edge-on-backdrop) transparent; }
+  .cards::-webkit-scrollbar { display: block; height: 6px; }
+  .cards::-webkit-scrollbar-thumb { background: var(--edge-on-backdrop); border-radius: var(--radius-pill); }
+}
+
+.card {
+  flex: 0 0 var(--card-w);
+  min-width: 0;
+  min-height: 9.5rem;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.card.is-open {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+
+.card.is-closed {
+  background: var(--tile);
+  color: var(--ink);
+  box-shadow: var(--shadow-closed);
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.card.is-open .card-label { color: var(--accent); }
+
+.card-count {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* クラブ名（学校名）を大きく。本文のゴシック */
+.card-text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.card-closed {
+  margin: auto 0 0;
   color: var(--muted);
 }
 
-.choices-title {
+/* 伏せ線の代わりの、淡い丸い棒 1 本 */
+.card-bar {
+  display: block;
+  height: 12px;
+  margin: 10px 0 auto;
+  width: 70%;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+/* 答え合わせで見せる、開く前に答えた枠 */
+.card-note {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.card.is-new .card-text { animation: fade-in 200ms ease-out; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.hints-done {
+  margin: 0 0 16px;
+  font-size: 0.875rem;
+  color: var(--ink-dim-on-backdrop);
+}
+
+/* 答え合わせ。白い 1 枚のカード */
+.answer {
+  margin: 8px 0 16px;
+}
+
+.answer-title {
+  display: inline-block;
   margin: 0 0 8px;
+  padding: 2px 14px;
+  border-radius: var(--radius-tile);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.5;
+}
+
+.answer.is-correct .answer-title { color: var(--correct); background: var(--correct-soft); }
+.answer.is-incorrect .answer-title { color: var(--wrong); background: var(--wrong-soft); }
+.answer.is-skip .answer-title { color: var(--muted); background: var(--tile); }
+
+.answer-points,
+.answer-name { margin: 0 0 4px; }
+
+.answer-name strong { font-size: 1.125rem; }
+
+.wiki-note {
+  margin: 12px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 3px solid var(--check);
+  color: var(--check);
+  font-size: 0.9375rem;
+}
+
+.wiki-note a { color: var(--check); }
+
+.answer .btn-primary { margin-top: 16px; }
+
+/* ---------------- 「次のヒント」（右端に半分隠す） ---------------- */
+
+/* 入れ物は本体の幅（40rem）の右端に合わせ、はみ出した分を切る。押せるのは中のボタンだけ */
+.hint-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bar-h, 0px) + 12px);
+  z-index: 25;
+  width: min(100%, 40rem);
+  height: 64px;
+  margin: 0 auto;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.hint-button {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 11rem;
+  height: 56px;
+  padding: 0 16px 0 14px;
+  border: 0;
+  border-radius: 28px 0 0 28px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-float);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  /* 閉じているときは右端から 52px だけ見せる（矢印と「次」の字） */
+  transform: translateX(calc(100% - 52px));
+  transition: transform 200ms ease-out;
+}
+
+.hint-button[data-state="armed"] { transform: translateX(0); }
+
+.hint-arrow {
+  flex: none;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hint-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.hint-main { font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.hint-sub { font-size: 0.75rem; white-space: nowrap; }
+
+.hint-button:focus-visible {
+  outline: 3px solid var(--focus-on-backdrop);
+  outline-offset: 2px;
+}
+
+/* ---------------- 下の固定バー（リング・点数・スキップ・四択） ---------------- */
+
+.play-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(100%, 40rem);
+  margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-bar);
+}
+
+.bar-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 進行のリング。SVG のドーナツ、真ん中に「3/10」 */
+.ring {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+
+.ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ring-track,
+.ring-arc {
+  fill: none;
+  stroke-width: 6;
+}
+
+.ring-track { stroke: var(--track); }
+
+.ring-arc {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray 400ms ease-out;
+}
+
+.ring.is-still .ring-arc { transition: none; }
+
+.ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ring-now {
   font-size: 1rem;
   font-weight: 700;
 }
 
-/* 四択。番号（等幅）と名前の候補リスト */
+.ring-now.is-in { animation: num-in 400ms ease-out; }
+
+.ring-old {
+  position: absolute;
+  animation: num-out 400ms ease-out forwards;
+}
+
+@keyframes num-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes num-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+.ring-total {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.bar-score {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.bar-total {
+  margin: 0;
+  font-weight: 700;
+}
+
+.bar-total .num { font-weight: 700; }
+
+.bar-status {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* 「開いた枠 2/14」と「いま当てると 8 点」を 1 行ずつ。途中で折り返さない */
+.bar-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.skip-button { flex: none; }
+
+/* 四択。2×2 の格子。色は付けず、面は薄い */
 .choices {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 0 0 16px;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 
+.choices li { display: flex; min-width: 0; }
+
 .choice {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
   align-items: center;
-  gap: 12px;
   width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-button);
-  background: var(--sheet);
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 2px solid var(--tile);
+  border-radius: var(--radius-tile);
+  background: var(--tile);
   color: var(--ink);
   font: inherit;
-  font-size: 1.0625rem;
-  line-height: 1.45;
   text-align: left;
   cursor: pointer;
   transition: transform 100ms ease-out;
@@ -656,129 +959,187 @@ body {
 
 .choice:active:not(:disabled) { transform: translateY(1px); }
 
-.choice:disabled {
-  cursor: default;
-  color: var(--ink);
-}
+/* 答えたあとは無効にするが、字は薄くしない */
+.choice:disabled { cursor: default; color: var(--ink); opacity: 1; }
 
 .choice-num {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
 .choice-name {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .choice-mark {
-  font-size: 0.875rem;
+  grid-column: 2;
+  font-size: 0.75rem;
   font-weight: 700;
-  white-space: nowrap;
-}
-
-/* 判定のあとだけ色を付ける。文字（正解・あなたの答え）も必ず添える */
-.choice.is-answer { border: 2px solid var(--correct); padding: 7px 11px; }
-.choice.is-answer .choice-mark { color: var(--correct); }
-.choice.is-wrong-pick { border: 2px solid var(--wrong); padding: 7px 11px; }
-.choice.is-wrong-pick .choice-mark { color: var(--wrong); }
-
-.skip-row { margin: 0; }
-
-/* 発表 */
-.answer {
-  margin: 0 0 20px;
-  padding: 14px 16px 16px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--ink);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
-  animation: sheet-in 240ms ease-out;
-  scroll-margin-top: 16px;
-}
-.answer.is-correct { border-left-color: var(--correct); }
-.answer.is-incorrect { border-left-color: var(--wrong); }
-
-.answer-title {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 1.5rem;
   line-height: 1.3;
 }
-.answer.is-correct .answer-title { color: var(--correct); }
-.answer.is-incorrect .answer-title { color: var(--wrong); }
 
-.answer p { margin: 6px 0 0; }
+.choice.is-answer {
+  border-color: var(--correct);
+  background: var(--correct-soft);
+}
+.choice.is-answer .choice-mark { color: var(--correct); }
 
-.answer-name strong {
-  font-size: 1.125rem;
-  overflow-wrap: anywhere;
+.choice.is-wrong-pick {
+  border-color: var(--wrong);
+  background: var(--wrong-soft);
+}
+.choice.is-wrong-pick .choice-mark { color: var(--wrong); }
+
+/* 狭い画面では字とリングを小さくして、バーを画面の 40% 以内に収める（四択の高さ 52px は保つ） */
+@media (max-width: 360px), (max-height: 600px) {
+  .ring { width: 52px; height: 52px; }
+  .ring-now { font-size: 0.9375rem; }
+  .choice-name { font-size: 0.875rem; }
 }
 
-.wiki-note {
-  padding-left: 10px;
-  border-left: 3px solid var(--check);
-  color: var(--check);
-  font-size: 0.875rem;
+/* 背の低い画面では、見出しの下の「開いた枠」の行を見た目から外す（同じ文が下の固定バーにある）。
+   読み上げには残す（バーの写しは aria-hidden）。経歴のカードが「次のヒント」の上に収まるようにするため */
+@media (max-height: 640px) {
+  .box-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .tabs-wrap { margin-top: 4px; }
 }
-.sheet .wiki-note a { color: var(--check); }
 
-.answer .btn { margin-top: 14px; }
+/* 横向きのスマートフォンなど、背が低くて幅のある画面では、四択を 1 行に並べてバーを低くする */
+@media (max-height: 500px) and (min-width: 560px) {
+  .choices { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ---------------- 紫の板（最後の問のあと） ---------------- */
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: auto;
+}
+
+.curtain-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--purple-deep);
+  transition: transform 600ms ease-out;
+}
+
+.curtain-left {
+  left: 0;
+  box-shadow: inset -1px 0 0 var(--seam-on-backdrop);
+  transform: translateX(-100%);
+}
+
+.curtain-right {
+  right: 0;
+  transform: translateX(100%);
+}
+
+.curtain.is-closed .curtain-half { transform: translateX(0); }
+.curtain.is-opening .curtain-half { transition-duration: 500ms; }
 
 /* ---------------- 結果 ---------------- */
 
-.result-score {
-  margin: 4px 0 0;
-  font-size: 1.125rem;
+.result-ring {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  margin: 8px auto 0;
 }
 
-.num-big {
-  font-weight: 700;
-  font-size: 3rem;
+.result-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.result-ring .ring-track,
+.result-ring .ring-arc { stroke-width: 12; }
+
+.result-score {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
   line-height: 1.1;
 }
 
-.result-max { color: var(--muted); }
+.num-big {
+  font-size: 3rem;
+  font-weight: 700;
+}
 
-.result-correct { margin: 4px 0 0; }
+.result-max {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.result-correct {
+  margin: 12px 0 0;
+  text-align: center;
+  font-weight: 700;
+}
 
 .result-rows {
+  display: grid;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--line);
 }
 
 .result-row {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-columns: auto auto 1fr auto;
   grid-template-areas:
-    "no name points"
-    "no text points";
-  gap: 0 12px;
-  align-items: baseline;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+    "no mark name points"
+    "no mark text points";
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-tile);
+  background: var(--tile);
 }
 
-.result-no { grid-area: no; color: var(--muted); }
+.result-no { grid-area: no; color: var(--muted); white-space: nowrap; }
+.result-mark { grid-area: mark; font-weight: 700; font-size: 1.125rem; line-height: 1; }
 .result-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
 .result-text { grid-area: text; font-size: 0.875rem; }
 .result-points { grid-area: points; text-align: right; white-space: nowrap; }
 
+.result-row.is-correct .result-mark,
 .result-row.is-correct .result-text { color: var(--correct); font-weight: 700; }
+.result-row.is-incorrect .result-mark,
 .result-row.is-incorrect .result-text { color: var(--wrong); font-weight: 700; }
+.result-row.is-skip .result-mark,
 .result-row.is-skip .result-text { color: var(--muted); font-weight: 700; }
 
 .share-label {
   display: block;
-  margin-bottom: 4px;
+  margin: 16px 0 6px;
   font-size: 0.875rem;
   color: var(--muted);
 }
@@ -786,10 +1147,10 @@ body {
 .share-text {
   display: block;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
+  padding: 12px 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--radius-tile);
+  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
@@ -807,51 +1168,75 @@ body {
 .share-status {
   margin: 8px 0 0;
   font-size: 0.875rem;
-  color: var(--muted);
 }
+
 .share-status:empty { display: none; }
 
 .again-row { margin: 28px 0 0; }
 
-/* ---------------- 広い画面 ---------------- */
+/* ---------------- 結果の画像のモーダル ---------------- */
 
-@media (min-width: 640px) {
-  .page-head { padding: 40px 0 24px; }
-  .sheet { padding: 28px 32px 32px; }
-  .sheet-title { font-size: 1.5rem; }
+.share-dialog {
+  width: min(92vw, 36rem);
+  max-height: 92vh;
+  padding: 24px 20px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  overflow: auto;
+}
+
+.share-dialog::backdrop { background: var(--scrim); }
+
+.share-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-tile);
+  background: var(--tile);
+}
+
+.share-image-note {
+  margin: 10px 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.share-image-status {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+}
+
+.share-image-status:empty { display: none; }
+
+.share-image-buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 /* ---------------- 狭い画面 ---------------- */
 
-@media (max-width: 639px) {
+@media (max-width: 640px) {
   .page-title-name { font-size: 1.75rem; }
   .page-subtitle { font-size: 1rem; }
-
-  /* 枠が多いと「次のヒント」が画面の外に出る。束の下に貼り付けて、いつでも押せるようにする。
-     貼り付いても本文は流れるので、下まで送れば隠れたカードも読める */
-  .hint-bar {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    margin: 0 -16px 20px;
-    padding: 8px 16px;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-    background: var(--paper);
-  }
-  .hint-bar .btn { width: 100%; }
-  .hint-bar:has(.btn[hidden]) { position: static; border-top: 0; padding-top: 0; padding-bottom: 0; }
 }
 
 /* ---------------- 動きを減らす設定 ---------------- */
 
-/* OS の設定を CSS で見る。入口の動きオフのトグル（index-motion.js）は置かない */
+/* OS の設定を CSS で見る。入口の動きオフのトグル（index-motion.js）は置かない。
+   カルーセルのスムーズなスクロールと紫の板は career-quiz.js が matchMedia で止める */
 @media (prefers-reduced-motion: reduce) {
   .bg-blob { animation: none; }
-  .sheet.is-entering,
-  .answer,
-  .card.is-new .card-body { animation: none; }
+  .is-entering,
+  .card.is-new .card-text,
+  .ring-now.is-in { animation: none; }
+  .ring-old { display: none; }
+  .ring-arc,
+  .hint-button,
   .btn,
-  .choice { transition: none; }
-  .dot.is-current { transform: none; }
+  .choice,
+  .curtain-half { transition: none; }
 }

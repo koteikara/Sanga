@@ -1,10 +1,13 @@
 // Career Path SANGA（サンガ選手の経歴クイズ）の画面（career-quiz.html）。
 //
-// 規則（出題、枠、四択、得点、シェア文）は career-quiz-core.js、計測の送信は quiz-events.js。
-// このファイルが持つのは、画面の切り替え、ボタンの操作、フォーカスと読み上げ、計測の呼び出しだけ。
+// 規則（出題、枠、四択、得点、シェア文）は career-quiz-core.js、計測の送信は quiz-events.js、
+// 結果の画像を描くのは career-quiz-share-image.js。
+// このファイルが持つのは、画面の切り替え、ボタンの操作、カルーセルとタブ、「次のヒント」の 2 回の操作、
+// 進行のリング、紫の板、結果の画像のモーダル、フォーカスと読み上げ、計測の呼び出しだけ。
 //
 // ブラウザには何も保存しない（Cookie も、ブラウザの保存領域も使わない）。
 // URL のクエリやハッシュも読み書きしない。設定や途中経過は、リロードすれば最初に戻る。
+// 結果の画像は Blob の URL としてメモリに置くだけで、「もう一度遊ぶ」で捨てる。
 // 見た目の決まりは docs/design/career-sanga-DESIGN.md、挙動は docs/career-quiz.md。
 (function () {
   "use strict";
@@ -20,8 +23,17 @@
   let runId = 1;
   let runIdUsable = true;
 
-  // 枠がこの数以上なら、閉じたカードを詰めて並べる
-  const MANY_BOXES = 7;
+  // 「次のヒント」の 1 回目のあと、2 回目が無ければ閉じた形に戻すまでの時間
+  const HINT_TUCK_MS = 3000;
+  // 進行のリング（半径 27）と結果のリング（半径 66）の円周。弧は stroke-dasharray で描く
+  const RING_LENGTH = 2 * Math.PI * 27;
+  const RESULT_RING_LENGTH = 2 * Math.PI * 66;
+  // 結果の画像のファイル名
+  const IMAGE_FILE_NAME = "career-path-sanga-result.png";
+
+  // 動きを減らす設定。CSS は media query で止め、JS（カルーセルのスクロール、紫の板）はこれで見る
+  const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const motionAllowed = () => !(reducedMotion && reducedMotion.matches);
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -36,12 +48,13 @@
     start: $("start-button"),
 
     play: $("play"),
-    dots: $("progress-dots"),
-    number: $("progress-number"),
-    total: $("progress-total"),
-    score: $("progress-score"),
     playSetting: $("play-setting"),
     questionTitle: $("question-title"),
+    boxStatus: $("box-status"),
+    tabsWrap: $("tabs-wrap"),
+    tabs: $("tabs"),
+    cards: $("cards"),
+    hintsDone: $("hints-done"),
     answer: $("answer"),
     answerTitle: $("answer-title"),
     answerPoints: $("answer-points"),
@@ -49,23 +62,33 @@
     answerPosition: $("answer-position"),
     wikiNote: $("wiki-note"),
     nextQuestion: $("next-question"),
-    boxStatus: $("box-status"),
-    cards: $("cards"),
-    hintBar: $("hint-bar"),
+    playLive: $("play-live"),
+
+    hintDock: $("hint-dock"),
     nextHint: $("next-hint"),
-    hintsDone: $("hints-done"),
+
+    playBar: $("play-bar"),
+    ring: $("progress-ring"),
+    ringArc: $("progress-arc"),
+    number: $("progress-number"),
+    total: $("progress-total"),
+    score: $("progress-score"),
+    barStatus: $("bar-status"),
+    skip: $("skip-button"),
     choicesTitle: $("choices-title"),
     choices: $("choices"),
-    skipRow: $("skip-row"),
-    skip: $("skip-button"),
-    playLive: $("play-live"),
+
+    curtain: $("curtain"),
 
     result: $("result"),
     resultTitle: $("result-title"),
     resultSetting: $("result-setting"),
+    resultArc: $("result-arc"),
     resultScore: $("result-score"),
+    resultMax: $("result-max"),
     resultCorrect: $("result-correct"),
     resultRows: $("result-rows"),
+    shareImageOpen: $("share-image-open"),
     shareText: $("share-text"),
     shareCopy: $("share-copy"),
     shareX: $("share-x"),
@@ -74,11 +97,30 @@
     shareStatus: $("share-status"),
     again: $("again-button"),
     resultLive: $("result-live"),
+
+    dialog: $("share-dialog"),
+    dialogTitle: $("share-dialog-title"),
+    image: $("share-image"),
+    imageNote: $("share-image-note"),
+    imageXNote: $("share-image-x-note"),
+    imageStatus: $("share-image-status"),
+    imageShare: $("share-image-share"),
+    imageDownload: $("share-image-download"),
+    imageClose: $("share-image-close"),
   };
 
   let players = null; // 読み込んだ選手（読めなければ null のまま）
   let state = null; // いまの 1 回（CareerQuizCore.start の戻り値）
   let chosenDifficulty = Core ? Core.DEFAULT_DIFFICULTY : "normal";
+
+  // 出題の画面の状態（どれもメモリだけ）
+  let currentCard = 0; // カルーセルの中央にある枠（0 から）
+  let hintArmed = false; // 「次のヒント」の 1 回目を押して、全部出ているか
+  let hintTimer = null; // 3 秒で引っ込めるタイマー
+  let finishing = false; // 紫の板を動かしている間
+  let shareText = ""; // いまの結果のシェア文（Core.shareText と同じ）
+  let shareImage = null; // いまの結果の画像 { blob, file, url }。1 回の結果に 1 つだけ
+  let imageJob = null; // 作っている途中の画像（Promise）
 
   // ── 小さな道具 ─────────────────────────────────────────
 
@@ -102,17 +144,42 @@
     }, 50);
   }
 
-  // 画面を切り替える。出す面に入場の動きを付ける（動きを減らす設定では CSS が止める）
+  // 下の固定バーと「次のヒント」の高さを :root に入れる。本文の下の余白と scroll-padding が使う
+  function updateFixedHeights() {
+    const root = document.documentElement.style;
+    root.setProperty("--bar-h", (els.playBar.hidden ? 0 : els.playBar.offsetHeight) + "px");
+    root.setProperty("--dock-h", (els.hintDock.hidden ? 0 : els.hintDock.offsetHeight) + "px");
+  }
+
+  if (typeof window.ResizeObserver === "function") {
+    new window.ResizeObserver(updateFixedHeights).observe(els.playBar);
+  }
+  window.addEventListener("resize", updateFixedHeights);
+
+  // 画面を切り替える。出す面に入場の動きを付ける（動きを減らす設定では CSS が止める）。
+  // 固定バーは出題の間だけ出す
   function show(section) {
     for (const node of [els.setup, els.play, els.result]) {
       const visible = node === section;
       node.hidden = !visible;
       node.classList.toggle("is-entering", visible);
     }
+    const playing = section === els.play;
+    els.playBar.hidden = !playing;
+    document.body.classList.toggle("is-playing", playing);
+    if (!playing) {
+      tuckHint();
+      els.hintDock.hidden = true;
+    }
+    updateFixedHeights();
   }
 
+  // 面の先頭へスクロールしてからフォーカスする。位置は offsetTop で測る
+  // （入場の動きの transform がかかっている間に scrollIntoView で測ると、その分ずれるため）
   function focusAt(node, scrollTarget) {
-    (scrollTarget || node).scrollIntoView({ block: "start" });
+    let top = 0;
+    for (let target = scrollTarget || node; target; target = target.offsetParent) top += target.offsetTop;
+    window.scrollTo(0, Math.max(0, top));
     node.focus({ preventScroll: true });
   }
 
@@ -258,6 +325,8 @@
     renderSetup();
   });
 
+  // ── 出題を始める ─────────────────────────────────────
+
   els.form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!players || els.start.disabled) return;
@@ -271,58 +340,117 @@
     state = started;
     els.playSetting.textContent = Core.settingLabel(state.setting);
     show(els.play);
-    renderPlay({ newlyOpened: 0 });
-    focusAt(els.questionTitle, els.play);
+    beginQuestion(false);
   });
 
-  // ── 出題 ────────────────────────────────────────────
-
-  function renderProgress(view) {
-    els.dots.replaceChildren(
-      ...Array.from({ length: view.total }, (unused, index) => {
-        const done = index < view.number - 1 || (index === view.number - 1 && view.phase !== "question");
-        const current = index === view.number - 1;
-        return make("li", "dot" + (done ? " is-done" : "") + (current ? " is-current" : ""));
-      })
-    );
-    els.number.textContent = String(view.number);
-    els.total.textContent = String(view.total);
-    els.score.textContent = String(view.score);
+  // 新しい問を出す。カルーセルとタブの行は先頭へすぐ戻す（アニメ無し）。フォーカスは問の見出し
+  function beginQuestion(animateRing) {
+    currentCard = 0;
+    renderPlay({ newlyOpened: 0, animateRing });
+    els.cards.scrollLeft = 0;
+    els.tabsWrap.scrollLeft = 0;
+    focusAt(els.questionTitle, els.play);
   }
 
+  // ── 出題の描画 ──────────────────────────────────────
+
+  // 進行のリング。弧は「いまの問の番号 ÷ 問数」。次の問へ進むときだけ伸ばして数字を入れ替える
+  function renderRing(view, animate) {
+    const changed = els.number.textContent !== String(view.number) || els.total.textContent !== String(view.total);
+    const moving = Boolean(animate) && changed && motionAllowed();
+    const ratio = view.total > 0 ? view.number / view.total : 0;
+    els.ring.classList.toggle("is-still", !moving);
+    els.ringArc.setAttribute("stroke-dasharray", `${(RING_LENGTH * ratio).toFixed(2)} ${RING_LENGTH.toFixed(2)}`);
+
+    if (moving) {
+      // 古い数字の写しを重ねて消す（id は写さない）
+      const text = els.number.parentElement;
+      for (const old of els.ring.querySelectorAll(".ring-old")) old.remove();
+      const old = text.cloneNode(true);
+      old.classList.add("ring-old");
+      for (const node of old.querySelectorAll("[id]")) node.removeAttribute("id");
+      text.after(old);
+      window.setTimeout(() => old.remove(), 450);
+    }
+    els.number.textContent = String(view.number);
+    els.total.textContent = String(view.total);
+    if (moving) {
+      els.number.classList.remove("is-in");
+      void els.number.offsetWidth; // 同じクラスでもう一度動かすため、いったん描く
+      els.number.classList.add("is-in");
+    }
+
+    els.ring.setAttribute("aria-valuemax", String(view.total));
+    els.ring.setAttribute("aria-valuenow", String(view.number));
+    els.ring.setAttribute("aria-valuetext", `${view.total}問中${view.number}問目`);
+  }
+
+  // 「開いた枠 2/14　いま当てると 8 点」。見出しの下と、固定バーの 2 か所に同じ文を出す。
+  // バーでは幅が狭いので、2 つを 1 行ずつに分ける（inBar）
+  function boxStatus(view, inBar) {
+    const opened = view.boxes.filter((box) => box.open).length;
+    const status = document.createDocumentFragment();
+    const first = inBar ? make("span", "bar-line") : status;
+    first.append("開いた枠 ", num(opened), "/", num(view.boxes.length));
+    if (inBar) status.append(first);
+    if (view.phase === "question") {
+      const second = inBar ? make("span", "bar-line") : status;
+      second.append(inBar ? "" : "　", "いま当てると ", num(Core.score(view.boxes.length, opened)), " 点");
+      if (inBar) status.append(second);
+    }
+    return status;
+  }
+
+  // 読み上げで足す、枠の状態
+  function boxStateText(box, answered) {
+    if (box.open) return "、開いています";
+    if (answered) return "、開く前に答えた枠";
+    return "、まだ見えません";
+  }
+
+  // タブの 1 行。書くのは枠のラベルだけ（閉じた枠のクラブ名・学校名は出さない）。枠が 1 つなら出さない
+  function renderTabs(view) {
+    const answered = view.phase !== "question";
+    els.tabsWrap.hidden = view.boxes.length <= 1;
+    els.tabs.replaceChildren(
+      ...view.boxes.map((box, index) => {
+        const item = make("li");
+        const button = make("button", "tab " + (box.open ? "is-open" : "is-closed"));
+        button.type = "button";
+        button.dataset.index = String(index);
+        const pill = make("span", "tab-pill", box.label);
+        pill.append(make("span", "visually-hidden", boxStateText(box, answered)));
+        button.append(pill);
+        if (index === currentCard) button.setAttribute("aria-current", "true");
+        item.append(button);
+        return item;
+      })
+    );
+  }
+
+  // 経歴のカルーセル（古い順）。閉じた枠の中身は DOM に出さない（view の text が null）
   function renderCards(view, newlyOpened) {
     const answered = view.phase !== "question";
-    els.cards.classList.toggle("is-many", view.boxes.length >= MANY_BOXES);
+    const count = view.boxes.length;
     els.cards.replaceChildren(
       ...view.boxes.map((box, index) => {
         const card = make("li", "card " + (box.open ? "is-open" : "is-closed"));
-        if (answered && !box.open) card.classList.add("is-revealed");
-        if (index === newlyOpened && !answered) card.classList.add("is-new");
-        card.append(make("span", "card-tab", box.label));
-        const body = make("div", "card-body");
+        const head = make("div", "card-head");
+        head.append(make("span", "card-label", box.label), make("span", "card-count num", `${index + 1}/${count}`));
+        card.append(head);
         if (box.text !== null) {
-          body.append(make("p", "card-text", box.text));
-          // 発表で見せる、開く前に答えた枠。注記（ウィキのみ）はこの枠では出さない
-          if (answered && !box.open) body.append(make("span", "card-note", "開く前に答えた枠"));
+          card.append(make("p", "card-text", box.text));
+          // 答え合わせで見せる、開く前に答えた枠。注記（ウィキのみ）はこの枠では出さない
+          if (answered && !box.open) card.append(make("span", "card-note", "開く前に答えた枠"));
         } else {
-          const redact = make("span", "redact");
-          redact.setAttribute("aria-hidden", "true");
-          body.append(redact, make("span", "card-closed", "まだ見えません"));
+          const bar = make("span", "card-bar");
+          bar.setAttribute("aria-hidden", "true");
+          card.append(make("span", "card-closed", "まだ見えません"), bar);
         }
-        card.append(body);
+        if (index === newlyOpened && !answered) card.classList.add("is-new");
         return card;
       })
     );
-  }
-
-  function renderBoxStatus(view) {
-    const opened = view.boxes.filter((box) => box.open).length;
-    const status = document.createDocumentFragment();
-    status.append("開いた枠 ", num(opened), "/", num(view.boxes.length));
-    if (view.phase === "question") {
-      status.append("　いま当てると ", num(Core.score(view.boxes.length, opened)), " 点");
-    }
-    els.boxStatus.replaceChildren(status);
   }
 
   function renderChoices(view) {
@@ -365,36 +493,184 @@
     els.nextQuestion.textContent = view.isLast ? "結果を見る" : "次の問題へ";
   }
 
+  // 「次のヒント」は、出題中で、まだ開ける枠があるときだけ出す。全部開いたら「ヒントはすべて開きました」
+  function renderHint(view) {
+    const question = view.phase === "question";
+    const dock = question && view.canOpenNext && view.boxes.length > 1;
+    if (!dock) tuckHint();
+    els.hintDock.hidden = !dock;
+    els.hintsDone.hidden = !(question && !view.canOpenNext && view.boxes.length > 1);
+  }
+
   function renderPlay(options) {
+    const opts = options || {};
     const view = Core.view(state);
     const answered = view.phase !== "question";
-    renderProgress(view);
+    renderRing(view, opts.animateRing);
+    els.score.textContent = String(view.score);
+    els.boxStatus.replaceChildren(boxStatus(view));
+    els.barStatus.replaceChildren(boxStatus(view, true));
+    renderTabs(view);
+    renderCards(view, opts.newlyOpened);
     renderAnswer(view);
-    renderBoxStatus(view);
-    renderCards(view, options && options.newlyOpened);
-    // 次のヒントは、全部開いたら消して「ヒントはすべて開きました」と書く。発表では両方とも出さない
-    els.hintBar.hidden = answered;
-    els.nextHint.hidden = !view.canOpenNext;
-    els.hintsDone.hidden = view.canOpenNext || view.boxes.length <= 1;
+    renderHint(view);
     els.choicesTitle.textContent = answered ? "候補（答え合わせ）" : "候補";
     renderChoices(view);
-    els.skipRow.hidden = answered;
+    els.skip.hidden = answered;
+    updateFixedHeights();
     return view;
+  }
+
+  // ── カルーセルとタブ ─────────────────────────────────
+
+  // いま中央にある枠を変える。タブの aria-current と、タブの行の位置を合わせる
+  function setCurrent(index) {
+    currentCard = index;
+    for (const button of els.tabs.querySelectorAll(".tab")) {
+      if (Number(button.dataset.index) === index) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    }
+    keepTabVisible(index);
+  }
+
+  // いまの枠のタブが見えるよう、タブの行だけを横に動かす（scrollIntoView はページも縦に動くので使わない）
+  function keepTabVisible(index) {
+    if (els.tabsWrap.hidden) return;
+    const button = els.tabs.querySelector(`.tab[data-index="${index}"]`);
+    if (!button) return;
+    const wrap = els.tabsWrap.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    const margin = 16;
+    if (box.left < wrap.left + margin) els.tabsWrap.scrollLeft += box.left - wrap.left - margin;
+    else if (box.right > wrap.right - margin) els.tabsWrap.scrollLeft += box.right - wrap.right + margin;
+  }
+
+  // その枠のカードを中央へ動かす。入れ物の scrollTo で計算する（.cards は position: relative）
+  function scrollCardsTo(index, smooth) {
+    const card = els.cards.children[index];
+    if (!card) return;
+    setCurrent(index);
+    const left = card.offsetLeft - (els.cards.clientWidth - card.offsetWidth) / 2;
+    els.cards.scrollTo({ left: Math.max(0, left), behavior: smooth && motionAllowed() ? "smooth" : "auto" });
+  }
+
+  // スクロールが止まったら、中心に最も近いカードを現在にする
+  function settleCards() {
+    const cards = els.cards.children;
+    if (!cards.length) return;
+    const center = els.cards.scrollLeft + els.cards.clientWidth / 2;
+    let nearest = 0;
+    let distance = Infinity;
+    for (let index = 0; index < cards.length; index += 1) {
+      const card = cards[index];
+      const gap = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+      if (gap < distance) {
+        nearest = index;
+        distance = gap;
+      }
+    }
+    if (nearest !== currentCard) setCurrent(nearest);
+  }
+
+  if ("onscrollend" in window) {
+    els.cards.addEventListener("scrollend", settleCards);
+  } else {
+    // scrollend の無い端末は 100ms の間引き
+    let settleTimer = null;
+    els.cards.addEventListener(
+      "scroll",
+      () => {
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(settleCards, 100);
+      },
+      { passive: true }
+    );
+  }
+
+  // フォーカスがあるとき ← → で 1 枚ずつ動く
+  els.cards.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const last = els.cards.children.length - 1;
+    const next = Math.min(last, Math.max(0, currentCard + (event.key === "ArrowRight" ? 1 : -1)));
+    if (next !== currentCard) scrollCardsTo(next, true);
+  });
+
+  // タブを押すと、その枠のカードが中央へ動く（開く操作ではない。フォーカスは動かさない）
+  els.tabs.addEventListener("click", (event) => {
+    const button = event.target.closest("button.tab");
+    if (!button) return;
+    scrollCardsTo(Number(button.dataset.index), true);
+  });
+
+  // ── 「次のヒント」（1 回目で全部出る、2 回目で開く） ─────────
+
+  function hintFocusVisible() {
+    try {
+      return els.nextHint.matches(":focus-visible");
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function armHint() {
+    hintArmed = true;
+    els.nextHint.dataset.state = "armed";
+    els.nextHint.setAttribute("aria-expanded", "true");
+    announce(els.playLive, "次のヒントを開くと点が下がります。もう一度押すと開きます。");
+    window.clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(() => {
+      hintTimer = null;
+      // キーボードで触っているあいだは引っ込めない（フォーカスが外れたとき、または Esc で戻す）
+      if (hintFocusVisible()) return;
+      tuckHint();
+    }, HINT_TUCK_MS);
+  }
+
+  // 閉じた形に戻す。問が変わる、答える、スキップする、結果へ進むときは必ず呼ぶ
+  function tuckHint() {
+    window.clearTimeout(hintTimer);
+    hintTimer = null;
+    hintArmed = false;
+    els.nextHint.dataset.state = "tucked";
+    els.nextHint.setAttribute("aria-expanded", "false");
   }
 
   els.nextHint.addEventListener("click", () => {
     if (!state || state.phase !== "question") return;
+    // 1 回目は出すだけ。state は変えない（点は下がらない）
+    if (!hintArmed) {
+      armHint();
+      return;
+    }
+    tuckHint();
     const before = state.opened;
     state = Core.openNext(state);
     if (state.opened === before) return;
-    const view = renderPlay({ newlyOpened: state.opened - 1 });
-    const box = view.boxes[state.opened - 1];
+    const index = state.opened - 1;
+    const view = renderPlay({ newlyOpened: index });
+    scrollCardsTo(index, true);
+    const box = view.boxes[index];
     announce(els.playLive, `${box.label}を開きました。${box.text}`);
     // 全部開いてボタンが消えたら、フォーカスを「ヒントはすべて開きました」へ移す（行き場をなくさない）
     if (!view.canOpenNext) els.hintsDone.focus();
   });
 
+  els.nextHint.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && hintArmed) {
+      event.preventDefault();
+      tuckHint();
+    }
+  });
+
+  els.nextHint.addEventListener("blur", () => {
+    if (hintArmed) tuckHint();
+  });
+
+  // ── 答える ──────────────────────────────────────────
+
   function finishQuestion(next) {
+    tuckHint();
     const questionNumber = state.index + 1;
     state = next;
     const outcome = state.outcomes[state.outcomes.length - 1];
@@ -422,34 +698,114 @@
   });
 
   els.nextQuestion.addEventListener("click", () => {
-    if (!state || state.phase !== "answered") return;
+    if (!state || state.phase !== "answered" || finishing) return;
     state = Core.advance(state);
     if (state.phase === "finished") {
+      goToResult();
+      return;
+    }
+    beginQuestion(true);
+  });
+
+  // ── 最後の問のあと（紫の板が閉じる） ─────────────────────
+
+  // 板が閉じきったら結果に切り替え、板を開いて外す。動きを減らす設定では板を出さない。
+  // 例外が出ても板は必ず外す。計測はここでは送らない（答えた時点で送っている）
+  function goToResult() {
+    tuckHint();
+    if (!motionAllowed()) {
       renderResult();
       return;
     }
-    renderPlay({ newlyOpened: 0 });
-    focusAt(els.questionTitle, els.play);
-  });
+    finishing = true;
+    els.nextQuestion.disabled = true;
+    const curtain = els.curtain;
+    const half = curtain.firstElementChild;
+    let switched = false;
+    let closeTimer = null;
+    const onEnd = (event) => {
+      if (event.target === half) afterClose();
+    };
+    function afterClose() {
+      if (switched) return;
+      switched = true;
+      window.clearTimeout(closeTimer);
+      curtain.removeEventListener("transitionend", onEnd);
+      try {
+        renderResult();
+      } finally {
+        openCurtain();
+      }
+    }
+    curtain.hidden = false;
+    void curtain.offsetWidth; // 開いた位置をいったん描いてから閉じる
+    curtain.addEventListener("transitionend", onEnd);
+    closeTimer = window.setTimeout(afterClose, 700);
+    curtain.classList.add("is-closed");
+  }
+
+  function openCurtain() {
+    const curtain = els.curtain;
+    const half = curtain.firstElementChild;
+    let done = false;
+    let openTimer = null;
+    const onEnd = (event) => {
+      if (event.target === half) cleanup();
+    };
+    function cleanup() {
+      if (done) return;
+      done = true;
+      window.clearTimeout(openTimer);
+      curtain.removeEventListener("transitionend", onEnd);
+      curtain.hidden = true;
+      curtain.classList.remove("is-opening", "is-closed");
+      finishing = false;
+      els.nextQuestion.disabled = false;
+    }
+    try {
+      curtain.addEventListener("transitionend", onEnd);
+      openTimer = window.setTimeout(cleanup, 600);
+      curtain.classList.add("is-opening");
+      curtain.classList.remove("is-closed");
+    } catch (error) {
+      cleanup();
+    }
+  }
 
   // ── 結果 ────────────────────────────────────────────
+
+  const RESULT_MARKS = { correct: "○", incorrect: "×", skip: "–" };
+  let xPostLink = ""; // いまの結果の X の投稿画面（Core.shareLinks と同じ）
 
   function renderResult() {
     const summary = Core.summary(state);
     const text = Core.shareText(summary, state.setting);
     const links = Core.shareLinks(text);
+    // 満点は問数 × 10（10 人未満の設定では 100 より小さい）
+    const max = summary.total * Core.MAX_POINTS;
+    shareText = text;
+    xPostLink = links.x;
+    resetShareImage();
 
     els.resultSetting.textContent = Core.settingLabel(state.setting);
     els.resultScore.textContent = String(summary.score);
+    els.resultMax.textContent = String(max);
+    const ratio = max > 0 ? summary.score / max : 0;
+    els.resultArc.setAttribute(
+      "stroke-dasharray",
+      `${(RESULT_RING_LENGTH * ratio).toFixed(2)} ${RESULT_RING_LENGTH.toFixed(2)}`
+    );
     els.resultCorrect.replaceChildren(num(summary.correct), " 問正解 / ", num(summary.total), " 問");
     els.resultRows.replaceChildren(
       ...summary.rows.map((row) => {
         const item = make("li", "result-row is-" + row.result);
         const no = make("span", "result-no");
         no.append(num(row.number), " 問");
+        const mark = make("span", "result-mark", RESULT_MARKS[row.result] || "");
+        mark.setAttribute("aria-hidden", "true");
         const points = make("span", "result-points");
         points.append(num(row.points), " 点");
-        item.append(no, make("span", "result-name", row.name), make("span", "result-text", row.text), points);
+        item.append(no, mark, make("span", "result-name", row.name), make("span", "result-text", row.text), points);
         return item;
       })
     );
@@ -501,9 +857,185 @@
     });
   });
 
+  // ── 結果の画像（ブラウザの中で作る。どこへも送らない） ─────────
+
+  let imageToken = 0; // 結果が変わったら増やす。古い結果の画像が後から届いても使わない
+  let imageMode = "native"; // "native"（navigator.share でファイルを渡す）か "x"（保存して X を開く）
+
+  // いまの結果の画像を捨てる（Blob の URL を返す）
+  function resetShareImage() {
+    imageToken += 1;
+    imageJob = null;
+    if (shareImage) URL.revokeObjectURL(shareImage.url);
+    shareImage = null;
+    els.image.hidden = true;
+    els.image.removeAttribute("src");
+    els.image.alt = "";
+    els.imageStatus.textContent = "";
+    setImageButtons(false);
+  }
+
+  function setImageButtons(enabled) {
+    els.imageShare.disabled = !enabled;
+    els.imageDownload.disabled = !enabled;
+  }
+
+  // ファイルを共有できる端末か（スマホ、Safari、一部の Chrome）
+  function canShareFile(file) {
+    try {
+      return (
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      );
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // 結果の画像を作る。1 回の結果に 1 つだけ作って持っておく
+  function buildShareImage() {
+    if (shareImage) return Promise.resolve(shareImage);
+    if (imageJob) return imageJob;
+    const maker = window.CareerQuizShareImage;
+    if (!maker || typeof maker.render !== "function") return Promise.reject(new Error("画像の部品が無い"));
+    const token = imageToken;
+    const summary = Core.summary(state);
+    const job = Promise.resolve()
+      .then(() =>
+        maker.render({
+          summary,
+          settingLabel: Core.settingLabel(state.setting),
+          name: Core.NAME,
+          subtitle: Core.SUBTITLE,
+          hashtag: Core.HASHTAG,
+          url: Core.PAGE_URL,
+        })
+      )
+      .then((blob) => {
+        if (token !== imageToken) return null;
+        const file = new File([blob], IMAGE_FILE_NAME, { type: "image/png" });
+        shareImage = { blob, file, url: URL.createObjectURL(blob), summary };
+        return shareImage;
+      });
+    imageJob = job;
+    job.then(
+      () => {
+        if (imageJob === job) imageJob = null;
+      },
+      () => {
+        if (imageJob === job) imageJob = null;
+      }
+    );
+    return job;
+  }
+
+  function showShareImage(image) {
+    els.image.src = image.url;
+    els.image.alt = `${Core.NAME} の結果。${image.summary.total} 問中 ${image.summary.correct} 問正解、${image.summary.score} 点。`;
+    els.image.hidden = false;
+    imageMode = canShareFile(image.file) ? "native" : "x";
+    els.imageShare.textContent = imageMode === "native" ? "この画像をシェア" : "画像を保存して X で投稿";
+    els.imageXNote.hidden = imageMode === "native";
+    els.imageStatus.textContent = "";
+    setImageButtons(true);
+  }
+
+  function prepareShareImage() {
+    if (shareImage) {
+      showShareImage(shareImage);
+      return;
+    }
+    setImageButtons(false);
+    els.imageStatus.textContent = "画像を作っています…";
+    const token = imageToken;
+    buildShareImage().then(
+      (image) => {
+        if (image && token === imageToken) showShareImage(image);
+      },
+      () => {
+        if (token !== imageToken) return;
+        els.imageStatus.textContent = "画像を作れませんでした。下の文章のシェアを使ってください。";
+      }
+    );
+  }
+
+  els.shareImageOpen.addEventListener("click", () => {
+    if (!state || state.phase !== "finished") return;
+    // 「長押しで保存」はタッチの端末だけに出す（マウスの端末は「画像をダウンロード」で保存する）
+    els.imageNote.hidden = !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    els.dialog.showModal();
+    els.dialogTitle.focus();
+    prepareShareImage();
+  });
+
+  function downloadImage() {
+    const link = document.createElement("a");
+    link.href = shareImage.url;
+    link.download = IMAGE_FILE_NAME;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  // X の投稿画面が新しいタブで開かない（ブロックされた）ときのためのリンク
+  function showXFallback() {
+    const link = make("a", "", "X の投稿画面が開かないときはこちら");
+    link.href = xPostLink;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.append(make("span", "visually-hidden", "（新しいタブで開きます）"));
+    els.imageStatus.replaceChildren("画像を保存しました。", link);
+  }
+
+  els.imageShare.addEventListener("click", () => {
+    if (!shareImage) return;
+    if (imageMode === "native") {
+      // iOS の Safari はクリックのあとに非同期の処理を挟むと共有を許さないことがある。
+      // だから画像は先に作っておき、ここでは await を挟まずに呼ぶ
+      let sharing;
+      try {
+        sharing = navigator.share({ files: [shareImage.file], text: shareText });
+      } catch (error) {
+        sharing = Promise.reject(error);
+      }
+      sendShare("native");
+      Promise.resolve(sharing).then(
+        () => {},
+        (error) => {
+          if (error && error.name === "AbortError") return; // 取り消し
+          els.imageStatus.textContent = "共有できませんでした。画像をダウンロードして投稿してください。";
+        }
+      );
+      return;
+    }
+    // ファイルを共有できない端末（PC など）: 同じクリックの中で、保存して X の投稿画面を開く
+    downloadImage();
+    sendShare("x");
+    window.open(xPostLink, "_blank", "noopener,noreferrer");
+    showXFallback();
+  });
+
+  // ダウンロードは計測しない（受け口に種類が無い）
+  els.imageDownload.addEventListener("click", () => {
+    if (!shareImage) return;
+    downloadImage();
+    els.imageStatus.textContent = "画像をダウンロードしました。";
+  });
+
+  els.imageClose.addEventListener("click", () => els.dialog.close());
+
+  // Esc でも閉じる（dialog の既定）。閉じたら、開いたボタンへフォーカスを戻す
+  els.dialog.addEventListener("close", () => {
+    if (!els.result.hidden) els.shareImageOpen.focus();
+  });
+
   // もう一度遊ぶ。設定の面に戻る（選んでいた設定はそのまま）。新しい回なので runId を 1 増やす
   els.again.addEventListener("click", () => {
     nextRunId();
+    resetShareImage();
+    shareText = "";
+    xPostLink = "";
     state = null;
     show(els.setup);
     renderSetup();

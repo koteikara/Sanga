@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Career Path SANGA｜サンガ選手の経歴クイズ｜SANGA TOOLBOX</title>
+<title>Career Path SANGA | サンガ選手の経歴クイズ | SANGA TOOLBOX</title>
 <meta name="description" content="Career Path SANGA（サンガ選手の経歴クイズ）。京都サンガF.C. に在籍した選手を、小学・中学・高校・大学とプロの経歴から当てる、非公式のファン向け四択クイズです。">
 <!-- 入口に載せるまでは検索に出さない。canonical・OGP も、入口に載せる PR で足す（docs/career-quiz.md） -->
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23F3EDE0' width='100' height='100' rx='8'/><rect fill='%237A2E0E' x='14' y='16' width='12' height='68'/><rect fill='%231A1814' x='36' y='28' width='48' height='8'/><rect fill='%23D3C8B4' x='36' y='46' width='48' height='8'/><rect fill='%23D3C8B4' x='36' y='64' width='34' height='8'/></svg>">
-<link rel="stylesheet" href="assets/career-quiz.css?v=cc8e60cc">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23EEF0F8' width='100' height='100' rx='22'/><rect fill='%23FFFFFF' x='14' y='20' width='72' height='60' rx='12'/><rect fill='%230E7490' x='26' y='34' width='26' height='8' rx='4'/><rect fill='%231B1F3B' x='26' y='50' width='48' height='9' rx='4'/><rect fill='%23DDE1EE' x='26' y='65' width='34' height='6' rx='3'/></svg>">
+<link rel="stylesheet" href="assets/career-quiz.css?v=9af854e4">
 <link rel="stylesheet" href="assets/topbar.css?v=2875c312">
 <link rel="preload" href="data/career-quiz.json?v=30e5b01c" as="fetch" crossorigin="anonymous">
 <script src="assets/analytics.js?v=1c3ec795" defer></script>
 <!-- クイズの計測（本番のホストのときだけ送る。privacy.html「1-2」）。読んでよいのはこのページだけ -->
 <script src="assets/quiz-events.js?v=d6cad09b" defer></script>
 <script src="assets/career-quiz-core.js?v=3a8e659d" defer></script>
-<script src="assets/career-quiz.js?v=cbbe815f" defer></script>
+<script src="assets/career-quiz.js?v=7d5b3055" defer></script>
 </head>
 <body>
 
@@ -37,6 +37,7 @@
 </header>
 
 <!-- 画面は「設定」「出題」「結果」の3つ。1ページの中で hidden を切り替える（URL のクエリやハッシュは使わない）。
+     見た目は docs/design/career-sanga-DESIGN.md（白いカードの横並び）。出題の面は白いカードで包まず、紫の地の上に置く。
      名前（Career Path SANGA、2026-12-05 決定）を変えるときは title・h1・副題・description と、docs/career-quiz.md「名前を変えるときに触る場所」。
      お問い合わせのリンク（data-site-link）の href は tools/build-seo.mjs が tools/site-links.json から書く。手で書かない。 -->
 <main class="quiz" id="main">
@@ -81,7 +82,7 @@
     <p class="pool" id="pool-info" aria-live="polite"></p>
     <p class="setup-status" id="setup-status" role="status">選手のデータを読み込んでいます…</p>
 
-    <button type="submit" class="btn btn-tab btn-start" id="start-button" disabled>はじめる</button>
+    <button type="submit" class="btn btn-primary btn-wide btn-start" id="start-button" disabled>はじめる</button>
   </form>
 
   <div class="sheet-foot">
@@ -91,39 +92,36 @@
   </div>
 </section>
 
-<!-- 2. 出題（回答後の発表も同じ面） -->
-<section class="sheet play" id="play" aria-labelledby="question-title" hidden>
-  <div class="progress">
-    <ol class="dots" id="progress-dots" aria-hidden="true"></ol>
-    <p class="progress-count"><span class="num" id="progress-number">1</span> / <span class="num" id="progress-total">10</span> 問</p>
-    <p class="progress-score">合計 <span class="num" id="progress-score">0</span> 点</p>
+<!-- 2. 出題。見出し → 開いた枠の状態 → タブ → カルーセル → 答え合わせ。四択と点数は下の固定バー（#play-bar） -->
+<section class="play" id="play" aria-labelledby="question-title" hidden>
+  <div class="play-head">
+    <h2 class="screen-title" id="question-title" tabindex="-1">この経歴の選手は？</h2>
+    <p class="setting-line" id="play-setting"></p>
   </div>
-  <p class="setting-line" id="play-setting"></p>
 
-  <h2 class="sheet-title question-title" id="question-title" tabindex="-1">この経歴の選手は？</h2>
+  <p class="box-status" id="box-status"></p>
 
-  <!-- 発表。答えるかスキップするまで隠す -->
-  <div class="answer" id="answer" hidden>
+  <!-- 全部の枠のラベルだけ（閉じた枠のクラブ名・学校名は出さない）。押すとその枠が中央へ動く。開く操作ではない -->
+  <div class="tabs-wrap" id="tabs-wrap">
+    <ol class="tabs" id="tabs" aria-label="枠の一覧"></ol>
+  </div>
+
+  <!-- 経歴のカルーセル。古い順。← → で 1 枚ずつ動く -->
+  <div class="cards-wrap">
+    <ol class="cards" id="cards" tabindex="0" aria-label="経歴（古い順）"></ol>
+  </div>
+
+  <p class="hints-done" id="hints-done" tabindex="-1" hidden>ヒントはすべて開きました</p>
+
+  <!-- 答え合わせ。答えるかスキップするまで隠す -->
+  <div class="sheet answer" id="answer" hidden>
     <h3 class="answer-title" id="answer-title" tabindex="-1"></h3>
     <p class="answer-points">この問 <span class="num" id="answer-points">0</span> 点</p>
     <p class="answer-name">答え: <strong id="answer-name"></strong><span id="answer-position"></span></p>
     <!-- 答えた時点で開いていた枠に「ウィキのみ」があるときだけ出す。出題中は出さない -->
     <p class="wiki-note" id="wiki-note" hidden>一部の経歴はウィキのみ（未確認）です。誤りに気づいたら、<a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">訂正フォーム<span class="visually-hidden">（新しいタブで開きます）</span></a>からお知らせください。</p>
-    <button type="button" class="btn btn-tab" id="next-question">次の問題へ</button>
+    <button type="button" class="btn btn-primary btn-wide" id="next-question">次の問題へ</button>
   </div>
-
-  <p class="box-status" id="box-status"></p>
-  <ol class="cards" id="cards" aria-label="経歴（古い順）"></ol>
-
-  <div class="hint-bar" id="hint-bar">
-    <button type="button" class="btn btn-tab" id="next-hint">次のヒント</button>
-    <p class="hints-done" id="hints-done" tabindex="-1" hidden>ヒントはすべて開きました</p>
-  </div>
-
-  <h3 class="choices-title" id="choices-title">候補</h3>
-  <ol class="choices" id="choices" aria-labelledby="choices-title"></ol>
-
-  <p class="skip-row" id="skip-row"><button type="button" class="btn" id="skip-button">スキップ</button></p>
 
   <!-- 読み上げ用。答えの結果と、開いたヒントを伝える -->
   <p class="visually-hidden" id="play-live" aria-live="polite"></p>
@@ -133,13 +131,18 @@
 <section class="sheet result" id="result" aria-labelledby="result-title" hidden>
   <h2 class="sheet-title" id="result-title" tabindex="-1">結果</h2>
   <p class="setting-line" id="result-setting"></p>
-  <p class="result-score"><span class="num num-big" id="result-score">0</span> 点<span class="result-max"> / 100 点</span></p>
+  <!-- 弧は「得点 ÷ 満点」。満点は問数 × 10（10 人未満の設定では 100 より小さい） -->
+  <div class="result-ring">
+    <svg viewBox="0 0 144 144" aria-hidden="true" focusable="false"><circle class="ring-track" cx="72" cy="72" r="66"/><circle class="ring-arc" id="result-arc" cx="72" cy="72" r="66" stroke-dasharray="0 415"/></svg>
+    <p class="result-score"><span><span class="num num-big" id="result-score">0</span> 点</span><span class="result-max">/ <span class="num" id="result-max">100</span> 点</span></p>
+  </div>
   <p class="result-correct" id="result-correct"></p>
 
   <h3 class="sub-title">各問の結果</h3>
   <ol class="result-rows" id="result-rows"></ol>
 
   <h3 class="sub-title">シェア</h3>
+  <button type="button" class="btn btn-primary btn-wide" id="share-image-open">結果を画像でシェア</button>
   <label class="share-label" for="share-text">シェアする文（選手の名前は入りません）</label>
   <textarea class="share-text" id="share-text" rows="7" readonly></textarea>
   <div class="share-buttons">
@@ -150,7 +153,7 @@
   </div>
   <p class="share-status" id="share-status" role="status"></p>
 
-  <p class="again-row"><button type="button" class="btn btn-tab" id="again-button">もう一度遊ぶ</button></p>
+  <p class="again-row"><button type="button" class="btn" id="again-button">もう一度遊ぶ</button></p>
   <p class="visually-hidden" id="result-live" aria-live="polite"></p>
 </section>
 
@@ -159,6 +162,49 @@
 </footer>
 
 </main>
+
+<!-- 「次のヒント」。右端に半分隠す。1 回目で全部出て（点は下がらない）、2 回目で開く。3 秒で引っ込む -->
+<div class="hint-dock" id="hint-dock" hidden>
+  <button type="button" class="hint-button" id="next-hint" aria-expanded="false" data-state="tucked">
+    <span class="hint-arrow" aria-hidden="true">›</span>
+    <span class="hint-label"><span class="hint-main">次のヒント</span><span class="hint-sub">（点が下がる）</span></span>
+  </button>
+</div>
+
+<!-- 下の固定バー。リング・合計点・いま当てると何点・スキップ・四択（2×2）。出題の間だけ出す -->
+<div class="play-bar" id="play-bar" hidden>
+  <div class="bar-top">
+    <div class="ring" id="progress-ring" role="progressbar" aria-label="問題の進み具合" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-valuetext="10問中1問目">
+      <svg viewBox="0 0 60 60" aria-hidden="true" focusable="false"><circle class="ring-track" cx="30" cy="30" r="27"/><circle class="ring-arc" id="progress-arc" cx="30" cy="30" r="27" stroke-dasharray="0 170"/></svg>
+      <span class="ring-text" aria-hidden="true"><span class="ring-now num" id="progress-number">1</span><span class="ring-total num">/<span id="progress-total">10</span></span></span>
+    </div>
+    <div class="bar-score">
+      <p class="bar-total">合計 <span class="num" id="progress-score">0</span> 点</p>
+      <!-- #box-status と同じ文。二重に読まれないよう、こちらは読み上げから外す -->
+      <p class="bar-status" id="bar-status" aria-hidden="true"></p>
+    </div>
+    <button type="button" class="btn skip-button" id="skip-button">スキップ</button>
+  </div>
+  <h3 class="visually-hidden" id="choices-title">候補</h3>
+  <ol class="choices" id="choices" aria-labelledby="choices-title"></ol>
+</div>
+
+<!-- 最後の問のあとに左右から閉じる紫の板（飾り。動きを減らす設定では出さない） -->
+<div class="curtain" id="curtain" aria-hidden="true" hidden><span class="curtain-half curtain-left"></span><span class="curtain-half curtain-right"></span></div>
+
+<!-- 結果の画像。ブラウザの中の canvas で作り、どこへも送らない（privacy.html「1-2」） -->
+<dialog class="share-dialog" id="share-dialog" aria-labelledby="share-dialog-title">
+  <h2 class="sheet-title" id="share-dialog-title" tabindex="-1">結果</h2>
+  <img class="share-image" id="share-image" alt="" width="1200" height="675" hidden>
+  <p class="share-image-note" id="share-image-note">画像を長押しすると写真に保存できます</p>
+  <p class="share-image-note" id="share-image-x-note" hidden>X の投稿画面には画像を自動では付けられません。保存した画像を投稿画面で添付してください。</p>
+  <p class="share-image-status" id="share-image-status" role="status"></p>
+  <div class="share-image-buttons">
+    <button type="button" class="btn btn-primary" id="share-image-share" disabled>この画像をシェア</button>
+    <button type="button" class="btn" id="share-image-download" disabled>画像をダウンロード</button>
+    <button type="button" class="btn" id="share-image-close">閉じる</button>
+  </div>
+</dialog>
 
 </body>
 </html>
