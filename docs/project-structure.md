@@ -13,7 +13,7 @@
 | アウェイ遠征ガイド | `public/away.html` | `public/assets/away.css`、`public/assets/topbar.css`、`public/assets/away-guide.js` | `public/data/away-guide.json`、`public/data/hotels/*.json`、`public/data/affiliates.json` |
 | ホーム観戦ガイド | `public/home.html`（英語版 `public/home-en.html`、韓国語版 `public/home-ko.html`） | `public/assets/away.css`（共有）、`public/assets/home.css`、`public/assets/topbar.css`、`public/assets/home-guide.js` | `public/data/home-guide.json`（手入力の案内）、`home-guide.{en,ko}.json`（訳の重ね書き）、`matches.json`、`hotel-index.json`、`public/data/hotels/*.json`、`affiliates.json` |
 | 入口ページ | `public/index.html` | `public/assets/index.css`、`index-page.js`、`index-nebula.js`、`index-motion.js` | `public/data/tools.json`（11件。現役7、サポーター仲間のツール＝外部サイト2、過去2。2026-12-03時点） |
-| Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`public/assets/fonts/`（自己ホストのフォント） | `public/data/career-quiz.json`（297人）。入口・sitemap には載せず `noindex`（2026-12-05作成。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
+| Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`dm-serif-display-latin.woff2`（題。Timeline と共有）、`index-nebula.js`（背景） | `public/data/career-quiz.json`（297人）。入口・sitemap には載せず `noindex`（2026-12-05作成。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
 | プライバシーポリシー | `public/privacy.html` | `public/assets/privacy.css`、`public/assets/topbar.css` | なし（文面はHTMLに直接書く。お問い合わせ（Google フォーム）のリンク先は `tools/site-links.json` から生成。入口ページの ABOUT とフッターからリンクし、カードにはしない。2026-12-05作成。`docs/site-index.md`「お問い合わせとプライバシーポリシー」） |
 
 ## ディレクトリ
@@ -31,12 +31,11 @@
 
 `public/assets/career-quiz-core.js` は、Career Path SANGA（サンガ選手の経歴クイズ）の規則（出題の対象、枠、四択、得点、シェア文、偏差値の計算）です。
 画面から切り離した関数の集まりで、クイズのページ `public/career-quiz.html` と、その画面のコード `public/assets/career-quiz.js` が読みます。
-`public/assets/career-quiz-share-image.js` は、クイズの結果を `<canvas>` で 1200×675 の PNG にする部品（`window.CareerQuizShareImage.render`）です。ブラウザの中だけで描き、どこへも送りません（2026-12-05）。
+`public/assets/career-quiz-share-image.js` は、クイズの結果を `<canvas>` で 1200×630（OGP 画像と同じ大きさ・紫の地）の PNG にする部品（`window.CareerQuizShareImage.render`）です。ブラウザの中だけで描き、どこへも送りません（2026-12-05。2026-12-06 に作り直した）。
 ページは入口にも sitemap にもつながず、`noindex` を付けています（2026-12-05時点）。仕様は `docs/career-quiz.md` です。
 
-`public/assets/fonts/` は、クイズのページだけが読む自己ホストのフォント（Shippori Mincho のサブセットと JetBrains Mono の英数字。どちらも SIL OFL 1.1、全文は同じ場所の `*-OFL.txt`）です。
-Shippori のサブセットに入れた字（ASCII のほかの 30 字）は、同じ場所の `shippori-mincho-semibold-subset-chars.txt` に書いています（2026-12-05）。
-取得元は `THIRD_PARTY_NOTICES.md` の「フォント」です。入口の題の DM Serif Display は `public/assets/` 直下のままです。
+同梱のフォントは `public/assets/dm-serif-display-latin.woff2`（DM Serif Display、SIL OFL 1.1、全文は `dm-serif-display-OFL.txt`）だけです。SUPPORTER TIMELINE の題と、Career Path SANGA の題が読みます。
+2026-12-05 にクイズ用に置いた `public/assets/fonts/`（Shippori Mincho・JetBrains Mono）は、2026-12-06 に書体を Timeline にそろえたときに削除しました。取得元は `THIRD_PARTY_NOTICES.md` の「フォント」です。
 
 `public/assets/quiz-events.js` は、クイズの計測の送信ヘルパー（`window.SangaQuizEvents`）です。本番のホストでだけ `sendBeacon` で
 `workers/quiz-events/` の受け口へ送ります。読んでよいのはクイズのページ（`career-quiz.html`）だけで、いま読むのもそのページだけです（2026-12-05時点）。
@@ -49,8 +48,8 @@ Shippori のサブセットに入れた字（ASCII のほかの 30 字）は、�
 - 日程生成・検証: `generate-matches-from-csv.js`、`validate-matches.js`、`validate-generated-matches.js`、`validate-app-contract.js`
 - 選手生成・検証: `generate-players-from-csv.js`、`validate-players.js`
 - Career Path SANGA（経歴クイズ）のデータ: `validate-career-quiz.js`（公開データ `career-quiz.json` の形、出題できる条件、件数、URL や内部メモが混ざっていないことを確かめる。`check:data` から呼ぶ。生成スクリプトはリポジトリに置かない。`docs/career-quiz.md`）
-- Career Path SANGA（経歴クイズ）の規則: `check-career-quiz-core.mjs`（`public/assets/career-quiz-core.js` のテスト。Node 標準の `node:test` と `vm` で、作り物の選手を使って得点表・枠・四択・ウィキのみの注記・シェア文・偏差値を確かめ、実データでも 16 通りを遊び切る（データが無ければ失敗）。`check:career-quiz` から呼ぶ。`docs/career-quiz.md`）
-- Career Path SANGA（経歴クイズ）の見出しの明朝の字: `check-career-quiz-fonts.mjs`（明朝で描く文字列が、Shippori のサブセットの字（ASCII と `shippori-mincho-semibold-subset-chars.txt` の 30 字）に全部入っているかを確かめる。`check:career-quiz` から呼ぶ。2026-12-05。`docs/career-quiz.md`「フォント」）
+- Career Path SANGA（経歴クイズ）の規則: `check-career-quiz-core.mjs`（`public/assets/career-quiz-core.js` のテスト。Node 標準の `node:test` と `vm` で、作り物の選手を使って得点表・枠・四択・Wikipedia のみの注記・シェア文・偏差値を確かめ、実データでも 16 通りを遊び切る（データが無ければ失敗）。`check:career-quiz` から呼ぶ。`docs/career-quiz.md`）
+- Career Path SANGA（経歴クイズ）の書体: `check-career-quiz-fonts.mjs`（`career-quiz.css` の `@font-face` が DM Serif Display の 1 つだけで、使うのは題だけ、消した書体（Shippori・JetBrains）や外部の書体が無い、題と `CareerQuizCore.NAME` が ASCII、結果の画像が DM Serif で描くのはタイトルの 1 か所だけ、を確かめる。`check:career-quiz` から呼ぶ。2026-12-06 に書き直し。`docs/career-quiz.md`「フォント」）
 - クイズの計測: `check-quiz-events-client.mjs`（`public/assets/quiz-events.js` のテスト。`vm` に `location` と `navigator` を差し替えて読み、本番ホスト以外で送らないこと、本文、重複除外を確かめる。値の候補と上限が受け口の `workers/quiz-events/src/schema.js` と同じかも、ヘルパーのソースを読んで比べる。`check:workers` から呼ぶ。`docs/quiz-events.md`）
 - スカッド: `check-squad-layout.mjs`、背番号画像加工ツール
 - 公開アセット: `check-static-assets.mjs`（CSS波括弧数、HTMLのCSS/JS参照、入口ページの事前出力カードと `tools.json` の突き合わせ、Google の配信元からの読み込みが無いこと、HTML に `［未定` が残っていないこと、`quiz-events.js` を読むのがクイズのページだけであること、版数の突き合わせ）、`asset-versions.mjs`（CSS/JS/JSON/画像の `?v=` を内容ハッシュで生成・検証。`--check` で検出、引数なしで書き換え）、`build-seo.mjs`（入口ページのカード、`sitemap.xml`（`lastmod` 付き。記録は `tools/seo-lastmod.json`）/ `robots.txt`、各ページの OGP・canonical、お問い合わせのリンクの `href`（正本は `tools/site-links.json`）を生成。`--check` で検出。URL が未設定か形が違えば落ちる）、`ogp/make-ogp.mjs`（ページ別OGP画像の生成。Playwright必須）
@@ -86,7 +85,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | --- | --- | --- |
 | 日程 | `public/data/matches.json` | 53件。IDはLocalStorage状態と関係する |
 | 選手 | `public/data/players.json` | 43件（マスコット2件を含む。2026-12-04時点） |
-| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 297人（今のチーム42、OB255。データの基準日 2026-12-04）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
+| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 297人（2026/2027シーズンのチーム42、OB255。データの基準日 2026-12-04）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |
@@ -118,7 +117,7 @@ npm run check
 
 個別に実行する場合は `npm run check:static`（日程ページ）、`npm run check:squad`（予想スカッド）、
 `npm run check:timeline`（SUPPORTER TIMELINEの生成物と内容。チケット販売スケジュールの解析 `check:ticket-sales` を含む）、
-`npm run check:career-quiz`（Career Path SANGA（経歴クイズ）の規則と、見出しの明朝の字。`check:static` からも呼ぶ）、
+`npm run check:career-quiz`（Career Path SANGA（経歴クイズ）の規則と、書体の決まり。`check:static` からも呼ぶ）、
 `npm run check:workers`（クイズの計測の受け口 `workers/quiz-events/` と送信ヘルパー。`check:static` からも呼ぶ。`wrangler` は要らない）を使います。
 実体は `tools/` 配下の検証スクリプトで、追加の依存はありません。
 

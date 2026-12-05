@@ -1,14 +1,16 @@
-// Career Path SANGA（サンガ選手の経歴クイズ）の見出しの明朝に、描く字が全部入っているかを確かめる。
+// Career Path SANGA（サンガ選手の経歴クイズ）の書体の検査。
 //
 // 使い方: node tools/check-career-quiz-fonts.mjs（npm run check:career-quiz から呼ぶ。check:static に含まれる）
 //
-// 見出しの明朝 public/assets/fonts/shippori-mincho-semibold-subset.woff2 は、ASCII（U+0020–007E）と、
-// 同じ場所の shippori-mincho-semibold-subset-chars.txt に書いた字だけのサブセット。無い字は端末の明朝で
-// こっそり出てしまうので、明朝で描く文字列を集めて、全部がこの字の中にあることを確かめる。
-//   - career-quiz.css で font-family: var(--font-heading) を使うクラスの、career-quiz.html の中の文字
-//   - career-quiz.js が見出しに入れる文字（答え合わせの「正解」「不正解」「スキップ」= CareerQuizCore.LABELS.result）
-//   - 結果の画像のタイトルと副題（CareerQuizCore.NAME と SUBTITLE。career-quiz-share-image.js が明朝で描くのはこの 2 つだけ）
-// 字の一覧とフォントの中身が合っていることは、作り直したときに fontTools で確かめる（docs/career-quiz.md「フォント」）。
+// 2026-12-06 に、書体を SUPPORTER TIMELINE にそろえた。本文・見出し・数字はシステムのゴシック、
+// 題「Career Path SANGA」だけ DM Serif Display（Timeline と同じ自己ホストのファイル。ラテン部分だけで、かなが無い）。
+// それまでの Shippori Mincho・JetBrains Mono は消した。ここで確かめること:
+//   (a) career-quiz.css に、Shippori・JetBrains・--font-heading・--font-num・外部の書体の URL が無い
+//   (b) career-quiz.css の @font-face はちょうど 1 つで、DM Serif Display、src は dm-serif-display-latin.woff2、
+//       そのファイルが public/assets/ にある。DM Serif（--font-title）を使うのは題（.page-title-name）だけで、題の字は ASCII
+//   (c) CareerQuizCore.NAME（画像のタイトル）が ASCII（U+0020–007E）だけ
+//   (d) 結果の画像（career-quiz-share-image.js）が明朝・JetBrains で描かない。DM Serif で描くのはタイトル（options.name）の 1 か所だけ
+// 消したフォントのフォルダ（public/assets/fonts/）が戻っていないことも見る。
 
 import fs from "node:fs";
 import path from "node:path";
@@ -17,113 +19,113 @@ import vm from "node:vm";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...parts) => fs.readFileSync(path.join(repoRoot, ...parts), "utf8");
+const stripCssComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+const stripJsComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*$/gm, "$1");
+const isAscii = (text) => typeof text === "string" && text.length > 0 && /^[ -~]+$/.test(text);
 
 const errors = [];
 const fail = (message) => errors.push(message);
 
-// ── 使える字 ──────────────────────────────────────────
+const TITLE_FAMILY = "DM Serif Display";
+const TITLE_FILE = "dm-serif-display-latin.woff2";
+const RETIRED = [/shippori/i, /jetbrains/i, /--font-heading\b/, /--font-num\b/, /mincho/i, /明朝/];
 
-const charsFile = "public/assets/fonts/shippori-mincho-semibold-subset-chars.txt";
-const listed = Array.from(read(charsFile).trim());
-const allowed = new Set(listed);
-for (let code = 0x20; code <= 0x7e; code += 1) allowed.add(String.fromCharCode(code));
-if (new Set(listed).size !== listed.length) fail(`${charsFile}: 同じ字が 2 回以上ある`);
-for (const char of listed) {
-  if (char.charCodeAt(0) <= 0x7e) fail(`${charsFile}: ASCII の字（${char}）は書かない（ASCII は別に全部入っている）`);
+// ── (a) と (b): career-quiz.css ───────────────────────────
+
+const cssRaw = read("public/assets/career-quiz.css");
+const css = stripCssComments(cssRaw);
+for (const pattern of RETIRED) {
+  if (pattern.test(css)) fail(`career-quiz.css: 消した書体の名残（${pattern}）がある`);
+}
+if (/@import\b/.test(css)) fail("career-quiz.css: @import がある（書体も CSS も外から読まない）");
+for (const match of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+  if (/^(https?:)?\/\//i.test(match[1])) fail(`career-quiz.css: 外部の URL を読んでいる（${match[1]}）`);
 }
 
-// ── 明朝を使うクラス ───────────────────────────────────
+const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((match) => match[1]);
+if (faces.length !== 1) {
+  fail(`career-quiz.css: @font-face が ${faces.length} 個ある（DM Serif Display の 1 つだけにする）`);
+}
+for (const face of faces) {
+  const family = (face.match(/font-family:\s*["']?([^;"']+)["']?\s*;/) || [])[1];
+  const sources = [...face.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((match) => match[1]);
+  if (family !== TITLE_FAMILY) fail(`career-quiz.css: @font-face の書体が「${family}」（${TITLE_FAMILY} だけにする）`);
+  if (sources.length !== 1 || sources[0] !== TITLE_FILE) {
+    fail(`career-quiz.css: @font-face の src が ${sources.join(", ") || "無し"}（${TITLE_FILE} だけにする）`);
+  }
+}
+if (!fs.existsSync(path.join(repoRoot, "public", "assets", TITLE_FILE))) {
+  fail(`public/assets/${TITLE_FILE} が無い（Timeline と同じファイルを読む）`);
+}
+if (fs.existsSync(path.join(repoRoot, "public", "assets", "fonts"))) {
+  fail("public/assets/fonts/ がある（2026-12-06 に消した。クイズはそこの書体を使わない）");
+}
 
-const EXPECTED_CLASSES = [".page-title", ".sheet-title", ".sub-title", ".screen-title", ".answer-title"];
-const css = read("public/assets/career-quiz.css").replace(/\/\*[\s\S]*?\*\//g, "");
-const headingClasses = [];
+// 題の書体を使うのは .page-title-name だけ（DM Serif にはかなが無いので、日本語の要素に付けない）
+const titleSelectors = [];
 for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-  if (!/font-family:\s*var\(--font-heading\)/.test(match[2])) continue;
-  for (const selector of match[1].split(",")) headingClasses.push(selector.trim());
+  if (!/font-family:\s*var\(--font-title\)/.test(match[2])) continue;
+  for (const selector of match[1].split(",")) titleSelectors.push(selector.trim());
 }
-if (JSON.stringify([...headingClasses].sort()) !== JSON.stringify([...EXPECTED_CLASSES].sort())) {
-  fail(
-    `career-quiz.css で明朝（--font-heading）を使うセレクタが変わった: ${headingClasses.join(", ")}。` +
-      "このファイルの EXPECTED_CLASSES と、文字の集め方を直す"
-  );
+if (JSON.stringify(titleSelectors) !== JSON.stringify([".page-title-name"])) {
+  fail(`career-quiz.css: 題の書体（--font-title）を使うセレクタが「${titleSelectors.join(", ")}」（.page-title-name だけにする）`);
 }
-
-// ── 集める文字列 ───────────────────────────────────────
-
-const strings = []; // [出どころ, 文字列]
+if (/DM Serif/i.test(css.replace(/@font-face\s*\{[^}]*\}/g, "").replace(/--font-title:[^;]*;/, ""))) {
+  fail("career-quiz.css: DM Serif Display を --font-title を通さずに指定している");
+}
 
 const html = read("public/career-quiz.html");
-const found = new Map(EXPECTED_CLASSES.map((name) => [name, 0]));
-for (const match of html.matchAll(/<(\w+)\b([^>]*\bclass="([^"]*)"[^>]*)>/g)) {
-  const target = match[3]
-    .split(/\s+/)
-    .map((name) => "." + name)
-    .find((name) => found.has(name));
-  if (!target) continue;
-  const tag = match[1].toLowerCase();
-  // 見出しの要素だけに付ける前提（見出しの中に同じ要素は入らないので、最初の閉じタグまでが中身）
-  if (!/^h[1-6]$/.test(tag)) {
-    fail(`career-quiz.html: ${target} が見出しでない要素（${tag}）に付いている。ここで集める文字列を直す`);
-    continue;
-  }
-  found.set(target, found.get(target) + 1);
-  const start = match.index + match[0].length;
-  const end = html.indexOf(`</${tag}>`, start);
-  const text = html
-    .slice(start, end)
-    .replace(/<span class="visually-hidden">[\s\S]*?<\/span>/g, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (text) strings.push([`career-quiz.html ${target}`, text]);
+const titleTexts = [...html.matchAll(/<span class="page-title-name">([^<]*)<\/span>/g)].map((match) => match[1]);
+if (titleTexts.length !== 1) fail(`career-quiz.html: .page-title-name が ${titleTexts.length} 個ある（1 つにする）`);
+for (const text of titleTexts) {
+  if (!isAscii(text)) fail(`career-quiz.html: 題「${text}」に ASCII 以外の字がある（DM Serif Display はラテン部分だけ）`);
 }
-for (const [name, count] of found) {
-  if (count === 0) fail(`career-quiz.html に ${name} の要素が無い（検査が古いか、HTML が変わった）`);
+if (/class="[^"]*\bpage-title-name\b[^"]*"/.test(html.replace(/<span class="page-title-name">/g, ""))) {
+  fail("career-quiz.html: .page-title-name がほかの形の要素にも付いている");
 }
 
-// career-quiz.js が見出しに入れる文字。いまは答え合わせの見出し（#answer-title）に、core の結果の名前を入れるだけ
-const HEADING_ELEMENTS = ["setupTitle", "questionTitle", "answerTitle", "resultTitle", "dialogTitle"];
-const js = read("public/assets/career-quiz.js");
-const titleWrites = [...js.matchAll(/els\.(\w+)\.(textContent|innerHTML|innerText)\s*=\s*([^;]+);/g)]
-  .filter((match) => HEADING_ELEMENTS.includes(match[1]))
-  .map((match) => `${match[1]} = ${match[3].trim()}`);
-if (JSON.stringify(titleWrites) !== JSON.stringify(["answerTitle = outcome.label"])) {
-  fail(`career-quiz.js が見出しに入れる文字が変わった: ${titleWrites.join(" / ")}。ここで集める文字列を直す`);
-}
-for (const match of js.matchAll(/make\("[^"]+",\s*"([^"]*)"/g)) {
-  const made = match[1].split(/\s+/).map((name) => "." + name).find((name) => EXPECTED_CLASSES.includes(name));
-  if (made) fail(`career-quiz.js が ${made} の要素を作っている。ここで集める文字列を直す`);
-}
+// ── (c): 画像のタイトル ────────────────────────────────
 
 const context = {};
 context.globalThis = context;
 vm.createContext(context);
 vm.runInContext(read("public/assets/career-quiz-core.js"), context);
 const Core = context.CareerQuizCore;
-for (const label of Object.values(Core.LABELS.result)) strings.push(["CareerQuizCore.LABELS.result", label]);
-strings.push(["CareerQuizCore.NAME（結果の画像のタイトル）", Core.NAME]);
-strings.push(["CareerQuizCore.SUBTITLE（結果の画像の副題）", Core.SUBTITLE]);
-
-// 結果の画像で明朝（heading(...)）を使って描くのは、タイトルと副題だけ
-const image = read("public/assets/career-quiz-share-image.js");
-const headingDraws = [...image.matchAll(/ctx\.font = heading\(\d+\);\s*ctx\.fillText\(([^,]+),/g)].map((match) => match[1]);
-const headingUses = [...image.matchAll(/ctx\.font = heading\(/g)].length;
-if (JSON.stringify(headingDraws) !== JSON.stringify(["options.name", "options.subtitle"]) || headingUses !== 2) {
-  fail(`career-quiz-share-image.js が明朝で描くものが変わった: ${headingDraws.join(", ")}。ここで集める文字列を直す`);
+if (!isAscii(Core.NAME)) fail(`CareerQuizCore.NAME「${Core.NAME}」に ASCII（U+0020–007E）以外の字がある`);
+for (const text of titleTexts) {
+  if (text !== Core.NAME) fail(`career-quiz.html の題「${text}」と CareerQuizCore.NAME「${Core.NAME}」が違う`);
 }
 
-// ── 確かめる ──────────────────────────────────────────
+// ── (d): 結果の画像 ────────────────────────────────────
 
-for (const [where, text] of strings) {
-  const missing = [...new Set(Array.from(text).filter((char) => !allowed.has(char)))];
-  if (missing.length) fail(`${where}「${text}」: サブセットに無い字 ${missing.join("")}`);
+const image = stripJsComments(read("public/assets/career-quiz-share-image.js"));
+for (const pattern of RETIRED) {
+  if (pattern.test(image)) fail(`career-quiz-share-image.js: 消した書体の名残（${pattern}）がある`);
 }
+if (/monospace/.test(image)) fail("career-quiz-share-image.js: 等幅の書体を指定している（数字も本文のゴシック）");
+const familyMentions = image.split(TITLE_FAMILY).length - 1;
+if (familyMentions !== 1) {
+  fail(`career-quiz-share-image.js: 「${TITLE_FAMILY}」が ${familyMentions} 回出てくる（書体の定数の 1 回だけにする）`);
+}
+// 題の書体（titleFont(...)）で描くのはタイトルだけ。ctx.font に入れたあと、次に描く文字が options.name であること
+const titleDraws = [...image.matchAll(/ctx\.font\s*=\s*titleFont\([^)]*\);\s*(?:ctx\.\w+\s*=\s*[^;]+;\s*)*ctx\.fillText\(([^,]+),/g)].map(
+  (match) => match[1].trim()
+);
+const titleSets = [...image.matchAll(/ctx\.font\s*=\s*titleFont\(/g)].length;
+const titleRuns = [...image.matchAll(/font:\s*titleFont\(/g)].length;
+if (titleSets !== 1 || titleRuns !== 0 || JSON.stringify(titleDraws) !== JSON.stringify(["options.name"])) {
+  fail(
+    `career-quiz-share-image.js: 題の書体で描くものが変わった（ctx.font ${titleSets} 回、runs ${titleRuns} 回、描く文字 ${titleDraws.join(", ") || "不明"}）。` +
+      "タイトル（options.name）の 1 か所だけにする"
+  );
+}
+
+// ── 結果 ─────────────────────────────────────────────
 
 if (errors.length) {
-  console.error("見出しの明朝の字の検査: 失敗");
+  console.error("クイズの書体の検査: 失敗");
   for (const message of errors) console.error("  - " + message);
-  console.error("字を足すときは docs/career-quiz.md「フォント」の手順でサブセットと字の一覧を作り直す。");
+  console.error("書体の決まりは docs/career-quiz.md「フォント」と docs/design/career-sanga-DESIGN.md §3。");
   process.exit(1);
 }
-console.log(`見出しの明朝の字の検査: OK（文字列 ${strings.length} 件、サブセットの字 ${listed.length} 字 + ASCII）`);
+console.log(`クイズの書体の検査: OK（@font-face 1 つ = ${TITLE_FAMILY}、題「${Core.NAME}」、画像の題の書体は 1 か所）`);

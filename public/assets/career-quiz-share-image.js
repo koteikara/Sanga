@@ -1,65 +1,73 @@
 // Career Path SANGA（サンガ選手の経歴クイズ）の結果の画像を描く。
 //
 // 公開するのは window.CareerQuizShareImage = { render } だけ。
-// render({ summary, settingLabel, name, subtitle, hashtag, url }) は、1200×675 の PNG の Blob を返す Promise。
+// render({ summary, settingLabel, name, subtitle, hashtag, url }) は、1200×630 の PNG の Blob を返す Promise。
 //   summary       CareerQuizCore.summary() の戻り値（点、正解数、問数、各問の行）
 //   settingLabel  CareerQuizCore.settingLabel() の文
 //   name / subtitle / hashtag / url  CareerQuizCore の NAME / SUBTITLE / HASHTAG / PAGE_URL
 //
 // ブラウザの中の <canvas>（ページには付けない）で描くだけで、外部のライブラリ・画像・ネットワークは使わない。
 // どこへも送らない（privacy.html「1-2」）。ページの要素は読み書きしない（フォントの読み込みの document.fonts だけ使う）。
-// 見た目の決まりは docs/design/career-sanga-DESIGN.md §5.9。色は §2.2 のトークンと同じ値を、ここで定数に持つ。
+// 見た目の決まりは docs/design/career-sanga-DESIGN.md §5.9。2026-12-06 に、サイトの OGP 画像
+// （public/assets/ogp.jpg、型は tools/ogp/ogp-page.html）と同じ 1200×630 の紫の地・2 体のキャラに作り直した。
+// 白いカードは使わない。地・ブロブ・キャラの値は ogp-page.html から写した（変えるときは両方を見る）。
 (function () {
   "use strict";
 
   const WIDTH = 1200;
-  const HEIGHT = 675;
+  const HEIGHT = 630;
 
-  // DESIGN.md §2.2 のトークン（career-quiz.css の :root と同じ値。変えるときは両方を揃える）
+  // 色。地とブロブとキャラは tools/ogp/ogp-page.html、アクセントは入口の差し色（#6fd6e8、ブロブ 3 と同じ）
   const COLOR = Object.freeze({
-    card: "#FFFFFF",
-    tile: "#EEF0F8",
-    track: "#DDE1EE",
-    ink: "#1B1F3B",
-    muted: "#565B75",
-    accent: "#0E7490",
-    correct: "#0B6B4F",
-    wrong: "#A3261C",
+    glow: "#4a1150",
+    deep: "#2a0a2b",
+    accent: "#6fd6e8",
+    white: "#ffffff",
+    dim: "rgba(255, 255, 255, 0.72)",
+    sub: "rgba(255, 255, 255, 0.88)",
+    faint: "rgba(255, 255, 255, 0.6)",
+    track: "rgba(255, 255, 255, 0.16)",
+    rowFill: "rgba(20, 0, 18, 0.38)",
+    rowLine: "rgba(255, 255, 255, 0.14)",
+    correct: "#A66BE0",
+    wrong: "#FF6B6B",
+    eye: "#241a2e",
   });
 
-  // 書体。Shippori はタイトルと副題だけ（サブセットの字の中で書く。tools/check-career-quiz-fonts.mjs が確かめる）。
-  // 選手名・設定・「点」「問」などは必ずシステムのゴシック。数字は JetBrains Mono
-  const FAMILY_HEADING = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif';
-  const FAMILY_NUM = '"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
-  const FAMILY_GOTHIC = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif';
-  const heading = (size) => `600 ${size}px ${FAMILY_HEADING}`;
-  const mono = (weight, size) => `${weight} ${size}px ${FAMILY_NUM}`;
+  // 書体。DM Serif Display はタイトル（CareerQuizCore.NAME、ASCII だけ）の 1 か所だけ。
+  // ほかは全部ページと同じ本文のゴシック（数字も）。tools/check-career-quiz-fonts.mjs が確かめる
+  const FAMILY_TITLE = '"DM Serif Display", Georgia, "Times New Roman", serif';
+  const FAMILY_GOTHIC = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
+  const TITLE_SIZE = 64;
+  const titleFont = (size) => `400 ${size}px ${FAMILY_TITLE}`;
   const gothic = (weight, size) => `${weight} ${size}px ${FAMILY_GOTHIC}`;
 
   // 画像の下に書く、非公式の断り
   const DISCLAIMER = "京都サンガF.C. の非公式ファン向けクイズ";
-  // 数字の書体で描く字（読み込みを頼むときに渡す）
-  const NUM_CHARS = "0123456789Q/ ";
 
-  // 外側の余白 28px、カードの角 32px、上の帯 8px
-  const FRAME = 28;
-  const CARD_RADIUS = 32;
-  const BAND = 8;
-  // 左上の文字の始まり、右上のリング
-  const LEFT = 68;
-  const RING = { x: 1052, y: 132, r: 68, line: 14 };
-  // 各問のリスト（2 列）
-  const LIST = { top: 262, rowHeight: 52, rowGap: 8, columns: [68, 612], columnWidth: 520 };
-  const NAME_MAX = 28;
+  // 左右の余白、キャラの箱（左上）、文字の列の始まり
+  const MARGIN = 64;
+  const MATES = { x: 60, y: 56 };
+  const TEXT_LEFT = 172;
+  // 右上のリング（外径 144px、線 14px）
+  const RING = { x: WIDTH - MARGIN - 72, y: 112, r: 65, line: 14 };
+  // 各問のリスト（2 列 × 5 行）
+  const LIST = { top: 248, rowHeight: 48, rowGap: 8, columns: [MARGIN, 608], columnWidth: 528 };
+  const NAME_MAX = 26;
   const NAME_MIN = 18;
 
+  // キャラ。五角形の形は ogp-page.html の SVG の path（viewBox 100）と同じ
+  const PENTAGON_PATH =
+    "M50 6c4 0 7 2 10 4l28 20c5 4 7 9 5 15l-11 33c-2 6-6 9-12 9H30c-6 0-10-3-12-9L7 45c-2-6 0-11 5-15l28-20c3-2 6-4 10-4z";
+
   function roundRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
     ctx.beginPath();
-    ctx.moveTo(x + radius, y);
-    ctx.arcTo(x + width, y, x + width, y + height, radius);
-    ctx.arcTo(x + width, y + height, x, y + height, radius);
-    ctx.arcTo(x, y + height, x, y, radius);
-    ctx.arcTo(x, y, x + width, y, radius);
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + width, y, x + width, y + height, r);
+    ctx.arcTo(x + width, y + height, x, y + height, r);
+    ctx.arcTo(x, y + height, x, y, r);
+    ctx.arcTo(x, y, x + width, y, r);
     ctx.closePath();
   }
 
@@ -81,7 +89,18 @@
     return total;
   }
 
-  // 幅に収まる大きさで名前を描く。28px から 1px ずつ下げて 18px まで。それでも超えるときだけ末尾を「…」で切る
+  // 字の間をあけて描く（ctx.letterSpacing は古い Safari に無いので 1 字ずつ置く）
+  function drawSpaced(ctx, text, x, y, spacing) {
+    ctx.textAlign = "left";
+    let cursor = x;
+    for (const char of Array.from(text)) {
+      ctx.fillText(char, cursor, y);
+      cursor += ctx.measureText(char).width + spacing;
+    }
+    return cursor - spacing - x;
+  }
+
+  // 幅に収まる大きさで名前を描く。26px から 1px ずつ下げて 18px まで。それでも超えるときだけ末尾を「…」で切る
   function drawName(ctx, name, x, y, maxWidth) {
     let size = NAME_MAX;
     ctx.font = gothic(700, size);
@@ -95,67 +114,145 @@
       while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > maxWidth) chars.pop();
       text = chars.join("") + "…";
     }
-    ctx.fillStyle = COLOR.ink;
+    ctx.fillStyle = COLOR.white;
     ctx.textAlign = "left";
     ctx.fillText(text, x, y);
   }
 
-  // 正誤の印は字ではなく形で描く（正解 ○、不正解 ×、スキップ –）。色だけにしない
+  // 正誤の印は形で描く。正解は塗りの丸、不正解とスキップは ×。色だけにしない（形が違う）
   function drawMark(ctx, result, cx, cy) {
     ctx.save();
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = "round";
-    ctx.beginPath();
     if (result === "correct") {
-      ctx.strokeStyle = COLOR.correct;
-      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
-    } else if (result === "incorrect") {
+      ctx.fillStyle = COLOR.correct;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
       ctx.strokeStyle = COLOR.wrong;
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
       ctx.moveTo(cx - 8, cy - 8);
       ctx.lineTo(cx + 8, cy + 8);
       ctx.moveTo(cx + 8, cy - 8);
       ctx.lineTo(cx - 8, cy + 8);
-    } else {
-      ctx.strokeStyle = COLOR.muted;
-      ctx.moveTo(cx - 9, cy);
-      ctx.lineTo(cx + 9, cy);
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.restore();
   }
 
-  function drawFrame(ctx) {
-    ctx.fillStyle = COLOR.tile;
+  // ぼかしの丸。中心から色が抜けていき、stop の位置で透明になる（ogp-page.html の .b1〜.b3）
+  function drawBlob(ctx, cx, cy, radius, rgb, alpha, stop) {
+    const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    gradient.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    gradient.addColorStop(stop, `rgba(${rgb}, 0)`);
+    gradient.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
+
+  // 地: radial-gradient(120% 110% at 50% 0%, #4a1150 0%, #2a0a2b 62%) と 3 つのぼかし
+  function drawBackdrop(ctx) {
+    const rx = WIDTH * 1.2;
+    const ry = HEIGHT * 1.1;
+    ctx.fillStyle = COLOR.deep;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.save();
-    roundRect(ctx, FRAME, FRAME, WIDTH - FRAME * 2, HEIGHT - FRAME * 2, CARD_RADIUS);
-    ctx.clip();
-    ctx.fillStyle = COLOR.card;
-    ctx.fillRect(FRAME, FRAME, WIDTH - FRAME * 2, HEIGHT - FRAME * 2);
-    ctx.fillStyle = COLOR.accent;
-    ctx.fillRect(FRAME, FRAME, WIDTH - FRAME * 2, BAND);
+    ctx.translate(WIDTH / 2, 0);
+    ctx.scale(1, ry / rx);
+    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    gradient.addColorStop(0, COLOR.glow);
+    gradient.addColorStop(0.62, COLOR.deep);
+    gradient.addColorStop(1, COLOR.deep);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(-WIDTH / 2, 0, WIDTH, HEIGHT * (rx / ry));
+    ctx.restore();
+    drawBlob(ctx, 210, 130, 636, "168, 36, 140", 0.55, 0.68);
+    drawBlob(ctx, 1000, 550, 537, "255, 143, 208", 0.3, 0.68);
+    drawBlob(ctx, 940, 532, 396, "111, 214, 232", 0.18, 0.7);
+  }
+
+  // 左上の 2 体。五角形（56px、-6°）と角の丸い四角（44px、+5°）を少し重ねる。影は ogp-page.html を縮めた値
+  function drawMates(ctx) {
+    const shadow = () => {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 4;
+    };
+
+    // 五角形: 箱 56×56 を中心で回す
+    const pent = { x: MATES.x, y: MATES.y + 15, size: 56 };
+    ctx.save();
+    ctx.translate(pent.x + pent.size / 2, pent.y + pent.size / 2);
+    ctx.rotate((-6 * Math.PI) / 180);
+    ctx.translate(-pent.size / 2, -pent.size / 2);
+    ctx.scale(pent.size / 100, pent.size / 100);
+    // 塗りのグラデーションは SVG の x1 0 y1 0 x2 .6 y2 1（形の外接矩形 6.5〜93.5 × 6〜87 に対して）
+    const body = ctx.createLinearGradient(6.5, 6, 6.5 + 0.6 * 87, 87);
+    body.addColorStop(0, "#f2e4ff");
+    body.addColorStop(1, "#c99ae0");
+    ctx.save();
+    shadow();
+    ctx.fillStyle = body;
+    ctx.fill(new Path2D(PENTAGON_PATH));
+    ctx.restore();
+    ctx.fillStyle = COLOR.eye;
+    roundRect(ctx, 35, 46, 8, 17, 4);
+    ctx.fill();
+    roundRect(ctx, 57, 46, 8, 17, 4);
+    ctx.fill();
+    ctx.restore();
+
+    // 角の丸い四角: 44px、角 32%、155deg のグラデーション、目は幅 11%・高さ 26%・間 18%
+    const size = 44;
+    const square = { x: MATES.x + 44, y: MATES.y + 36 };
+    ctx.save();
+    ctx.translate(square.x + size / 2, square.y + size / 2);
+    ctx.rotate((5 * Math.PI) / 180);
+    const angle = (155 * Math.PI) / 180;
+    const dx = Math.sin(angle);
+    const dy = -Math.cos(angle);
+    const half = (size * (Math.abs(dx) + Math.abs(dy))) / 2;
+    const face = ctx.createLinearGradient(-dx * half, -dy * half, dx * half, dy * half);
+    face.addColorStop(0, "#8fe3f5");
+    face.addColorStop(1, "#3fa8d8");
+    ctx.save();
+    shadow();
+    ctx.fillStyle = face;
+    roundRect(ctx, -size / 2, -size / 2, size, size, size * 0.32);
+    ctx.fill();
+    ctx.restore();
+    const eyeWidth = size * 0.11;
+    const eyeHeight = size * 0.26;
+    const gap = size * 0.18;
+    ctx.fillStyle = COLOR.eye;
+    for (const left of [-(gap / 2) - eyeWidth, gap / 2]) {
+      roundRect(ctx, left, -eyeHeight / 2, eyeWidth, eyeHeight, eyeWidth / 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
   function drawHeader(ctx, options, total) {
     ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = COLOR.dim;
+    ctx.font = gothic(700, 22);
+    drawSpaced(ctx, "SANGA TOOLBOX", TEXT_LEFT, 66, 22 * 0.22);
+    ctx.fillStyle = COLOR.accent;
+    roundRect(ctx, TEXT_LEFT, 80, 56, 4, 2);
+    ctx.fill();
+
     ctx.textAlign = "left";
-    ctx.fillStyle = COLOR.ink;
-    ctx.font = heading(44);
-    ctx.fillText(options.name, LEFT, 106);
-    ctx.fillStyle = COLOR.muted;
-    ctx.font = heading(22);
-    ctx.fillText(options.subtitle, LEFT, 144);
-    drawRuns(
-      ctx,
-      [
-        { text: String(total), font: mono(500, 24), color: COLOR.muted },
-        { text: `問チャレンジ　${options.settingLabel}`, font: gothic(400, 24), color: COLOR.muted },
-      ],
-      LEFT,
-      190,
-      "left"
-    );
+    ctx.font = titleFont(TITLE_SIZE);
+    ctx.fillStyle = COLOR.white;
+    ctx.fillText(options.name, TEXT_LEFT, 148);
+
+    ctx.fillStyle = COLOR.sub;
+    ctx.font = gothic(700, 24);
+    ctx.fillText(options.subtitle, TEXT_LEFT, 186);
+    ctx.fillStyle = COLOR.dim;
+    ctx.font = gothic(400, 22);
+    ctx.fillText(`${total}問チャレンジ　${options.settingLabel}`, TEXT_LEFT, 222);
   }
 
   function drawScore(ctx, summary) {
@@ -180,30 +277,30 @@
 
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "center";
-    ctx.fillStyle = COLOR.ink;
-    ctx.font = mono(700, 56);
+    ctx.fillStyle = COLOR.white;
+    ctx.font = gothic(700, 60);
     ctx.fillText(String(summary.score), RING.x, RING.y + 14);
     drawRuns(
       ctx,
       [
-        { text: `/ ${max}`, font: mono(500, 20), color: COLOR.muted },
-        { text: " 点", font: gothic(400, 20), color: COLOR.muted },
+        { text: `/ ${max}`, font: gothic(400, 20), color: COLOR.dim },
+        { text: " 点", font: gothic(400, 20), color: COLOR.dim },
       ],
       RING.x,
-      RING.y + 42,
+      RING.y + 40,
       "center"
     );
     drawRuns(
       ctx,
       [
-        { text: String(summary.correct), font: mono(700, 22), color: COLOR.ink },
-        { text: " 問正解 / ", font: gothic(700, 22), color: COLOR.ink },
-        { text: String(summary.total), font: mono(700, 22), color: COLOR.ink },
-        { text: " 問", font: gothic(700, 22), color: COLOR.ink },
+        { text: String(summary.correct), font: gothic(700, 22), color: COLOR.white },
+        { text: " 問正解 / ", font: gothic(700, 22), color: COLOR.white },
+        { text: String(summary.total), font: gothic(700, 22), color: COLOR.white },
+        { text: " 問", font: gothic(700, 22), color: COLOR.white },
       ],
-      RING.x,
-      RING.y + RING.r + 44,
-      "center"
+      WIDTH - MARGIN,
+      222,
+      "right"
     );
   }
 
@@ -216,24 +313,27 @@
       const x = LIST.columns[column];
       const y = LIST.top + line * (LIST.rowHeight + LIST.rowGap);
       const middle = y + LIST.rowHeight / 2;
-      const right = x + LIST.columnWidth - 16;
+      const right = x + LIST.columnWidth - 18;
 
-      ctx.fillStyle = COLOR.tile;
-      roundRect(ctx, x, y, LIST.columnWidth, LIST.rowHeight, 16);
+      roundRect(ctx, x + 0.5, y + 0.5, LIST.columnWidth - 1, LIST.rowHeight - 1, 14);
+      ctx.fillStyle = COLOR.rowFill;
       ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLOR.rowLine;
+      ctx.stroke();
 
-      drawMark(ctx, row.result, x + 26, middle);
+      drawMark(ctx, row.result, x + 28, middle);
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
-      ctx.fillStyle = COLOR.muted;
-      ctx.font = mono(500, 22);
-      ctx.fillText(`Q${row.number}`, x + 48, middle + 1);
+      ctx.fillStyle = COLOR.dim;
+      ctx.font = gothic(400, 22);
+      ctx.fillText(`Q${row.number}`, x + 52, middle + 1);
 
       const pointsWidth = drawRuns(
         ctx,
         [
-          { text: String(row.points), font: mono(700, 22), color: COLOR.ink },
-          { text: "点", font: gothic(700, 22), color: COLOR.ink },
+          { text: String(row.points), font: gothic(700, 22), color: COLOR.white },
+          { text: "点", font: gothic(700, 22), color: COLOR.white },
         ],
         right,
         middle + 1,
@@ -250,26 +350,22 @@
     ctx.textAlign = "left";
     ctx.fillStyle = COLOR.accent;
     ctx.font = gothic(700, 22);
-    ctx.fillText(options.hashtag, LEFT, 588);
+    ctx.fillText(options.hashtag, MARGIN, 564);
     ctx.textAlign = "right";
-    ctx.fillStyle = COLOR.muted;
-    ctx.font = gothic(400, 22);
-    ctx.fillText(String(options.url).replace(/^https?:\/\//, ""), WIDTH - LEFT, 588);
-    ctx.textAlign = "left";
+    ctx.fillStyle = COLOR.dim;
+    ctx.font = gothic(400, 20);
+    ctx.fillText(String(options.url).replace(/^https?:\/\//, ""), WIDTH - MARGIN, 564);
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLOR.faint;
     ctx.font = gothic(400, 18);
-    ctx.fillText(DISCLAIMER, LEFT, 620);
+    ctx.fillText(DISCLAIMER, WIDTH / 2, 604);
   }
 
-  // 描く前に、使う書体と字を指定して読み込みを頼み、全部が終わるのを待つ。読めなくても止めない
+  // 描く前に、題の書体と字を指定して読み込みを頼み、全部が終わるのを待つ。読めなくても止めない
   function loadFonts(options) {
     const fonts = typeof document !== "undefined" ? document.fonts : null;
     if (!fonts || typeof fonts.load !== "function") return Promise.resolve();
-    const headingText = `${options.name}${options.subtitle}`;
-    const jobs = [
-      fonts.load(heading(44), headingText),
-      fonts.load(mono(500, 22), NUM_CHARS),
-      fonts.load(mono(700, 56), NUM_CHARS),
-    ].map((job) => Promise.resolve(job).catch(() => null));
+    const jobs = [fonts.load(titleFont(TITLE_SIZE), options.name)].map((job) => Promise.resolve(job).catch(() => null));
     return Promise.all(jobs)
       .then(() => fonts.ready)
       .catch(() => null);
@@ -300,7 +396,8 @@
     return loadFonts(options).then(() => {
       const canvas = makeCanvas();
       const ctx = canvas.getContext("2d");
-      drawFrame(ctx);
+      drawBackdrop(ctx);
+      drawMates(ctx);
       drawHeader(ctx, options, summary.total);
       drawScore(ctx, summary);
       drawRows(ctx, summary.rows);

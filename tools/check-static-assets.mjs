@@ -311,7 +311,7 @@ checkHtmlReferences("privacy.html", [
   "index.html",
   'data-site-link="contact-form"',
 ]);
-checkHtmlReferences("career-quiz.html", ["assets/topbar.css", "assets/career-quiz.css", "assets/career-quiz-core.js", "assets/career-quiz-share-image.js", "assets/career-quiz.js", "assets/quiz-events.js", "assets/analytics.js", "data-site-link=\"contact-form\"", "privacy.html", "index.html"]);
+checkHtmlReferences("career-quiz.html", ["assets/topbar.css", "assets/career-quiz.css", "assets/career-quiz-core.js", "assets/career-quiz-share-image.js", "assets/career-quiz.js", "assets/quiz-events.js", "assets/analytics.js", "assets/index-nebula.js", "data-site-link=\"contact-form\"", "privacy.html", "index.html"]);
 checkIndexPrerenderedLinks();
 checkNoGoogleEmbeds();
 checkNoUndecidedMarks();

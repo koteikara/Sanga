@@ -25,15 +25,23 @@
 
   // 「次のヒント」の 1 回目のあと、2 回目が無ければ閉じた形に戻すまでの時間
   const HINT_TUCK_MS = 3000;
+  // 「次のヒント」を隠さず 1 回で開く端末（PC: 幅 640px 以上で、マウスなど細かく指せるポインタ）。
+  // この条件はここだけに書く。CSS はボタンの data-mode（pc / tap）を見る。
+  // タブレット（pointer: coarse）は幅があっても 2 回の操作のまま
+  const PC_HINT_QUERY = "(min-width: 640px) and (hover: hover) and (pointer: fine)";
   // 進行のリング（半径 27）と結果のリング（半径 66）の円周。弧は stroke-dasharray で描く
   const RING_LENGTH = 2 * Math.PI * 27;
   const RESULT_RING_LENGTH = 2 * Math.PI * 66;
   // 結果の画像のファイル名
   const IMAGE_FILE_NAME = "career-path-sanga-result.png";
 
-  // 動きを減らす設定。CSS は media query で止め、JS（カルーセルのスクロール、紫の板）はこれで見る
+  // 動きを減らす設定。CSS は media query と <html data-motion="off"> で止め、JS（カルーセルのスクロール、紫の板）はこれで見る。
+  // data-motion は背景のネビュラが読む index-motion.js が入れる（入口で選んだ動きの設定。このページは書かない）
   const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const motionAllowed = () => !(reducedMotion && reducedMotion.matches);
+  const motionAllowed = () =>
+    !(reducedMotion && reducedMotion.matches) && document.documentElement.getAttribute("data-motion") !== "off";
+  const pcHintMedia = window.matchMedia ? window.matchMedia(PC_HINT_QUERY) : null;
+  const hintOneStep = () => Boolean(pcHintMedia && pcHintMedia.matches);
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -46,6 +54,9 @@
     pool: $("pool-info"),
     status: $("setup-status"),
     start: $("start-button"),
+    playerList: $("player-list"),
+    playerListSummary: $("player-list-summary"),
+    playerListGroups: $("player-list-groups"),
 
     play: $("play"),
     playSetting: $("play-setting"),
@@ -99,7 +110,6 @@
     resultLive: $("result-live"),
 
     dialog: $("share-dialog"),
-    dialogTitle: $("share-dialog-title"),
     image: $("share-image"),
     imageNote: $("share-image-note"),
     imageXNote: $("share-image-x-note"),
@@ -120,6 +130,7 @@
   let finishing = false; // 紫の板を動かしている間
   let shareText = ""; // いまの結果のシェア文（Core.shareText と同じ）
   let shareImage = null; // いまの結果の画像 { blob, file, url }。1 回の結果に 1 つだけ
+  let focusImageWhenReady = false; // モーダルを開いたとき画像がまだ無ければ、出たところで画像にフォーカスする
   let imageJob = null; // 作っている途中の画像（Promise）
 
   // ── 小さな道具 ─────────────────────────────────────────
@@ -196,7 +207,7 @@
     const helper = events();
     if (!helper || typeof helper.answered !== "function" || !runIdUsable) return;
     const payload = { quiz: Core.QUIZ_ID, runId, q: questionNumber, result };
-    // 難易度のある設定（OB・全員）だけ。今のチームでは送らない
+    // 難易度のある設定（OB・全員）だけ。2026/2027シーズンのチームでは送らない
     if (setting.difficulty !== null) payload.difficulty = setting.difficulty;
     try {
       helper.answered(payload);
@@ -244,7 +255,7 @@
     return sentence;
   }
 
-  // 難易度の選択肢を作り直す。今のチームでは出さない。学生時代のみでは「むずかしい」を置かない。
+  // 難易度の選択肢を作り直す。2026/2027シーズンのチームでは出さない。学生時代のみでは「むずかしい」を置かない。
   // 4 人に満たない（四択が作れない）難易度は、無効にして理由を書く。
   function renderDifficulty() {
     const mode = checkedValue("mode");
@@ -315,6 +326,32 @@
     renderPool();
   }
 
+  // 掲載選手の一覧（設定の面にだけ置く。出題・結果の面では、面ごと隠れる）。
+  // 載せるのは、学生時代のみ・プロも含むのどちらかで出題できる選手（eligible.school || eligible.pro）。
+  // 2026/2027シーズンのチーム → OB の順に、それぞれデータの並び（id の順）のまま名前だけを並べる。
+  // 同じ名前の 2 人（パウリーニョ）は両方載せる。名前は textContent で入れる（HTML として解釈させない）。
+  // 読みのデータは無いので、かなを推測して足さない。名前をコンソールに出さない。
+  function renderPlayerList() {
+    const listed = players.filter((player) => player.eligible.school || player.eligible.pro);
+    const groups = [
+      { group: "now", label: Core.LABELS.target.current },
+      { group: "ob", label: Core.LABELS.target.ob },
+    ];
+    const parts = [];
+    for (const { group, label } of groups) {
+      const members = listed.filter((player) => player.group === group);
+      if (members.length === 0) continue;
+      const title = make("p", "list-group");
+      title.append(label, "（", num(members.length), "人）");
+      const names = make("ul", "names");
+      names.append(...members.map((player) => make("li", null, player.name)));
+      parts.push(title, names);
+    }
+    els.playerListSummary.replaceChildren("掲載選手の一覧（", num(listed.length), "人）");
+    els.playerListGroups.replaceChildren(...parts);
+    els.playerList.hidden = false;
+  }
+
   els.form.addEventListener("change", (event) => {
     if (!Core) return;
     if (event.target.name === "difficulty") {
@@ -346,6 +383,8 @@
   // 新しい問を出す。カルーセルとタブの行は先頭へすぐ戻す（アニメ無し）。フォーカスは問の見出し
   function beginQuestion(animateRing) {
     currentCard = 0;
+    // 前の問の読み上げ（答えの結果、開いた枠）を残さない（N1、2026-12-06）
+    els.playLive.textContent = "";
     renderPlay({ newlyOpened: 0, animateRing });
     els.cards.scrollLeft = 0;
     els.tabsWrap.scrollLeft = 0;
@@ -449,7 +488,7 @@
         card.append(head);
         if (box.text !== null) {
           card.append(make("p", "card-text" + textSizeClass(box.text), box.text));
-          // 答え合わせで見せる、開く前に答えた枠。注記（ウィキのみ）はこの枠では出さない
+          // 答え合わせで見せる、開く前に答えた枠。注記（Wikipedia のみ）はこの枠では出さない
           if (answered && !box.open) card.append(make("span", "card-note", "開く前に答えた枠"));
         } else {
           const bar = make("span", "card-bar");
@@ -622,6 +661,23 @@
     }
   }
 
+  // 端末に合わせて「次のヒント」の形を決め直す（最初と、matchMedia が変わったとき）。
+  // PC: 隠さない・1 回で開く・aria-expanded なし・タイマーなし。そのほか: 半分隠した形から 2 回の操作
+  function applyHintMode() {
+    window.clearTimeout(hintTimer);
+    hintTimer = null;
+    hintArmed = false;
+    if (hintOneStep()) {
+      els.nextHint.dataset.mode = "pc";
+      els.nextHint.dataset.state = "open";
+      els.nextHint.removeAttribute("aria-expanded");
+    } else {
+      els.nextHint.dataset.mode = "tap";
+      els.nextHint.dataset.state = "tucked";
+      els.nextHint.setAttribute("aria-expanded", "false");
+    }
+  }
+
   function armHint() {
     hintArmed = true;
     els.nextHint.dataset.state = "armed";
@@ -636,19 +692,26 @@
     }, HINT_TUCK_MS);
   }
 
-  // 閉じた形に戻す。問が変わる、答える、スキップする、結果へ進むときは必ず呼ぶ
+  // 閉じた形に戻す。問が変わる、答える、スキップする、結果へ進むときは必ず呼ぶ（PC の形はそのまま）
   function tuckHint() {
     window.clearTimeout(hintTimer);
     hintTimer = null;
     hintArmed = false;
+    if (hintOneStep()) return;
     els.nextHint.dataset.state = "tucked";
     els.nextHint.setAttribute("aria-expanded", "false");
   }
 
+  applyHintMode();
+  if (pcHintMedia) {
+    if (typeof pcHintMedia.addEventListener === "function") pcHintMedia.addEventListener("change", applyHintMode);
+    else if (typeof pcHintMedia.addListener === "function") pcHintMedia.addListener(applyHintMode);
+  }
+
   els.nextHint.addEventListener("click", () => {
     if (!state || state.phase !== "question") return;
-    // 1 回目は出すだけ。state は変えない（点は下がらない）
-    if (!hintArmed) {
+    // PC 以外: 1 回目は出すだけ。state は変えない（点は下がらない）
+    if (!hintOneStep() && !hintArmed) {
       armHint();
       return;
     }
@@ -689,7 +752,7 @@
       `${view.outcome.label}。この問は ${view.outcome.points} 点。`,
       `答えは ${view.outcome.name}（${view.outcome.position}）。`,
     ];
-    if (view.outcome.wikiNote) said.push("一部の経歴はウィキのみ（未確認）です。");
+    if (view.outcome.wikiNote) said.push("一部の経歴は Wikipedia のみ（未確認）です。");
     announce(els.playLive, said.join(""));
     focusAt(els.answerTitle, els.answer);
   }
@@ -783,7 +846,29 @@
 
   // ── 結果 ────────────────────────────────────────────
 
-  const RESULT_MARKS = { correct: "○", incorrect: "×", skip: "–" };
+  // 正誤の印（2026-12-06）。字ではなく SVG の形で描く: 正解は塗りの丸、不正解とスキップは ×。色だけにしない
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function resultMark(result) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "result-mark");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    let shape;
+    if (result === "correct") {
+      shape = document.createElementNS(SVG_NS, "circle");
+      shape.setAttribute("cx", "10");
+      shape.setAttribute("cy", "10");
+      shape.setAttribute("r", "8");
+    } else {
+      shape = document.createElementNS(SVG_NS, "path");
+      shape.setAttribute("d", "M5 5 L15 15 M15 5 L5 15");
+    }
+    svg.append(shape);
+    return svg;
+  }
   let xPostLink = ""; // いまの結果の X の投稿画面（Core.shareLinks と同じ）
 
   function renderResult() {
@@ -810,8 +895,7 @@
         const item = make("li", "result-row is-" + row.result);
         const no = make("span", "result-no");
         no.append(num(row.number), " 問");
-        const mark = make("span", "result-mark", RESULT_MARKS[row.result] || "");
-        mark.setAttribute("aria-hidden", "true");
+        const mark = resultMark(row.result);
         const points = make("span", "result-points");
         points.append(num(row.points), " 点");
         item.append(no, mark, make("span", "result-name", row.name), make("span", "result-text", row.text), points);
@@ -941,8 +1025,14 @@
 
   function showShareImage(image) {
     els.image.src = image.url;
-    els.image.alt = `${Core.NAME} の結果。${image.summary.total} 問中 ${image.summary.correct} 問正解、${image.summary.score} 点。`;
+    // 選手の名前は入れない（画像の中の名前は、画面の結果の行で読める）
+    els.image.alt = `結果の画像。${image.summary.score} 点、${image.summary.correct} 問正解 / ${image.summary.total} 問`;
     els.image.hidden = false;
+    const focusAt = document.activeElement;
+    if (focusImageWhenReady && els.dialog.open && (focusAt === els.imageClose || !els.dialog.contains(focusAt))) {
+      els.image.focus();
+    }
+    focusImageWhenReady = false;
     imageMode = canShareFile(image.file) ? "native" : "x";
     els.imageShare.textContent = imageMode === "native" ? "この画像をシェア" : "画像を保存して X で投稿";
     els.imageXNote.hidden = imageMode === "native";
@@ -974,8 +1064,14 @@
     // 「長押しで保存」はタッチの端末だけに出す（マウスの端末は「画像をダウンロード」で保存する）
     els.imageNote.hidden = !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     els.dialog.showModal();
-    els.dialogTitle.focus();
+    // 題（見出し）は置かない。ダイアログの名前は aria-label「結果の画像」。フォーカスは画像に置く。
+    // 画像を作っている間は「閉じる」にあり、出来たところで画像へ移す
+    focusImageWhenReady = true;
     prepareShareImage();
+    if (!els.image.hidden) {
+      focusImageWhenReady = false;
+      els.image.focus();
+    }
   });
 
   function downloadImage() {
@@ -1036,6 +1132,7 @@
 
   // Esc でも閉じる（dialog の既定）。閉じたら、開いたボタンへフォーカスを戻す
   els.dialog.addEventListener("close", () => {
+    focusImageWhenReady = false;
     if (!els.result.hidden) els.shareImageOpen.focus();
   });
 
@@ -1079,6 +1176,7 @@
       els.setup.setAttribute("aria-busy", "false");
       els.status.textContent = "";
       renderSetup();
+      renderPlayerList();
     })
     .catch(() => {
       fail("選手のデータを読み込めませんでした。通信を確かめて、ページを読み込み直してください。");

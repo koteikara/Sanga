@@ -53,10 +53,12 @@ const PRO_KINDS = ["", "京都", "北クラブ→京都", "京都→南クラブ
 let serial = 0;
 
 // 作り物の選手を 1 人作る。eligible は、作り物の学校名がどれも見分けられる前提で付ける。
-function makePlayer({ group = "ob", position, stageCount = 0, stages, pro = "", name, wikiOnly, proWikiOnly }) {
+// 学校名を指定しないときは、学校名の後ろに id を付けて、選手ごとに経歴が違うようにする
+// （同じ経歴の人は四択に並べないため。同じ経歴を試すときは stages を渡す）。
+function makePlayer({ group = "ob", position, stageCount = 0, stages, pro = "", name, wikiOnly, proWikiOnly, nationality }) {
   serial += 1;
   const id = `T${String(serial).padStart(3, "0")}`;
-  const schoolStages = stages || Object.fromEntries(STAGE_KEYS_BY_COUNT[stageCount].map((key) => [key, STAGE_TEXT[key]]));
+  const schoolStages = stages || Object.fromEntries(STAGE_KEYS_BY_COUNT[stageCount].map((key) => [key, `${STAGE_TEXT[key]}（${id}）`]));
   const count = Object.keys(schoolStages).length;
   const player = {
     id,
@@ -72,18 +74,22 @@ function makePlayer({ group = "ob", position, stageCount = 0, stages, pro = "", 
   };
   if (wikiOnly) player.wikiOnly = wikiOnly;
   if (proWikiOnly) player.proWikiOnly = proWikiOnly;
+  if (nationality) player.nationality = nationality;
   return player;
 }
 
 // 16 通りの設定をひととおり試すための選手たち。
-// 今のチームは（学校段 5 通り × プロ 4 通り）を 1 人ずつで 20 人、OB は 3 人ずつで 60 人。
+// 2026/2027シーズンのチームは（学校段 5 通り × プロ 4 通り）を 1 人ずつで 20 人、OB は 3 人ずつで 60 人。
 // さらに、同じ名前の OB を 2 人（学校段 0、プロあり）足す。合わせて 82 人。
 function makeLeague() {
   const players = [];
   for (const [group, each] of [["now", 1], ["ob", 3]]) {
     for (let stageCount = 0; stageCount <= 4; stageCount += 1) {
       for (const pro of PRO_KINDS) {
-        for (let i = 0; i < each; i += 1) players.push(makePlayer({ group, stageCount, pro }));
+        for (let i = 0; i < each; i += 1) {
+          // 学校段 0 の人はプロ経歴だけなので、クラブ名にも番号を付けて経歴を分ける
+          players.push(makePlayer({ group, stageCount, pro: pro.replace("クラブ", `クラブ${players.length}`) }));
+        }
       }
     }
   }
@@ -144,16 +150,28 @@ function assertRunIsSound(players, setting, state, label) {
       assert.equal(choice.name, byId.get(choice.id).name, `${label}: 名前に何か足されている`);
       assert.deepEqual(Object.keys(choice), ["id", "name"], `${label}: 選択肢に名前以外が入っている`);
     }
+    // 同じ経歴（その問の段階で見える枠の並び）の人どうしが、四択に並ばない（2026-12-06 案 A）。
+    const keys = question.choices.map((choice) => core.careerKey(byId.get(choice.id), setting.mode));
+    assert.equal(new Set(keys).size, keys.length, `${label}: 四択に同じ経歴の人が並んだ（${question.choices.map((choice) => choice.id).join(", ")}）`);
+    // 国籍の区分が無いデータでは、不正解はいつも設定の対象から決まる（段 1）。
+    assert.equal(question.choiceStage, 1, `${label}: 不正解を対象の外から足した`);
     // 同じポジションを優先しているか。引ける人数のぶんだけ、同じポジションが入っているはず。
-    const sameNames = new Set(
-      members
-        .filter((player) => player.position === answer.position && player.name !== answer.name)
-        .map((player) => player.name)
+    // 引ける人数は、名前も経歴も答えと違う同じポジションの人の、名前の数と経歴の数の少ないほう。
+    const answerKey = core.careerKey(answer, setting.mode);
+    const samePosition = members.filter(
+      (player) =>
+        player.position === answer.position &&
+        player.name !== answer.name &&
+        core.careerKey(player, setting.mode) !== answerKey
+    );
+    const reachable = Math.min(
+      new Set(samePosition.map((player) => player.name)).size,
+      new Set(samePosition.map((player) => core.careerKey(player, setting.mode))).size
     );
     const picked = question.choices.filter(
       (choice) => choice.id !== answer.id && byId.get(choice.id).position === answer.position
     ).length;
-    assert.equal(picked, Math.min(core.CHOICE_COUNT - 1, sameNames.size), `${label}: 同じポジションの優先`);
+    assert.equal(picked, Math.min(core.CHOICE_COUNT - 1, reachable), `${label}: 同じポジションの優先`);
   }
 }
 
@@ -209,7 +227,7 @@ test("名前・副題・ハッシュタグ・URL・識別子", () => {
 
 // ── 設定 ─────────────────────────────────────────────
 
-test("選べる設定は 16 通りで、今のチームには難易度が無い", () => {
+test("選べる設定は 16 通りで、2026/2027シーズンのチームには難易度が無い", () => {
   const keys = core.settings().map(settingKey);
   assert.deepEqual(keys.slice().sort(), LEAGUE_POOLS.map(([mode, target, difficulty]) => `${mode}/${target}/${difficulty}`).sort());
   assert.equal(keys.length, 16);
@@ -220,7 +238,7 @@ test("選べる設定は 16 通りで、今のチームには難易度が無い"
   }
 });
 
-test("難易度の選択肢: 今のチームは無し、学生時代のみに「むずかしい」は無い、初期値は「ふつう」", () => {
+test("難易度の選択肢: 2026/2027シーズンのチームは無し、学生時代のみに「むずかしい」は無い、初期値は「ふつう」", () => {
   assert.deepEqual(core.difficultyOptions("school", "current"), []);
   assert.deepEqual(core.difficultyOptions("pro", "current"), []);
   for (const target of ["ob", "all"]) {
@@ -258,7 +276,7 @@ test("選べない設定をはじく", () => {
     assert.equal(core.start(LEAGUE, setting, seeded(1)), null);
     assert.equal(core.poolInfo(LEAGUE, setting).playable, false);
   }
-  assert.ok(core.isValidSetting({ mode: "school", target: "current" }), "今のチームは difficulty を省いてもよい");
+  assert.ok(core.isValidSetting({ mode: "school", target: "current" }), "2026/2027シーズンのチームは difficulty を省いてもよい");
   assert.deepEqual(core.start(LEAGUE, { mode: "school", target: "current" }, seeded(1)).setting, {
     mode: "school",
     target: "current",
@@ -535,6 +553,229 @@ test("並びが偏らない: 正解は四択のどの位置にも出て、出題
   }
 });
 
+// ── 同じ経歴の人（案 A、2026-12-06） ─────────────────────────────
+
+test("同じ経歴: careerKey はその段階で見える枠のラベルと中身で決まる", () => {
+  const stages = { juniorHigh: "同じ中学校", high: "同じ高等学校" };
+  const a = makePlayer({ stages, pro: "北クラブ→京都" });
+  const b = makePlayer({ stages, pro: "南クラブ→京都" });
+  const c = makePlayer({ stages: { juniorHigh: "同じ中学校", high: "別の高等学校" } });
+  const d = makePlayer({ stages: { elementary: "同じ中学校", high: "同じ高等学校" } });
+  assert.equal(core.careerKey(a, "school"), core.careerKey(b, "school"), "学生時代のみではプロ経歴を見ない");
+  assert.notEqual(core.careerKey(a, "pro"), core.careerKey(b, "pro"), "プロも含むではプロ経歴も見る");
+  assert.notEqual(core.careerKey(a, "school"), core.careerKey(c, "school"), "1 枠でも中身が違えば別");
+  assert.notEqual(core.careerKey(a, "school"), core.careerKey(d, "school"), "ラベル（段）が違えば別");
+});
+
+test("同じ経歴の 4 人: 1 人が正解のとき、残りの 3 人は四択に入らない。1 枠だけ違う人は入ってよい", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "normal" };
+  const stages = { juniorHigh: "同じ中学校", high: "同じ高等学校" };
+  const twins = ["甲", "乙", "丙", "丁"].map((mark) => makePlayer({ stages, position: "MF", name: `同経歴${mark}` }));
+  const near = makePlayer({ stages: { juniorHigh: "同じ中学校", high: "別の高等学校" }, position: "MF", name: "一枠違い" });
+  const others = Array.from({ length: 6 }, () => makePlayer({ stageCount: 2 }));
+  const players = twins.concat([near], others);
+  const twinIds = new Set(twins.map((player) => player.id));
+  let asked = 0;
+  let nearWithTwin = 0;
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const state = core.start(players, setting, seeded(seed));
+    assertRunIsSound(players, setting, state, `seed ${seed}`);
+    for (const question of state.questions) {
+      if (!twinIds.has(question.player.id)) continue;
+      asked += 1;
+      const ids = question.choices.map((choice) => choice.id);
+      assert.equal(ids.filter((id) => twinIds.has(id)).length, 1, `seed ${seed}: 同じ経歴の人が四択に並んだ`);
+      if (ids.includes(near.id)) nearWithTwin += 1;
+    }
+  }
+  assert.ok(asked > 0, "同じ経歴の人が正解になる回があった");
+  assert.ok(nearWithTwin > 0, "1 枠だけ違う人は、同じ経歴の人の四択に入ることがある");
+  // 人数の表示は変えない（同じ経歴の人も出題の対象）
+  assert.deepEqual(core.poolInfo(players, setting), { size: 11, names: 11, questions: 10, playable: true });
+});
+
+// 同じ経歴を外す前の四択の作り方（2026-12-05 の版）を、テストの中に写したもの。
+// 経歴がみな違うデータでは、いまの版と同じ問題が出ること（乱数の使い方を変えていないこと）を確かめる。
+function previousStart(players, setting, rng) {
+  function shuffle(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.min(i, Math.floor(rng() * (i + 1)));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+  const members = core.pool(players, setting);
+  const answers = [];
+  const used = new Set();
+  for (const player of shuffle(members)) {
+    if (answers.length === core.MAX_QUESTIONS) break;
+    if (used.has(player.name)) continue;
+    used.add(player.name);
+    answers.push(player);
+  }
+  return answers.map((answer) => {
+    const others = members.filter((player) => player.name !== answer.name);
+    const samePosition = shuffle(others.filter((player) => player.position === answer.position));
+    const rest = shuffle(others.filter((player) => player.position !== answer.position));
+    const picked = [];
+    const names = new Set();
+    for (const player of samePosition.concat(rest)) {
+      if (picked.length === core.CHOICE_COUNT - 1) break;
+      if (names.has(player.name)) continue;
+      names.add(player.name);
+      picked.push(player);
+    }
+    return { answer: answer.id, choices: shuffle([answer].concat(picked)).map((player) => player.id) };
+  });
+}
+
+test("国籍の区分が無く、経歴がみな違うデータでは、前の版と同じ問題が出る（乱数の使い方は変えていない）", () => {
+  for (const setting of core.settings()) {
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const now = core.start(LEAGUE, setting, seeded(seed * 31));
+      const before = previousStart(LEAGUE, setting, seeded(seed * 31));
+      assert.deepEqual(
+        now.questions.map((question) => ({ answer: question.player.id, choices: question.choices.map((choice) => choice.id) })),
+        before,
+        `${settingKey(setting)} seed ${seed}`
+      );
+    }
+  }
+});
+
+// ── 国籍の区分（受け口。実データにはまだ無い） ─────────────────────────
+
+// 区分があるデータで、1 回ぶんが決まりを守っているか。段（stage）の数を返す。
+function assertGroupedRun(players, setting, state, label) {
+  const byId = new Map(players.map((player) => [player.id, player]));
+  const members = new Set(core.pool(players, setting).map((player) => player.id));
+  const stages = [0, 0, 0, 0, 0];
+  for (const question of state.questions) {
+    const answer = byId.get(question.player.id);
+    assert.ok(members.has(answer.id), `${label}: 正解は設定の対象から`);
+    assert.equal(question.choices.length, core.CHOICE_COUNT, `${label}: 四択の数`);
+    const names = question.choices.map((choice) => choice.name);
+    assert.equal(new Set(names).size, names.length, `${label}: 四択に同じ名前`);
+    const keys = question.choices.map((choice) => core.careerKey(byId.get(choice.id), setting.mode));
+    assert.equal(new Set(keys).size, keys.length, `${label}: 四択に同じ経歴`);
+    stages[question.choiceStage] += 1;
+    if (question.choiceStage < 4) {
+      for (const choice of question.choices) {
+        assert.equal(core.groupOf(byId.get(choice.id)), core.groupOf(answer), `${label}: ${answer.id} の四択に別の区分`);
+      }
+    }
+  }
+  return stages;
+}
+
+function groupedLeague(foreignInPool, { foreignOutsidePool = 0, foreignNow = 0 } = {}) {
+  // 設定は学生時代のみ・OB・ふつう（学校段 2）。日本人は対象に 8 人。
+  const players = [];
+  for (let i = 0; i < 8; i += 1) players.push(makePlayer({ stageCount: 2, nationality: "jp" }));
+  for (let i = 0; i < foreignInPool; i += 1) players.push(makePlayer({ stageCount: 2, nationality: "br" }));
+  // 対象の外（OB だが学校段が 1 つで、学生時代のみには出ない）
+  for (let i = 0; i < foreignOutsidePool; i += 1) players.push(makePlayer({ stageCount: 1, nationality: "kr" }));
+  // 範囲の外（2026/2027シーズンのチーム）
+  for (let i = 0; i < foreignNow; i += 1) players.push(makePlayer({ group: "now", stageCount: 2, nationality: "br" }));
+  return players;
+}
+
+test("国籍の区分: 答えが外国籍なら 4 つとも外国籍、日本人なら 4 つとも日本人（対象で足りるとき）", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "normal" };
+  const players = groupedLeague(5);
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const stages = assertGroupedRun(players, setting, core.start(players, setting, seeded(seed)), `seed ${seed}`);
+    assert.deepEqual(stages, [0, 10, 0, 0, 0], `seed ${seed}: 対象だけで決まる`);
+  }
+});
+
+test("国籍の区分: 対象で足りないときは、同じ範囲のデータ → データ全体 → 別の区分の順に広げる", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "normal" };
+  const cases = [
+    // [説明, データ, 外国籍が正解の問で決まる段]
+    ["対象の外国籍 3 人。範囲（OB）の対象外に 2 人", groupedLeague(3, { foreignOutsidePool: 2 }), 2],
+    ["対象の外国籍 1 人。OB にはほかに居ず、2026/2027シーズンのチームに 3 人", groupedLeague(1, { foreignNow: 3 }), 3],
+    ["データ全体でも外国籍が 2 人", groupedLeague(1, { foreignNow: 1 }), 4],
+  ];
+  for (const [label, players, expected] of cases) {
+    const byId = new Map(players.map((player) => [player.id, player]));
+    let seen = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const state = core.start(players, setting, seeded(seed));
+      assertGroupedRun(players, setting, state, `${label} seed ${seed}`);
+      for (const question of state.questions) {
+        if (core.groupOf(byId.get(question.player.id)) !== "foreign") {
+          assert.equal(question.choiceStage, 1, `${label}: 日本人の問は対象だけで決まる`);
+          continue;
+        }
+        seen += 1;
+        assert.equal(question.choiceStage, expected, `${label} seed ${seed}`);
+        const foreign = question.choices.filter((choice) => core.groupOf(byId.get(choice.id)) === "foreign").length;
+        if (expected < 4) assert.equal(foreign, 4, `${label}: 4 つとも外国籍`);
+        else assert.equal(foreign, 2, `${label}: データにいる外国籍は全部入り、残りを日本人で足す`);
+      }
+    }
+    assert.ok(seen > 0, `${label}: 外国籍の選手が正解になる回があった`);
+  }
+});
+
+test("国籍の区分: 同じ名前の 2 人（外国籍）は同じ問に並ばない。広げた先から正解は出ない", () => {
+  const setting = { mode: "pro", target: "ob", difficulty: "hard" };
+  const players = [];
+  for (let i = 0; i < 4; i += 1) players.push(makePlayer({ pro: `北クラブ${i}→京都`, nationality: "br" }));
+  players.push(makePlayer({ pro: "西クラブ→京都", name: "同名外国籍", nationality: "br" }));
+  players.push(makePlayer({ pro: "東クラブ→京都（期限付き）", name: "同名外国籍", nationality: "br" }));
+  for (let i = 0; i < 6; i += 1) players.push(makePlayer({ stageCount: 2, pro: `南クラブ${i}→京都`, nationality: "jp" }));
+  const members = new Set(core.pool(players, setting).map((player) => player.id));
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const state = core.start(players, setting, seeded(seed));
+    assertGroupedRun(players, setting, state, `seed ${seed}`);
+    for (const question of state.questions) {
+      assert.ok(members.has(question.player.id), "正解は設定の対象から");
+      assert.ok(question.choices.filter((choice) => choice.name === "同名外国籍").length <= 1);
+    }
+  }
+});
+
+test("国籍の区分: 実データと同じ大きさの作り物（7 人に 1 人を外国籍）で 16 通り × 乱数 200 通り。段 4 は出ない", (t) => {
+  // 実データの経歴に、作り物の国籍を機械的に付ける（id の並びで 7 人に 1 人）。本物の国籍ではない。
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  const players = data.players.map((player, index) => ({ ...player, nationality: index % 7 === 3 ? "br" : "jp" }));
+  assert.equal(core.isValidData({ ...data, players }), true);
+  const stages = [0, 0, 0, 0, 0];
+  for (const setting of core.settings()) {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const state = core.start(players, setting, seeded(seed * 7919));
+      assert.ok(state, `${settingKey(setting)}: 始められる`);
+      assertGroupedRun(players, setting, state, `${settingKey(setting)} seed ${seed}`).forEach(
+        (count, stage) => (stages[stage] += count)
+      );
+    }
+  }
+  t.diagnostic(`四択が決まった段: 1=${stages[1]} 2=${stages[2]} 3=${stages[3]} 4=${stages[4]}`);
+  assert.equal(stages[4], 0, "別の区分から足すことは無い");
+});
+
+test("国籍の区分: 欄が全員に有るか、全員に無いか。途中までのデータと、形の違う値は受け付けない", () => {
+  const players = groupedLeague(4);
+  const good = { version: 1, generated: "test", quiz: "career-quiz", players };
+  assert.equal(core.nationalityCoverage(players), "all");
+  assert.equal(core.isValidData(good), true);
+  const none = players.map(({ nationality, ...rest }) => rest);
+  assert.equal(core.nationalityCoverage(none), "none");
+  assert.equal(core.isValidData({ ...good, players: none }), true);
+  const partial = none.slice(0, 5).concat(players.slice(5));
+  assert.equal(core.nationalityCoverage(partial), "partial");
+  assert.equal(core.isValidData({ ...good, players: partial }), false, "途中まで入ったデータ");
+  for (const bad of ["JP", "jpn", "j", "", 1, null]) {
+    const data = { ...good, players: players.map((player, index) => (index === 0 ? { ...player, nationality: bad } : player)) };
+    assert.equal(core.isValidData(data), false, `nationality: ${JSON.stringify(bad)}`);
+  }
+  assert.equal(core.groupOf({ nationality: "jp" }), "jp");
+  assert.equal(core.groupOf({ nationality: "kr" }), "foreign");
+});
+
 test("start は選手のデータを書き換えない", () => {
   const before = JSON.stringify(LEAGUE);
   playAll(core.start(LEAGUE, { mode: "pro", target: "all", difficulty: "mixed" }, seeded(9)), 3);
@@ -566,7 +807,7 @@ test("出題: 1 枠目だけ開いて始まり、閉じた枠の中身は渡さ�
     assert.equal(box.text, null);
     assert.ok(box.label.length > 0, "閉じた枠にもラベルはある");
   }
-  assert.ok(!JSON.stringify(screen).includes("wikiOnly"), "出題中の画面にウィキのみの印を渡さない");
+  assert.ok(!JSON.stringify(screen).includes("wikiOnly"), "出題中の画面に Wikipedia のみの印を渡さない");
   // 渡すのはこの項目だけ。どれが正解かと、ポジションは入っていない。
   assert.deepEqual(Object.keys(screen), ["phase", "number", "total", "score", "boxes", "canOpenNext", "choices", "isLast", "outcome"]);
   assert.deepEqual(screen.choices, question.choices);
@@ -666,7 +907,7 @@ test("次の問題へ: 1 枠目だけ開いた状態で始まり、最後の問�
   assert.equal(state.outcomes.length, 10);
 });
 
-// ── ウィキのみの注記 ───────────────────────────────────────
+// ── Wikipedia のみの注記 ───────────────────────────────────────
 
 function wikiRun(players, setting) {
   const state = core.start(players, setting, seeded(5));
@@ -687,42 +928,42 @@ function noteAfter(state, openCount, how) {
 
 const HOW = ["correct", "incorrect", "skip"];
 
-test("ウィキのみの注記: 開いた学校の枠がウィキのみなら出す。閉じたままなら、発表で見せても出さない", () => {
+test("Wikipedia のみの注記: 開いた学校の枠が Wikipedia のみなら出す。閉じたままなら、発表で見せても出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, wikiOnly: ["high"] }));
   const state = wikiRun(players, { mode: "school", target: "ob", difficulty: "normal" });
   for (const how of HOW) {
     assert.equal(noteAfter(state, 1, how), false, `${how}: 中学だけ開いた`);
-    assert.equal(noteAfter(state, 2, how), true, `${how}: 高校（ウィキのみ）まで開いた`);
+    assert.equal(noteAfter(state, 2, how), true, `${how}: 高校（Wikipedia のみ）まで開いた`);
   }
   const revealed = core.view(core.skip(state));
-  assert.equal(revealed.boxes[1].text, "東高等学校", "発表では閉じていた枠も見せる");
+  assert.equal(revealed.boxes[1].text, `東高等学校（${state.questions[0].player.id}）`, "発表では閉じていた枠も見せる");
   assert.equal(revealed.outcome.wikiNote, false);
 });
 
-test("ウィキのみの注記: 学生時代のみでは、プロ経歴だけがウィキの選手に出さない", () => {
+test("Wikipedia のみの注記: 学生時代のみでは、プロ経歴だけが Wikipedia のみの選手に出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, pro: "北クラブ→京都", proWikiOnly: [0, 1] }));
   const state = wikiRun(players, { mode: "school", target: "ob", difficulty: "normal" });
   for (const how of HOW) assert.equal(noteAfter(state, 2, how), false, how);
 });
 
-test("ウィキのみの注記: プロの枠は位置で決まる。proWikiOnly が [1] なら、プロ2 を開いたときだけ出す", () => {
+test("Wikipedia のみの注記: プロの枠は位置で決まる。proWikiOnly が [1] なら、プロ2 を開いたときだけ出す", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ", proWikiOnly: [1] }));
   const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
   assert.deepEqual(state.questions[0].boxes.map((box) => box.label), ["高校", "プロ1", "プロ2"]);
   for (const how of HOW) {
     assert.equal(noteAfter(state, 1, how), false, `${how}: 高校だけ`);
     assert.equal(noteAfter(state, 2, how), false, `${how}: プロ1（公式）まで`);
-    assert.equal(noteAfter(state, 3, how), true, `${how}: プロ2（ウィキのみ）まで`);
+    assert.equal(noteAfter(state, 3, how), true, `${how}: プロ2（Wikipedia のみ）まで`);
   }
 });
 
-test("ウィキのみの注記: proWikiOnly が無い選手は、プロの枠を全部開いても出さない", () => {
+test("Wikipedia のみの注記: proWikiOnly が無い選手は、プロの枠を全部開いても出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ→京都" }));
   const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
   for (const how of HOW) assert.equal(noteAfter(state, 4, how), false, how);
 });
 
-test("ウィキのみの注記: プロも含むでも、開いた学校の枠がウィキのみなら出す", () => {
+test("Wikipedia のみの注記: プロも含むでも、開いた学校の枠が Wikipedia のみなら出す", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ", wikiOnly: ["high"] }));
   const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
   for (const how of HOW) assert.equal(noteAfter(state, 1, how), true, how);
@@ -768,7 +1009,7 @@ test("シェア文: 形は決まった 6 行（2 行目は副題）。選手の�
     [
       "Career Path SANGA 10問チャレンジ 73点（8/10）",
       "サンガ選手の経歴クイズ",
-      "🟢🟢🔴🟢🟢🟢🔴🟢🟢🟢",
+      "🟣🟣❌🟣🟣🟣❌🟣🟣🟣",
       "学生時代のみ・OB・ふつう",
       "#キャリアパスサンガ",
       "https://sangasanga.stars.ne.jp/career-quiz.html",
@@ -777,23 +1018,23 @@ test("シェア文: 形は決まった 6 行（2 行目は副題）。選手の�
   assert.ok(!text.includes("偏差値"));
 });
 
-test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。今のチームは難易度を省く。指定なしは「混ぜる」", () => {
+test("シェア文: 問数が 10 未満ならその数。スキップは ❌。2026/2027シーズンのチームは難易度を省く。指定なしは「混ぜる」", () => {
   const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current", difficulty: null }).split("\n");
   assert.equal(nine[0], "Career Path SANGA 9問チャレンジ 61点（7/9）");
   assert.equal(nine[1], "サンガ選手の経歴クイズ");
-  assert.equal(nine[2], "🟢🟢🔴🟢🔴🟢🟢🟢🟢");
+  assert.equal(nine[2], "🟣🟣❌🟣❌🟣🟣🟣🟣");
   assert.equal(Array.from(nine[2]).length, 9);
-  assert.equal(nine[3], "プロも含む・今のチーム");
+  assert.equal(nine[3], "プロも含む・2026/2027シーズンのチーム");
 
   const lines = (setting) => core.shareText(fakeResult("oooooooooo", 100), setting).split("\n");
   assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[3], "プロも含む・全員・混ぜる");
   assert.ok(!core.shareText(fakeResult("oooooooooo", 100), { mode: "pro", target: "all", difficulty: "mixed" }).includes("指定なし"));
   assert.equal(lines({ mode: "school", target: "ob", difficulty: "mixed" })[3], "学生時代のみ・OB・混ぜる");
   assert.equal(lines({ mode: "school", target: "ob", difficulty: "normal" })[3], "学生時代のみ・OB・ふつう");
-  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[3], "プロも含む・今のチーム");
+  assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[3], "プロも含む・2026/2027シーズンのチーム");
   assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[3], "プロも含む・OB・むずかしい");
   assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[3], "学生時代のみ・全員・やさしい");
-  assert.equal(lines({ mode: "school", target: "current" })[3], "学生時代のみ・今のチーム");
+  assert.equal(lines({ mode: "school", target: "current" })[3], "学生時代のみ・2026/2027シーズンのチーム");
 });
 
 test("シェア文の「混ぜる」はシェア文だけ。画面の呼び名は「指定なし（混ぜる）」のまま", () => {
@@ -822,7 +1063,7 @@ test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
   const text = core.shareText(result, setting);
   assert.equal(text.split("\n")[0], `Career Path SANGA 9問チャレンジ ${result.score}点（9/9）`);
   assert.equal(text.split("\n")[1], "サンガ選手の経歴クイズ");
-  assert.equal(text.split("\n")[2], "🟢".repeat(9));
+  assert.equal(text.split("\n")[2], "🟣".repeat(9));
   for (const question of finished.questions) assert.ok(!text.includes(question.player.name), "選手の名前を入れない");
 });
 
@@ -896,7 +1137,7 @@ test("偏差値: 数でない値、統計が無いときは出さない", () => 
   assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, NaN, 10), null);
 });
 
-test("統計から同じ設定の項目を探す。指定なしは指定なしの行だけ、今のチームは難易度なしの行", () => {
+test("統計から同じ設定の項目を探す。指定なしは指定なしの行だけ、2026/2027シーズンのチームは難易度なしの行", () => {
   const stats = {
     version: 1,
     generated: "2026-12-20",
@@ -956,6 +1197,105 @@ test("実データ: 公開データと検査がある（ページが読むので
   assert.ok(fs.existsSync(validatorPath), "tools/validate-career-quiz.js が無い");
 });
 
+test("データの検査（validate-career-quiz.js）も、国籍は全員か無しかで、形は小文字 2 文字", () => {
+  const { validateData } = createRequire(import.meta.url)(validatorPath);
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  const withAll = { ...data, players: data.players.map((player) => ({ ...player, nationality: "jp" })) };
+  assert.deepEqual(validateData(withAll).errors, []);
+  const partial = { ...data, players: data.players.map((player, index) => (index < 5 ? { ...player, nationality: "jp" } : player)) };
+  assert.ok(validateData(partial).errors.some((error) => error.startsWith("nationality:")), "途中まで入ったデータ");
+  const bad = { ...data, players: data.players.map((player, index) => ({ ...player, nationality: index === 0 ? "JPN" : "jp" })) };
+  assert.ok(validateData(bad).errors.some((error) => error.includes("nationality は")), "形の違う値");
+});
+
+// ── 設定の面の文と、規則の突き合わせ（2026-12-06） ─────────────────
+
+test("難易度の決め方（career-quiz.html の折りたたみ）の数が、規則（tierOf）と合う", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "public", "career-quiz.html"), "utf8");
+  const block = html.match(/<details class="fold difficulty-help" id="difficulty-help">([\s\S]*?)<\/details>/);
+  assert.ok(block, "career-quiz.html に #difficulty-help が無い");
+  const text = block[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const school = text.match(/学生時代のみ: (\d) つ以上＝やさしい、(\d) つ＝ふつう（「むずかしい」はありません）/);
+  const pro = text.match(/プロも含む: (\d) つ以上＝やさしい、(\d)〜(\d) つ＝ふつう、0（プロの経歴だけ）＝むずかしい/);
+  assert.ok(school, "学生時代のみの行の形が変わった");
+  assert.ok(pro, "プロも含むの行の形が変わった");
+  assert.ok(text.includes("指定なし（混ぜる）: 区別せず、全部から出します"));
+
+  // 学校段の数ごとに、どの難易度の対象に入るか（pool を通して tierOf を見る）
+  function tierFor(mode, stageCount) {
+    const player = makePlayer({ stageCount, pro: "北クラブ→京都" });
+    player.eligible = { school: true, pro: true, schoolStages: stageCount };
+    const tiers = ["easy", "normal", "hard"].filter(
+      (difficulty) => core.pool([player], { mode, target: "ob", difficulty }).length === 1
+    );
+    assert.equal(tiers.length, 1, `${mode} ${stageCount}: 難易度がちょうど 1 つに決まる`);
+    return tiers[0];
+  }
+  const easyFrom = Number(school[1]);
+  const normalAt = Number(school[2]);
+  for (let count = easyFrom; count <= 4; count += 1) assert.equal(tierFor("school", count), "easy", `学生時代のみ ${count}`);
+  assert.equal(tierFor("school", normalAt), "normal", `学生時代のみ ${normalAt}`);
+  assert.equal(normalAt, easyFrom - 1);
+  // 学生時代のみで出せるのは学校段が 2 つ以上（データの検査の recomputeEligible と同じ条件）。それより少ない数は文に書かない
+  const { recomputeEligible } = createRequire(import.meta.url)(validatorPath);
+  const schoolStagesOf = (count) => Object.fromEntries(["elementary", "juniorHigh", "high", "university"].slice(0, count).map((key) => [key, `東${key}学校`]));
+  assert.equal(recomputeEligible(schoolStagesOf(normalAt)).school, true, `学校段 ${normalAt} は学生時代のみで出せる`);
+  assert.equal(recomputeEligible(schoolStagesOf(normalAt - 1)).school, false, `学校段 ${normalAt - 1} は学生時代のみで出せない`);
+
+  const [, proEasy, proFrom, proTo] = pro.map(Number);
+  for (let count = proEasy; count <= 4; count += 1) assert.equal(tierFor("pro", count), "easy", `プロも含む ${count}`);
+  for (let count = proFrom; count <= proTo; count += 1) assert.equal(tierFor("pro", count), "normal", `プロも含む ${count}`);
+  assert.equal(proTo, proEasy - 1);
+  assert.equal(proFrom, 1);
+  assert.equal(tierFor("pro", 0), "hard", "プロも含む 0");
+});
+
+test("掲載選手の一覧: 出題できる選手（学生時代のみ・プロも含むのどちらか）だけ。人数を docs と合わせる", () => {
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
+  const now = listed.filter((player) => player.group === "now");
+  const ob = listed.filter((player) => player.group === "ob");
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06）。データを差し替えたら両方を直す
+  assert.deepEqual(
+    { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
+    { all: 297, listed: 276, now: 41, ob: 235, neither: 21 }
+  );
+  // 同じ名前の 2 人は両方載る
+  assert.deepEqual(listed.filter((player) => player.name === "パウリーニョ").map((player) => player.id), ["M201", "M398"]);
+  // データの並び（id の順）のまま
+  const ids = data.players.map((player) => player.id);
+  assert.deepEqual(ids, ids.slice().sort(), "データが id の順に並んでいる");
+
+  // 画面のコードは、名前を HTML として入れない。コンソールにも出さない
+  const js = fs.readFileSync(path.join(repoRoot, "public", "assets", "career-quiz.js"), "utf8");
+  for (const word of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "console."]) {
+    assert.ok(!js.includes(word), `career-quiz.js に ${word} がある`);
+  }
+  assert.match(js, /eligible\.school \|\| player\.eligible\.pro/, "一覧に載せる条件が変わった（ここと docs を直す）");
+});
+
+test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと合う。モーダルは見出しを持たず、画像にフォーカスできる", () => {
+  const image = fs.readFileSync(path.join(repoRoot, "public", "assets", "career-quiz-share-image.js"), "utf8");
+  const width = Number((image.match(/const WIDTH = (\d+);/) || [])[1]);
+  const height = Number((image.match(/const HEIGHT = (\d+);/) || [])[1]);
+  assert.deepEqual([width, height], [1200, 630], "画像の大きさ（docs/design/career-sanga-DESIGN.md §5.9）");
+
+  const html = fs.readFileSync(path.join(repoRoot, "public", "career-quiz.html"), "utf8");
+  const dialog = (html.match(/<dialog\b[^>]*id="share-dialog"[^>]*>[\s\S]*?<\/dialog>/) || [])[0];
+  assert.ok(dialog, "結果の画像のモーダルが無い");
+  assert.match(dialog, /^<dialog\b[^>]*\baria-label="結果の画像"/, "モーダルの名前は aria-label「結果の画像」");
+  assert.doesNotMatch(dialog, /aria-labelledby|<h[1-6]\b/, "モーダルに見出しを置かない（2026-12-06 に消した）");
+  const img = (dialog.match(/<img\b[^>]*id="share-image"[^>]*>/) || [])[0];
+  assert.ok(img, "モーダルに画像が無い");
+  assert.match(img, new RegExp(`width="${width}" height="${height}"`), "<img> の width / height を画像の大きさと合わせる");
+  assert.match(img, /tabindex="-1"/, "開いたときに画像へフォーカスする");
+
+  // 画面の結果の行の印は SVG の形（字の ○ × – に戻さない）
+  const js = fs.readFileSync(path.join(repoRoot, "public", "assets", "career-quiz.js"), "utf8");
+  assert.ok(!js.includes("RESULT_MARKS"), "結果の行の印を字で書いている");
+  assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解とスキップの × の形");
+});
+
 test("実データ: 16 通りの設定の人数が、検査の件数と合う", () => {
   const { EXPECTED } = createRequire(import.meta.url)(validatorPath);
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
@@ -975,8 +1315,11 @@ test("実データ: 16 通りの設定の人数が、検査の件数と合う", 
   }
 });
 
-test("実データ: 16 通りの設定 × 乱数 50 通りを最後まで遊べる", () => {
+test("実データ: 16 通りの設定 × 乱数 200 通りを最後まで遊べる。四択に同じ名前・同じ経歴の組が無い", (t) => {
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  const grouped = core.nationalityCoverage(data.players) === "all";
+  const stages = [0, 0, 0, 0, 0];
+  let withTwin = 0; // 正解と同じ経歴の人が対象にいた問（外したので四択には並ばない）
   for (const setting of core.settings()) {
     for (const player of core.pool(data.players, setting)) {
       const list = core.boxes(player, setting.mode);
@@ -987,9 +1330,25 @@ test("実データ: 16 通りの設定 × 乱数 50 通りを最後まで遊べ�
         assert.ok(position < proBoxes, `${player.id}: proWikiOnly が枠の外を指す`);
       }
     }
-    for (let seed = 1; seed <= 50; seed += 1) {
+    const members = core.pool(data.players, setting);
+    const keyCount = new Map();
+    for (const player of members) {
+      const key = core.careerKey(player, setting.mode);
+      keyCount.set(key, (keyCount.get(key) || 0) + 1);
+    }
+    for (let seed = 1; seed <= 200; seed += 1) {
       const state = core.start(data.players, setting, seeded(seed * 104729));
-      assertRunIsSound(data.players, setting, state, `${settingKey(setting)} seed ${seed}`);
+      const label = `${settingKey(setting)} seed ${seed}`;
+      if (grouped) {
+        // 国籍が入ったら（別の PR）、区分の決まりも実データで確かめる
+        assertGroupedRun(data.players, setting, state, label).forEach((count, stage) => (stages[stage] += count));
+      } else {
+        assertRunIsSound(data.players, setting, state, label);
+      }
+      for (const question of state.questions) {
+        const answer = members.find((player) => player.id === question.player.id);
+        if (keyCount.get(core.careerKey(answer, setting.mode)) > 1) withTwin += 1;
+      }
       const finished = playAll(state, 2);
       const result = core.summary(finished);
       assert.equal(result.correct, result.total);
@@ -1000,4 +1359,12 @@ test("実データ: 16 通りの設定 × 乱数 50 通りを最後まで遊べ�
       }
     }
   }
+  t.diagnostic(`同じ経歴の人が対象にいた問: ${withTwin}（四択には 0 組）`);
+  if (grouped) {
+    t.diagnostic(`四択が決まった段: 1=${stages[1]} 2=${stages[2]} 3=${stages[3]} 4=${stages[4]}`);
+    assert.equal(stages[4], 0, "実データでは別の区分から足すことは無い");
+  } else {
+    t.diagnostic("実データには国籍の欄が無い（区分はまだ使わない）");
+  }
+  assert.ok(withTwin > 0, "同じ経歴の人が正解になる問があった（除外が働く場面を通った）");
 });

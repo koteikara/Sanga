@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-12-05
+updated: 2026-12-06
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -23,8 +23,7 @@ knowledge_mocs:
 | 開発ツール | Blender 4.2（`bpy`、GPL-3.0）+ glTF Transform（MIT）、同梱せず | 座席ビューの構造物に陰影を焼き付けた GLB を作る。画面は URL に `?baked` を付けたときだけ読む | `experiments/stadium-3d/bake/`、`experiments/stadium-3d/baked/`、`THIRD_PARTY_NOTICES.md` |
 | ランタイム | Node.js 24 | 検証・生成スクリプトの実行。ルートはnpm依存なし（Workerの手元実行・デプロイ用の `wrangler` だけ `workers/quiz-events/` の開発依存） | `package.json`（`dependencies` なし、lockファイルなし）、`workers/quiz-events/package.json`、`.github/workflows/*.yml` の `node-version: '24'`（`check-latest: true`） |
 | フレームワーク | なし（素のDOM操作） | 公開ページはフレームワーク・バンドラを使わない | `public/assets/app.js`、`public/assets/squad-builder.js` |
-| UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
-| UI | 同梱フォント Shippori Mincho（見出しの字だけのサブセット）・JetBrains Mono（英数字）。どちらも SIL OFL 1.1 | Career Path SANGA のページだけ（見出しと数字。2026-12-05） | `public/assets/fonts/`、`THIRD_PARTY_NOTICES.md`、`docs/design/career-sanga-DESIGN.md` |
+| UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display（SUPPORTER TIMELINE の題と、Career Path SANGA の題。2026-12-06 からクイズもこれだけを読み、Shippori Mincho・JetBrains Mono は削除） | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
 | UI | modern-screenshot 4.6.5（MIT、静的同梱） | スカッド・日程のPNG生成 | `public/assets/vendor/modern-screenshot/`、`THIRD_PARTY_NOTICES.md` |
 | UI | three.js 0.170.0（MIT、jsDelivrから読込、同梱なし） | サンガスタジアム 座席ビューの3D（プロトタイプのみ。`public/` からは読まない） | `experiments/stadium-3d/prototype.html`、`THIRD_PARTY_NOTICES.md` |
 | データ保存 | 静的JSON（公開データの正本） | 日程53件、選手43件、ツール一覧、タイムライン用イベント、Career Path SANGA（経歴クイズ）の選手データ297件 | `public/data/matches.json`、`public/data/players.json`、`public/data/tools.json`、`public/data/calendar-events.json`（生成物）、`public/data/career-quiz.json`（リポジトリ外のCSVから作る） |
@@ -84,8 +83,8 @@ flowchart LR
 - **本番デプロイは手動のみ**: 自動デプロイは行わず、`main` かつ `DEPLOY` 入力を要求します。デプロイ前に暗号化バックアップを必須にします（公開リポジトリのアーティファクトは誰でも取得できるため）。
 - **Career Path SANGA（経歴クイズ）の選手データは、JSONだけをリポジトリに置く**: もとのCSVには確認状況や出典のメモが入っているので、CSVと生成スクリプトは置きません。出典のURLも公開しません。生成のときにCSV同士を突き合わせ、合わなければJSONを出さない作りにし、リポジトリ側では `tools/validate-career-quiz.js` が公開JSONだけを見て、出題できる条件を計算し直します（2026-12-05、`docs/career-quiz.md`）。予想スカッドの `players.json` や選手画像とは混ぜません。
 - **Career Path SANGA（経歴クイズ）の規則は、画面から切り離した1本に置く**: 出題の対象、枠、四択、得点、シェア文、偏差値の計算を `public/assets/career-quiz-core.js` にまとめ、画面（DOM）、通信、時計、端末の保存領域には触れさせません。乱数は引数で受け取るので、同じ乱数からは同じ1回ができ、ブラウザなしで `node:test` から確かめられます（2026-12-05、`docs/career-quiz.md`）。画面のコード `public/assets/career-quiz.js` は切り替え・操作・計測の呼び出しだけを持ちます。クイズは利用者の端末に何も保存せず、URL のクエリも読みません。名前は 2026-12-05 に Career Path SANGA に決まりました（計測の識別子とファイル名は `career-quiz` のまま）。
-- **Career Path SANGA の見た目は、入口の地に白いカード**: 正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。2026-12-05 22:51 JST に、それまでのマニラ紙の資料（方向 B）から変えた）。ページ地は入口と同じ CSS の背景を値ごとコピーし（共有ファイルにしない。入口の読み込みと版数を変えないため）、WebGL の星雲と動きのトグルは入れません。経歴の枠は横 1 列のカルーセル（CSS の scroll-snap）、四択と点数は画面の下の固定バーに置き、枠がいくつあっても 4 人の候補が見えるようにします。「次のヒント」は 2 回の操作で開き、うっかり 1 回押しても点は下がりません。見出しの明朝と数字の等幅だけを自己ホストし、外部のフォント配信は使いません。明朝は見出しの字だけのサブセット（約15KB）にして、日本語フォント全体（約8MB）を読ませません。描く字が足りるかは `tools/check-career-quiz-fonts.mjs` が確かめます（2026-12-05）。
-- **Career Path SANGA の結果の画像は、ブラウザの中で描く**: `public/assets/career-quiz-share-image.js` が `<canvas>` で PNG を作り、Web Share API で端末の共有に渡します（PC は保存して X を開く）。サーバーへ送らず、外部のライブラリ（html2canvas など）も使いません。選手名は明朝にせず、端末のゴシックで描きます（2026-12-05、`docs/career-quiz.md`「結果の画像」）。
+- **Career Path SANGA の見た目は、入口の地に白いカード**: 正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。2026-12-05 22:51 JST に、それまでのマニラ紙の資料（方向 B）から変えた）。ページ地は入口と同じ CSS の背景を値ごとコピーし（共有ファイルにしない。入口の読み込みと版数を変えないため）、その上に入口・Timeline と同じ WebGL のネビュラ（`index-nebula.js` をそのまま読む）を進行的強化として足します（2026-12-06）。動きのトグルのボタンは置かず、入口の動きの設定を読むだけです。経歴の枠は横 1 列のカルーセル（CSS の scroll-snap）、四択と点数は画面の下の固定バーに置き、枠がいくつあっても 4 人の候補が見えるようにします。「次のヒント」は 2 回の操作で開き、うっかり 1 回押しても点は下がりません。書体は Timeline にそろえ、本文はシステムのゴシック、題「Career Path SANGA」だけ Timeline と同じ自己ホストの DM Serif Display（ラテン部分）です。外部のフォント配信は使いません。決まりどおりかは `tools/check-career-quiz-fonts.mjs` が確かめます（2026-12-06。それまでの明朝のサブセットと等幅は消した）。
+- **Career Path SANGA の結果の画像は、ブラウザの中で描く**: `public/assets/career-quiz-share-image.js` が `<canvas>` で PNG を作り、Web Share API で端末の共有に渡します（PC は保存して X を開く）。サーバーへ送らず、外部のライブラリ（html2canvas など）も使いません。大きさと地はサイトの OGP 画像と同じ 1200×630 の紫の地と 2 体のキャラで、白いカードは使いません。題だけ DM Serif Display、ほかは端末のゴシックで描きます（2026-12-06、`docs/career-quiz.md`「結果の画像」）。
 - **LocalStorageの互換性を守る**: 既存キー・保存形式を移行方針なしに変えません。スカッドは新 `squad` 形式を保存しつつ旧 `bench` 形式を読みます（`docs/project-structure.md`）。
 - **UIを伴う変更は `experiments/` で先に試す**: 公開物の正本は `public/` で、`experiments/` はGitHub Pagesでだけ参照できます（`docs/ui-prototype-workflow.md`）。
 - **サンガ色は公式の Primary `#72246C`**: 入口、年間スケジュール、タイムラインの試合と月の帯、観戦ガイド、過密日程のJ1で共有する紫です。出典はJリーグ公式ブランドガイド 2026/27（2026-11-13確認、`docs/source-and-license.md`）。背番号タイルの `#750069`、`--purple-deep` / `--purple-lit`、ネビュラ、ツールごとの別アクセントは別の色として残します。グラデーションの暗側 `#450041` は画面に使っていません。

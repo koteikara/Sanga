@@ -89,7 +89,7 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 | `difficulty` | 文字列 | `easy` / `normal` / `hard` / `mixed` | `quiz_answered` のみ（任意） |
 | `target` | 文字列 | `x` / `line` / `copy` / `native`（Web Share API） | `quiz_share_clicked` のみ（必須） |
 
-`difficulty` の送り方（2026-12-05、Kou 決定）: 今のチームなど難易度を選ばない設定では送らない。OB・全員の「学生時代のみ」（むずかしいが無い）でも、選んだ値を送る。「指定なし（混ぜる）」は `mixed`。
+`difficulty` の送り方（2026-12-05、Kou 決定）: 2026/2027シーズンのチームなど難易度を選ばない設定では送らない。OB・全員の「学生時代のみ」（むずかしいが無い）でも、選んだ値を送る。「指定なし（混ぜる）」は `mixed`。
 
 ### v2: `quiz_finished`（呼ぶのは Q4 から）
 
@@ -174,7 +174,7 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 
 - 送るのは本番のホスト（`location.hostname` が `sangasanga.stars.ne.jp`）で、`ENDPOINT` が空でないときだけ。GitHub Pages の確認環境や手元では、関数はあっても何も送らない。
 - 送信は `navigator.sendBeacon(ENDPOINT, JSON.stringify(本文))` だけ。sendBeacon の無いブラウザでは送らない（`fetch` に切り替えない）。
-- 値は受け口と同じ規則で確かめ、だめなら送らない。`difficulty` が `undefined` か `null` なら、本文に `difficulty` を入れない（今のチームなど）。
+- 値は受け口と同じ規則で確かめ、だめなら送らない。`difficulty` が `undefined` か `null` なら、本文に `difficulty` を入れない（2026/2027シーズンのチームなど）。
 - 呼び出し側が余分な欄を渡しても、本文には決まった欄しか入れない。ID・時刻・URL・画面の大きさは付けない。
 - 重複の記録はページの中のメモリ（`Set` / `Map`）だけで、保存しない。sendBeacon が受け付けなかった（`false`）ときは記録せず、次の呼び出しで送り直せる。
 - 識別子は `career-quiz` です。クイズの名前が Career Path SANGA に決まったあとも変えません（2026-12-05）。呼び出し側（`public/assets/career-quiz.js`）が `quiz` に渡します。
@@ -226,7 +226,7 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 
 ### 設定ごとの点数の回数・平均・ばらつき（quiz_finished、直近90日）
 
-偏差値の統計（Q4 の `public/data/career-quiz-stats.json`）のもとになる数です。期間は直近90日（集計日を `to`、その89日前を `from` とし、両端を含む）、`total = 10` の回だけ、設定（`mode` × `target` × `difficulty`。`difficulty` は今のチームでは `""`、「指定なし」は `mixed`）ごとに出します。全期間の統計は出しません。例は集計日 2026-12-20（`from` 2026-09-22）。
+偏差値の統計（Q4 の `public/data/career-quiz-stats.json`）のもとになる数です。期間は直近90日（集計日を `to`、その89日前を `from` とし、両端を含む）、`total = 10` の回だけ、設定（`mode` × `target` × `difficulty`。`difficulty` は2026/2027シーズンのチームでは `""`、「指定なし」は `mixed`）ごとに出します。全期間の統計は出しません。例は集計日 2026-12-20（`from` 2026-09-22）。
 
 ```bash
 --data "SELECT blob3 AS mode, blob6 AS target, blob4 AS difficulty,
@@ -298,7 +298,7 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 - `node --check` で `workers/quiz-events/src/index.js`・`src/schema.js`・`public/assets/quiz-events.js` の構文。
 - `workers/quiz-events/test/schema.test.mjs`: 正しい本文が表どおりの行になること（`quiz_answered` は blob 5・double 2、`quiz_share_clicked` は double 1、`quiz_finished` は `double4` が `runId`）、規則外（別のイベント名、版の食い違い、許可外の識別子、`q` / `runId` / `score` などの範囲外・小数・文字列、知らない欄、そのイベントで使わない欄、整合の崩れ）を捨てること、行に IP・ブラウザの種類・国などが入る余地が無いこと。
 - `workers/quiz-events/test/worker.test.mjs`: 受け口の応答（上の「受け口の動き」の表）を、作り物のバインディングで確かめる。`console` の `log`・`info`・`warn`・`debug`・`error` などを作り物に替え、204・403・400・413・429（ほかの 4xx も）では1回も呼ばないこと、500 の2つ（`E_NO_DATASET`・`E_WRITE`）とレート制限の例外（`E_RATELIMIT`）では固定のコードの `console.error` だけを出すことも確かめる。
-- `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、今のチーム相当では `difficulty` 無し、指定なしでは `mixed`）。値の候補と上限（`MODES`・`AUDIENCES`・`RESULTS`・`DIFFICULTIES`・`SHARE_TARGETS`・`MAX_QUESTION`・`MAX_RUN_ID`・`QUIZ_PATTERN`）が受け口の `src/schema.js`（`MAX_QUESTION` は `wrangler.jsonc` の vars とも）と同じであることを、ヘルパーのソースから `var 名前 = 値;` の行を読んで比べる（ヘルパーの公開 API は増やさない）。
+- `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、2026/2027シーズンのチーム相当では `difficulty` 無し、指定なしでは `mixed`）。値の候補と上限（`MODES`・`AUDIENCES`・`RESULTS`・`DIFFICULTIES`・`SHARE_TARGETS`・`MAX_QUESTION`・`MAX_RUN_ID`・`QUIZ_PATTERN`）が受け口の `src/schema.js`（`MAX_QUESTION` は `wrangler.jsonc` の vars とも）と同じであることを、ヘルパーのソースから `var 名前 = 値;` の行を読んで比べる（ヘルパーの公開 API は増やさない）。
 
 `tools/check-static-assets.mjs` は、`quiz-events.js` を読むページが `career-quiz.html` 以外に無いことを見ます。CI は `wrangler` を入れません。
 
