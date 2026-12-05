@@ -438,7 +438,7 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 `npm run check:static` は、ページが決まったファイル（`assets/topbar.css`、`assets/career-quiz.css`、`assets/career-quiz-core.js`、`assets/career-quiz-share-image.js`、`assets/career-quiz.js`、`assets/quiz-events.js`、`assets/analytics.js`、お問い合わせのリンク、`privacy.html`、`index.html`）を参照していること、`career-quiz.css` の波括弧の数、見出しの明朝の字（上の「フォント」）を見ます（`tools/check-static-assets.mjs`、`tools/check-career-quiz-fonts.mjs`）。画面の動きは CI では確かめていません。変えたときは、手元で `python3 -m http.server -d public 8000` を立て、幅 1366×768、390×844、320×568 で次を見ます（2026-12-05 の作り直しは Playwright で確かめた。そのときの画面は `docs/ai/screenshots/2026-12-05-career-quiz-q3/`。枠が 1 つの問と 10 人未満の設定は実データに無いので、作り物のデータを読ませて見た）。
 
 - 設定の初期値、今のチームで難易度が消える、学生時代のみに「むずかしい」が無い、指定なしの人数が合計と同じ。
-- 1 枠目だけ開いて始まり（閉じた枠の中身が DOM に無い）、古い順に開く、全部開くと「次のヒント」が消える。枠が 1 つ、7 つ、10 以上（奥川雅也 M306 をプロも含むで 14 枠）、22（レナンモッタ M361）、長い名前で、横にはみ出さない。
+- 1 枠目だけ開いて始まり（閉じた枠の中身が DOM に無い）、古い順に開く、全部開くと「次のヒント」が消える。枠が 1 つ、7 つ、10 以上（奥川雅也 M306 をプロも含むで 14 枠）、22（レナンモッタ M361）、長い名前で、横にはみ出さない（ページの `scrollWidth` が画面の幅と同じ。タブの読み上げ用の文 `.visually-hidden` は `absolute` なので、`.tabs-wrap` の `position: relative` が無いと、右端の先のタブの分だけページが横に広がる）。
 - 390×844 と 320×568 で、問の直後に 4 人の候補が画面に入り、固定バーが画面の高さの 40% 以下（答え合わせ中は 45% 以下）。「次のヒント」がカードの文字に重ならない。ヒントで開いた枠が、画面の中で固定バーより上に出る。
 - 「次のヒント」の 2 回の操作（1 回目で `aria-expanded="true"`、開いた枠の数は変わらない。3 秒で戻る。キーボードの Tab → Enter → Enter で開ける）。
 - 正解・不正解・スキップ、ウィキのみの注記が開いた枠だけで決まる、指定なしで最後まで遊べる、結果の点が得点の式と合う。

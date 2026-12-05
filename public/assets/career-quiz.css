@@ -532,8 +532,11 @@ body.is-playing .quiz {
   color: var(--ink-dim-on-backdrop);
 }
 
-/* タブの 1 行。枠が多ければ横にスクロールする（スクロールバーは出さない。snap は使わない） */
+/* タブの 1 行。枠が多ければ横にスクロールする（スクロールバーは出さない。snap は使わない）。
+   position: relative で、タブの中の読み上げ用の文（.visually-hidden、absolute）もこの入れ物の中に閉じ込める。
+   無いと、右端の先のタブの読み上げ用の文がページの幅を広げ、ページが横に動く */
 .tabs-wrap {
+  position: relative;
   margin: 0 -16px;
   padding: 0 16px;
   overflow-x: auto;
