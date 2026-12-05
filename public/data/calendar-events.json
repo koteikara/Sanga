@@ -5598,21 +5598,13 @@
     }
   ],
   "skipped": [],
-  "away_tickets": [
-    {
-      "match_id": "sec18",
-      "state": "on_sale",
-      "state_note": "空席あり",
-      "checked_at": "2026-11-12",
-      "source_url": "https://www.jleague-ticket.jp/sales/perform/2642334/001"
-    }
-  ],
+  "away_tickets": [],
   "news": {
     "source": "https://www.sanga-fc.jp/news",
     "csv": "docs/sheets/news.current.csv",
     "checked_at": "2026-11-09",
     "article_count": 51,
-    "linked_count": 31,
+    "linked_count": 27,
     "by_match": [
       {
         "match_id": "acl-md5",
@@ -5661,12 +5653,8 @@
       },
       {
         "match_id": "sec15",
-        "count": 4,
+        "count": 1,
         "categories": [
-          {
-            "name": "試合情報",
-            "count": 3
-          },
           {
             "name": "チケット",
             "count": 1
@@ -5677,21 +5665,6 @@
             "published_on": "2026-11-20",
             "category": "チケット",
             "source_url": "https://www.sanga-fc.jp/news/detail/22157"
-          },
-          {
-            "published_on": "2026-11-19",
-            "category": "試合情報",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22151"
-          },
-          {
-            "published_on": "2026-11-19",
-            "category": "試合情報",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22147"
-          },
-          {
-            "published_on": "2026-11-19",
-            "category": "試合情報",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22116"
           }
         ]
       },
@@ -5848,15 +5821,11 @@
       },
       {
         "match_id": "sec20",
-        "count": 7,
+        "count": 6,
         "categories": [
           {
             "name": "試合情報",
             "count": 5
-          },
-          {
-            "name": "チケット",
-            "count": 1
           },
           {
             "name": "ファンクラブ",
@@ -5888,11 +5857,6 @@
             "published_on": "2026-11-26",
             "category": "試合情報",
             "source_url": "https://www.sanga-fc.jp/news/detail/22100"
-          },
-          {
-            "published_on": "2026-11-20",
-            "category": "チケット",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22134"
           },
           {
             "published_on": "2026-11-13",
