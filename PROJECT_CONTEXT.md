@@ -24,15 +24,16 @@ knowledge_mocs:
 | ランタイム | Node.js 24 | 検証・生成スクリプトの実行。ルートはnpm依存なし（Workerの手元実行・デプロイ用の `wrangler` だけ `workers/quiz-events/` の開発依存） | `package.json`（`dependencies` なし、lockファイルなし）、`workers/quiz-events/package.json`、`.github/workflows/*.yml` の `node-version: '24'`（`check-latest: true`） |
 | フレームワーク | なし（素のDOM操作） | 公開ページはフレームワーク・バンドラを使わない | `public/assets/app.js`、`public/assets/squad-builder.js` |
 | UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
+| UI | 同梱フォント Shippori Mincho（見出しの字だけのサブセット）・JetBrains Mono（英数字）。どちらも SIL OFL 1.1 | Career Path SANGA のページだけ（見出しと数字。2026-12-05） | `public/assets/fonts/`、`THIRD_PARTY_NOTICES.md`、`docs/design/career-sanga-DESIGN.md` |
 | UI | modern-screenshot 4.6.5（MIT、静的同梱） | スカッド・日程のPNG生成 | `public/assets/vendor/modern-screenshot/`、`THIRD_PARTY_NOTICES.md` |
 | UI | three.js 0.170.0（MIT、jsDelivrから読込、同梱なし） | サンガスタジアム 座席ビューの3D（プロトタイプのみ。`public/` からは読まない） | `experiments/stadium-3d/prototype.html`、`THIRD_PARTY_NOTICES.md` |
-| データ保存 | 静的JSON（公開データの正本） | 日程53件、選手43件、ツール一覧、タイムライン用イベント、キャリアサンガ（仮称）の選手データ297件 | `public/data/matches.json`、`public/data/players.json`、`public/data/tools.json`、`public/data/calendar-events.json`（生成物）、`public/data/career-quiz.json`（リポジトリ外のCSVから作る） |
+| データ保存 | 静的JSON（公開データの正本） | 日程53件、選手43件、ツール一覧、タイムライン用イベント、Career Path SANGA（経歴クイズ）の選手データ297件 | `public/data/matches.json`、`public/data/players.json`、`public/data/tools.json`、`public/data/calendar-events.json`（生成物）、`public/data/career-quiz.json`（リポジトリ外のCSVから作る） |
 | データ保存 | CSV（運用データ・取り込み結果） | チケット販売、アウェイ席、ニュースの現在値と履歴スナップショット | `docs/sheets/*.csv` |
 | データ保存 | ブラウザLocalStorage | 参戦予定、表示設定、スカッド保存など個人状態 | `public/assets/app.js`、`public/assets/squad-builder.js`、`docs/personalization.md` |
 | 外部サービス | 京都サンガF.C.公式サイト（読み取りのみ） | チケット販売スケジュール、ニュース一覧・記事の取得。2026-10-27から一時停止し、2026-11-06に再開（`PAUSE_OFFICIAL_SANGA_FETCH=false`）。`true` で再び止められる | `tools/fetch-ticket-sales.js`、`tools/fetch-news-list.js`、`tools/fetch-news-articles.js`、`.github/workflows/ticket-sales-sync.yml` |
 | 外部サービス | Jリーグチケット（読み取りのみ） | アウェイ席の販売状態と発売日時の取得。2026-10-15からホーム戦の販売段階の開始日時も読み、更新できなくなった公式の販売スケジュールを補う | `tools/fetch-away-tickets.js`、`tools/fetch-away-sales.js`、`tools/parse-home-sales.js` |
 | 外部サービス | Cloudflare Web Analytics | Cookieなしのアクセス解析。2026-10-15にトークンを設定。本番以外のホストでは送らない | `public/assets/analytics.js` |
-| 外部サービス | Cloudflare Workers Analytics Engine（クイズの回答・シェアボタン押下の数だけ） | 受け口の Worker `sanga-quiz-events`（`https://sanga-quiz-events.koteikara.workers.dev`）がデータセット `sanga_quiz_events` に1行ずつ書く。Cookie・ID・IP などは送らない。2026-12-05にデプロイ済み（データセットには確かめの1行だけ。どのページも送信ヘルパーを読まない）。デプロイは手元から `wrangler deploy`（初回は同じ本体を Cloudflare API で上げた。GitHub Actions からは出さない） | `workers/quiz-events/`、`public/assets/quiz-events.js`、`docs/quiz-events.md`、`docs/workers.md` |
+| 外部サービス | Cloudflare Workers Analytics Engine（クイズの回答・シェアボタン押下の数だけ） | 受け口の Worker `sanga-quiz-events`（`https://sanga-quiz-events.koteikara.workers.dev`）がデータセット `sanga_quiz_events` に1行ずつ書く。Cookie・ID・IP などは送らない。2026-12-05にデプロイ済み。送信ヘルパーを読むのはクイズのページ `career-quiz.html` だけ（本番に出るのはサイトのデプロイのあと）。デプロイは手元から `wrangler deploy`（初回は同じ本体を Cloudflare API で上げた。GitHub Actions からは出さない） | `workers/quiz-events/`、`public/assets/quiz-events.js`、`docs/quiz-events.md`、`docs/workers.md` |
 | 外部サービス | Google フォーム（リンクだけ） | お問い合わせの受付。サイトからはリンクするだけで、スクリプトも埋め込みも読まない。回答は Google に保存され、運営用 Google アカウントで見る | `tools/site-links.json`、`public/index.html`、`public/privacy.html` |
 | 外部サービス | 楽天トラベルAPI（VacantHotelSearch） | アウェイ遠征ガイドとホーム観戦ガイドの前泊・当日泊ホテル候補。週1回 `hotels-sync.yml` が取得して下書きPRを作る。認証情報は GitHub Secrets（`RAKUTEN_APP_ID` / `RAKUTEN_AFFILIATE_ID` / `RAKUTEN_ACCESS_KEY`）、許可サイトの判定に Origin ヘッダー（既定は本番ドメイン）を送る | `tools/hotels/rakuten_client.py`、`tools/hotels/build_match_hotels.py`、`.github/workflows/hotels-sync.yml`、`docs/hotels-operation-flow.md` |
 | 外部サービス | A8.net（アフィリエイト） | アウェイ遠征ガイドのバス（エアトリ）・宿（じゃらん）と、ホーム観戦ガイドの駐車場（特P、2026-10-16）の提携リンクと計測ピクセル。ホストは検証で px.a8.net / www*.a8.net に制限 | `public/data/affiliates.json`、`tools/validate-stadiums.js` |
@@ -43,7 +44,7 @@ knowledge_mocs:
 | テスト | 自作Node.jsスクリプト（`node --check` と検証ツール） | JS構文、データ契約、公開アセット参照、版数、生成物の一致 | `package.json` の `check:*`、`tools/validate-*.js`、`tools/check-*.mjs` |
 | テスト | Playwright 1.62.0 + Chromium（CIで都度インストール） | スカッドの実ブラウザレイアウト検証 | `.github/workflows/squad-checks.yml`、`tools/check-squad-layout.mjs` |
 | テスト | 検証用FTPサーバー | 本番取り込みスクリプトの動作確認 | `tools/check-import-tools.mjs` |
-| テスト | Node.js 標準の `node:test` と `vm`（追加の依存なし） | キャリアサンガ（仮称）の規則を、作り物の選手で確かめる。クイズの計測の受け口と送信ヘルパーも、`wrangler` なしで確かめる | `tools/check-career-quiz-core.mjs`、`package.json` の `check:career-quiz`、`workers/quiz-events/test/`、`tools/check-quiz-events-client.mjs`、`package.json` の `check:workers` |
+| テスト | Node.js 標準の `node:test` と `vm`（追加の依存なし） | Career Path SANGA（経歴クイズ）の規則を、作り物の選手と実データで確かめる。クイズの計測の受け口と送信ヘルパーも、`wrangler` なしで確かめる | `tools/check-career-quiz-core.mjs`、`package.json` の `check:career-quiz`、`workers/quiz-events/test/`、`tools/check-quiz-events-client.mjs`、`package.json` の `check:workers` |
 | 開発ツール | `tools/asset-versions.mjs` | CSS/JS/JSON/画像の `?v=` を内容ハッシュで揃える | `package.json` の `fix:asset-versions` |
 | 開発ツール | `tools/generate-dom-inventory.mjs` | DOMフック一覧 `docs/dom-inventory.md` を実装から生成 | `package.json` の `docs:dom-inventory` |
 | 開発ツール | Claude Code スキル humanizer-ja | 公開ページの日本語文言の推敲 | `.claude/skills/humanizer-ja/` |
@@ -81,8 +82,9 @@ flowchart LR
 - **公式サイトのTLS検証は切らない**: `www.sanga-fc.jp` は葉だけを送る（2026-10-04から取得が `UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。中間証明書 Cybertrust Japan SureServer CA G4 を `tools/certs/cybertrust-japan-sureserver-ca-g4.pem` に置き、`ticket-sales-sync.yml` が `NODE_EXTRA_CA_CERTS` で読む。フィンガープリントは `tools/check-sanga-ca.js` が公開値と突き合わせる。
 - **失敗を沈黙させない**: アウェイとホーム戦（Jリーグチケット）の取り込みは `continue-on-error` で本流を止めない一方、最後のステップでジョブを失敗させます。2026-08-31から10日間の失敗に気付けなかった経緯が根拠です。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、サイトが壊れていた2026-10-27〜2026-11-06は取得自体を止めていました（`PAUSE_OFFICIAL_SANGA_FETCH=true`。現在は `false`）。これは失敗の握りつぶしではなく、壊れた取得先へ毎日取りに行かないための停止です。停止中はジョブを赤くせず、Issueの連続失敗にも足しません。`false` に戻したあとの解析失敗は、これまでどおりジョブの失敗になります。
 - **本番デプロイは手動のみ**: 自動デプロイは行わず、`main` かつ `DEPLOY` 入力を要求します。デプロイ前に暗号化バックアップを必須にします（公開リポジトリのアーティファクトは誰でも取得できるため）。
-- **キャリアサンガ（仮称）の選手データは、JSONだけをリポジトリに置く**: もとのCSVには確認状況や出典のメモが入っているので、CSVと生成スクリプトは置きません。出典のURLも公開しません。生成のときにCSV同士を突き合わせ、合わなければJSONを出さない作りにし、リポジトリ側では `tools/validate-career-quiz.js` が公開JSONだけを見て、出題できる条件を計算し直します（2026-12-05、`docs/career-quiz.md`）。予想スカッドの `players.json` や選手画像とは混ぜません。
-- **キャリアサンガ（仮称）の規則は、画面から切り離した1本に置く**: 出題の対象、枠、四択、得点、シェア文、偏差値の計算を `public/assets/career-quiz-core.js` にまとめ、画面（DOM）、通信、時計、端末の保存領域には触れさせません。乱数は引数で受け取るので、同じ乱数からは同じ1回ができ、ブラウザなしで `node:test` から確かめられます（2026-12-05、`docs/career-quiz.md`）。クイズは利用者の端末に何も保存しません。
+- **Career Path SANGA（経歴クイズ）の選手データは、JSONだけをリポジトリに置く**: もとのCSVには確認状況や出典のメモが入っているので、CSVと生成スクリプトは置きません。出典のURLも公開しません。生成のときにCSV同士を突き合わせ、合わなければJSONを出さない作りにし、リポジトリ側では `tools/validate-career-quiz.js` が公開JSONだけを見て、出題できる条件を計算し直します（2026-12-05、`docs/career-quiz.md`）。予想スカッドの `players.json` や選手画像とは混ぜません。
+- **Career Path SANGA（経歴クイズ）の規則は、画面から切り離した1本に置く**: 出題の対象、枠、四択、得点、シェア文、偏差値の計算を `public/assets/career-quiz-core.js` にまとめ、画面（DOM）、通信、時計、端末の保存領域には触れさせません。乱数は引数で受け取るので、同じ乱数からは同じ1回ができ、ブラウザなしで `node:test` から確かめられます（2026-12-05、`docs/career-quiz.md`）。画面のコード `public/assets/career-quiz.js` は切り替え・操作・計測の呼び出しだけを持ちます。クイズは利用者の端末に何も保存せず、URL のクエリも読みません。名前は 2026-12-05 に Career Path SANGA に決まりました（計測の識別子とファイル名は `career-quiz` のまま）。
+- **Career Path SANGA の見た目は、入口の地にマニラ紙の資料**: 正本は `docs/design/career-sanga-DESIGN.md`（方向 B「スカウティングファイル」）。ページ地は入口と同じ CSS の背景を値ごとコピーし（共有ファイルにしない。入口の読み込みと版数を変えないため）、WebGL の星雲と動きのトグルは入れません。見出しの明朝と数字の等幅だけを自己ホストし、外部のフォント配信は使いません。明朝は見出しの字だけのサブセット（約15KB）にして、日本語フォント全体（約8MB）を読ませません（2026-12-05）。
 - **LocalStorageの互換性を守る**: 既存キー・保存形式を移行方針なしに変えません。スカッドは新 `squad` 形式を保存しつつ旧 `bench` 形式を読みます（`docs/project-structure.md`）。
 - **UIを伴う変更は `experiments/` で先に試す**: 公開物の正本は `public/` で、`experiments/` はGitHub Pagesでだけ参照できます（`docs/ui-prototype-workflow.md`）。
 - **サンガ色は公式の Primary `#72246C`**: 入口、年間スケジュール、タイムラインの試合と月の帯、観戦ガイド、過密日程のJ1で共有する紫です。出典はJリーグ公式ブランドガイド 2026/27（2026-11-13確認、`docs/source-and-license.md`）。背番号タイルの `#750069`、`--purple-deep` / `--purple-lit`、ネビュラ、ツールごとの別アクセントは別の色として残します。グラデーションの暗側 `#450041` は画面に使っていません。
@@ -105,7 +107,7 @@ npm run check            # check:static と check:squad
 npm run check:static     # 日程ページ、タイムライン生成物、公開アセット、取り込みスクリプト
 npm run check:squad      # 予想スカッドの構文・データ・静的契約
 npm run check:timeline   # チケット販売・アウェイ・ニュース解析と calendar-events
-npm run check:career-quiz   # キャリアサンガ（仮称）の規則（check:static からも呼ぶ）
+npm run check:career-quiz   # Career Path SANGA（経歴クイズ）の規則（check:static からも呼ぶ）
 npm run check:workers       # クイズの計測の受け口と送信ヘルパー（check:static からも呼ぶ。wrangler 不要）
 BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwright必須
 ```

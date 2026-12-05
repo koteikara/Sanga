@@ -33,10 +33,10 @@
 | 置き場所 | `workers/quiz-events/`（`src/index.js`、`src/schema.js`、`test/`、`wrangler.jsonc`） |
 | Worker の名前 | `sanga-quiz-events` |
 | 公開 URL | `https://sanga-quiz-events.koteikara.workers.dev`（secret ではない。送信ヘルパー `public/assets/quiz-events.js` に書いてある） |
-| 状態（2026-12-05） | **デプロイ済み**（2026-12-05 20:45 JST、バージョン ID `36077059-6834-4b7b-8441-f906980319b9`）。データセット `sanga_quiz_events` はあり、入っているのは確かめの1行だけ（本物の回答は0件）。送信ヘルパーはまだどのページも読まない |
+| 状態（2026-12-05） | **デプロイ済み**（2026-12-05 20:45 JST、バージョン ID `36077059-6834-4b7b-8441-f906980319b9`）。データセット `sanga_quiz_events` はあり、入っているのは確かめの1行だけ（本物の回答は0件）。送信ヘルパーを読むのはクイズのページ `career-quiz.html` だけ（2026-12-05。本番に出るのはサイトのデプロイのあと） |
 | バインディング | `EVENTS`（Analytics Engine、データセット `sanga_quiz_events`）、`EVENTS_LIMIT`（レート制限、`namespace_id` は `"1201"`、60秒に300回。2026-12-05 のデプロイでは Free でも付いた。無くても動く） |
 | workers.dev | 有効。初回のアップロードで、API の既定どおりプレビュー（`previews_enabled`）も有効になった（`wrangler.jsonc` に `preview_urls` が無いため）。本番の計測 URL とは別に、バージョンごとのプレビュー URL が付きうる |
-| vars | `ALLOWED_ORIGIN`（`https://sangasanga.stars.ne.jp`、完全一致）、`ALLOWED_QUIZZES`（`career-quiz`。仮の識別子）、`MAX_QUESTION`（`100`。仮） |
+| vars | `ALLOWED_ORIGIN`（`https://sangasanga.stars.ne.jp`、完全一致）、`ALLOWED_QUIZZES`（`career-quiz`。クイズの名前が Career Path SANGA に決まった 2026-12-05 以降もこの識別子のまま）、`MAX_QUESTION`（`100`。仮） |
 | secret | 持たない |
 | ログ | 呼び出しごとのログ（invocation log）は止めている。`console.log` はしない。`console.error` は固定のコード（`E_RATELIMIT`、`E_NO_DATASET`、`E_WRITE`）だけ（`test/worker.test.mjs` が確かめる） |
 

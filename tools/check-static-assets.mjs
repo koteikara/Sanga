@@ -205,7 +205,7 @@ function checkNoUndecidedMarks() {
 
 // クイズの計測の送信ヘルパー（assets/quiz-events.js）を読んでよいのは、クイズのページだけ（docs/quiz-events.md）。
 // ほかのページが読むと、プライバシーポリシー（privacy.html「1-2」）に書いた範囲の外で計測が動く。
-// クイズのページ（career-quiz.html）はまだ無く、いまはどのページも読まない。
+// いま読むのはクイズのページ（career-quiz.html。Career Path SANGA）だけ。
 const QUIZ_EVENTS_SCRIPT = "quiz-events.js";
 const QUIZ_EVENTS_PAGES = new Set(["career-quiz.html"]);
 
@@ -262,6 +262,7 @@ checkCssBraces("assets/topbar.css");
 checkCssBraces("assets/away.css");
 checkCssBraces("assets/home.css");
 checkCssBraces("assets/privacy.css");
+checkCssBraces("assets/career-quiz.css");
 checkHtmlReferences("sanga202627season.html", ["assets/style.css", "assets/app.js"]);
 checkHtmlReferences("squad.html", ["assets/squad.css", "assets/squad-builder.js"]);
 checkHtmlReferences("calendar.html", [
@@ -306,6 +307,7 @@ checkHtmlReferences("privacy.html", [
   "index.html",
   'data-site-link="contact-form"',
 ]);
+checkHtmlReferences("career-quiz.html", ["assets/topbar.css", "assets/career-quiz.css", "assets/career-quiz-core.js", "assets/career-quiz.js", "assets/quiz-events.js", "assets/analytics.js", "data-site-link=\"contact-form\"", "privacy.html", "index.html"]);
 checkIndexPrerenderedLinks();
 checkNoGoogleEmbeds();
 checkNoUndecidedMarks();

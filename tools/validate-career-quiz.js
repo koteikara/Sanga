@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// キャリアサンガ（仮称）の公開データ public/data/career-quiz.json の検証スクリプト。
+// Career Path SANGA（サンガ選手の経歴クイズ）の公開データ public/data/career-quiz.json の検証スクリプト。
 // 決まりは docs/career-quiz.md の「データ」「出題できる条件」「検査」に書いてある。
 //
 // ここで見るのは公開 JSON と、クイズの公開ファイルだけ。もとの CSV はリポジトリに無いので、
@@ -644,12 +644,12 @@ function main() {
   const errors = result.errors.concat(validateQuizFiles());
 
   if (errors.length > 0) {
-    console.error(`キャリアサンガの選手データに問題があります（${errors.length} 件）:`);
+    console.error(`Career Path SANGA の選手データに問題があります（${errors.length} 件）:`);
     errors.forEach((message) => console.error(`- ${message}`));
     process.exit(1);
   }
 
-  console.log(`キャリアサンガの選手データを検証しました: ${summarize(result.counts)}`);
+  console.log(`Career Path SANGA の選手データを検証しました: ${summarize(result.counts)}`);
 }
 
 if (require.main === module) {

@@ -50,7 +50,7 @@
 | タイムラインのデータ生成 | `docs/supporter-timeline-design.md` の「生成と検証の道具」、`docs/sheets/ticket-sales.2026-08-28.csv` |
 | チケット販売スケジュールの取得・解析 | `docs/supporter-timeline-design.md` の「販売スケジュールの取得と解析」「公式サイトの利用条件」 |
 | 公式サイトからの情報取得 | `docs/news-extraction-research.md`、`docs/supporter-timeline-design.md` の「公式サイトの利用条件」 |
-| キャリアサンガ（仮称。経歴クイズ） | `docs/career-quiz.md` |
+| Career Path SANGA（サンガ選手の経歴クイズ） | `docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md` |
 | クイズの計測（Cloudflare Worker・送信ヘルパー・Analytics Engine） | `docs/quiz-events.md`、`docs/workers.md` |
 
 `docs/dom-inventory.md` は `tools/generate-dom-inventory.mjs` が実装から生成します。
@@ -77,7 +77,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 
 - 日程: `public/data/matches.json`（53件）
 - 選手: `public/data/players.json`（43件。マスコット2件を含む）
-- キャリアサンガ（仮称）の選手データ: `public/data/career-quiz.json`（297件。予想スカッドの `players.json` とは別のデータ。もとのCSVと生成スクリプトはリポジトリに置かない。JSONを手で書き換えず、CSVから作り直す）
+- Career Path SANGA（経歴クイズ）の選手データ: `public/data/career-quiz.json`（297件。予想スカッドの `players.json` とは別のデータ。もとのCSVと生成スクリプトはリポジトリに置かない。JSONを手で書き換えず、CSVから作り直す）
 - チケット販売スケジュール: `docs/sheets/ticket-sales.current.csv`（GitHub Actionsが1日1回、Jリーグチケット側を更新。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内も取得する。2026-10-27から一時停止し、2026-11-06に再開。スイッチは `.github/workflows/ticket-sales-sync.yml` の `PAUSE_OFFICIAL_SANGA_FETCH`（現在 `false`）。`true` で停止。停止中は既存CSVを空にしない）
 - ホーム戦の手入力販売: `docs/sheets/home-sales.manual.csv`（天皇杯など、Jリーグチケットに載らない案内。日次の取り込みは書き換えない）
 - `docs/sheets/schedule.initial.csv` は2026年6月22日時点の49件スナップショットであり、現在値ではない。
@@ -105,7 +105,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 | コマンド | 対象 |
 | --- | --- |
 | `npm run check` | 下記すべて |
-| `npm run check:static` | 日程ページ（データ・JS契約・公開アセット）、キャリアサンガ（仮称）の規則、入口ページとSEO用の生成物、本番取り込みスクリプト、クイズの計測 |
+| `npm run check:static` | 日程ページ（データ・JS契約・公開アセット）、Career Path SANGA（経歴クイズ）の規則、入口ページとSEO用の生成物、本番取り込みスクリプト、クイズの計測 |
 | `npm run check:timeline` | SUPPORTER TIMELINE（`calendar-events` の生成物が最新か、内容が仕様どおりか）。`check:static` から呼ぶ |
 | `npm run check:ticket-sales` | チケット販売スケジュールの解析（作り物の入力で結果が変わっていないか）。`check:timeline` から呼ぶ |
 | `npm run check:sync-stall` | 取り込みの滞りの判定（作り物の入力で結果が変わっていないか）。`check:timeline` から呼ぶ |
@@ -113,7 +113,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 | `npm run check:ticket-sales:current` | 現在値のチケット販売CSVから `calendar-events` を組み立てられるか。`check:timeline` から呼ぶ |
 | `npm run check:squad` | 予想スカッド（JS構文・選手データ・静的契約） |
 | `npm run check:squad:browser` | スカッドの実ブラウザレイアウト（Playwright必須） |
-| `npm run check:career-quiz` | キャリアサンガ（仮称）の規則 `public/assets/career-quiz-core.js`（出題の対象、枠、四択、得点、シェア文、偏差値の計算）。作り物の選手で確かめる。`check:static` から呼ぶ |
+| `npm run check:career-quiz` | Career Path SANGA（経歴クイズ）の規則 `public/assets/career-quiz-core.js`（出題の対象、枠、四択、得点、シェア文、偏差値の計算）。作り物の選手で確かめる。`check:static` から呼ぶ |
 | `npm run check:seo` | 入口ページのカード、`sitemap.xml` / `robots.txt`、各ページの OGP・canonical が `tools/build-seo.mjs` の生成結果と一致するか。`check:static` から呼ぶ。直すときは `npm run generate:seo` |
 | `npm run check:tools` | 本番取り込みスクリプト（JS構文と、検証用FTPサーバーを使った動作確認）。`check:static` から呼ぶ |
 | `npm run check:workers` | クイズの計測の受け口 `workers/quiz-events/`（検証・行への変換・応答・ログを出さないこと）と送信ヘルパー `public/assets/quiz-events.js`（受け口と値の候補・上限が揃っていることも）。`wrangler` なしで `node:test` だけで確かめる。`check:static` から呼ぶ |
