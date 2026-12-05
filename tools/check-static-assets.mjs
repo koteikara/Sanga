@@ -105,6 +105,104 @@ function checkIndexPrerenderedLinks() {
   );
 }
 
+// お問い合わせは Google フォームへのリンクだけにしている（docs/site-index.md「お問い合わせとプライバシーポリシー」）。
+// ページから Google の配信元のスクリプト・埋め込み・フォントなどを読むと、リンクを押す前から Google へ通信が出て、
+// プライバシーポリシー（privacy.html）に書いたことと食い違う。<a href> は移動するだけなので対象外。
+// 見る場所: HTML の src / srcset / <link href> / <object data> / <form action>、HTML と CSS の @import・url()、
+// JavaScript で src に入れる・fetch する文字列。
+const GOOGLE_HOST =
+  /^(?:[a-z0-9-]+\.)*(?:google\.[a-z]{2,3}(?:\.[a-z]{2})?|gstatic\.com|googleapis\.com|googleusercontent\.com|googletagmanager\.com|google-analytics\.com|forms\.gle|goo\.gl)$/i;
+
+function listPublicFiles(dir, predicate) {
+  const found = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...listPublicFiles(full, predicate));
+    else if (predicate(entry.name)) found.push(full);
+  }
+  return found;
+}
+
+function googleHostOf(url) {
+  const match = /^\s*(?:https?:)?\/\/([^/?#:\s]+)/i.exec(url);
+  return match && GOOGLE_HOST.test(match[1]) ? match[1].toLowerCase() : null;
+}
+
+function checkNoGoogleEmbeds() {
+  const publicDir = path.join(rootDir, "public");
+  const found = [];
+  const note = (file, what, host) => found.push(`public/${path.relative(publicDir, file).split(path.sep).join("/")}: ${what}（${host}）`);
+  const cssUrls = (text) => [...text.matchAll(/(?:@import\s+(?:url\(\s*)?|url\(\s*)["']?([^"')\s;]+)/gi)].map((m) => m[1]);
+
+  for (const file of listPublicFiles(publicDir, (name) => name.endsWith(".html"))) {
+    const html = fs.readFileSync(file, "utf8");
+    for (const tag of html.matchAll(/<(script|iframe|frame|img|source|track|video|audio|embed|object|link|input|form|button)\b[^>]*>/gi)) {
+      const name = tag[1].toLowerCase();
+      for (const attr of tag[0].matchAll(/\s(src|srcset|href|data|action|formaction|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+        const key = attr[1].toLowerCase();
+        if (key === "href" && name !== "link") continue;
+        const value = attr[2] ?? attr[3] ?? attr[4] ?? "";
+        const urls = key === "srcset" ? value.split(",").map((part) => part.trim().split(/\s+/)[0]) : [value];
+        for (const url of urls) {
+          const host = googleHostOf(url);
+          if (host) note(file, `<${name} ${key}>`, host);
+        }
+      }
+    }
+    for (const url of cssUrls(html)) {
+      const host = googleHostOf(url);
+      if (host) note(file, "CSS の @import / url()", host);
+    }
+  }
+
+  for (const file of listPublicFiles(path.join(publicDir, "assets"), (name) => name.endsWith(".css"))) {
+    for (const url of cssUrls(fs.readFileSync(file, "utf8"))) {
+      const host = googleHostOf(url);
+      if (host) note(file, "CSS の @import / url()", host);
+    }
+  }
+
+  for (const file of listPublicFiles(path.join(publicDir, "assets"), (name) => /\.m?js$/.test(name))) {
+    const js = fs.readFileSync(file, "utf8");
+    const loads = /(?:\.src\s*=\s*|setAttribute\(\s*["']src["']\s*,\s*|fetch\(\s*|sendBeacon\(\s*|import\(\s*)["'`]([^"'`]+)/g;
+    for (const match of js.matchAll(loads)) {
+      const host = googleHostOf(match[1]);
+      if (host) note(file, "JavaScript で読み込む URL", host);
+    }
+  }
+
+  if (found.length > 0) {
+    errors.push(
+      "TOOLBOX のページから Google のスクリプトや埋め込みを読まない（お問い合わせはリンクだけ）: " + found.join(" / ")
+    );
+    return;
+  }
+
+  console.log("Google の配信元を読むページはありません（お問い合わせはリンクだけ）");
+}
+
+// 決まっていない値を「［未定: …］」の文字で残したまま本番に出さない。
+// いまは privacy.html の最終更新日（デプロイする日に置き換える）。public/ のどの HTML でも落とす。
+const UNDECIDED_MARK = "［未定";
+
+function checkNoUndecidedMarks() {
+  const publicDir = path.join(rootDir, "public");
+  const found = [];
+  for (const file of listPublicFiles(publicDir, (name) => name.endsWith(".html"))) {
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, index) => {
+      if (line.includes(UNDECIDED_MARK)) found.push(`public/${path.relative(publicDir, file).split(path.sep).join("/")}:${index + 1}`);
+    });
+  }
+
+  if (found.length > 0) {
+    errors.push(`privacy.html の最終更新日が未定のまま（「${UNDECIDED_MARK}」が残っています: ${found.join(", ")}）`);
+    return;
+  }
+
+  console.log(`「${UNDECIDED_MARK}」の残っているページはありません`);
+}
+
 // CSSとJavaScriptの参照にはバージョンクエリを必ず付ける。
 // 付け忘れると、中身を直しても再訪した人には古いファイルが使われ続ける。
 // 実際に app.js からCDN依存を外したとき、参照側を上げ忘れていた。
@@ -127,6 +225,7 @@ checkCssBraces("assets/calendar.css");
 checkCssBraces("assets/topbar.css");
 checkCssBraces("assets/away.css");
 checkCssBraces("assets/home.css");
+checkCssBraces("assets/privacy.css");
 checkHtmlReferences("sanga202627season.html", ["assets/style.css", "assets/app.js"]);
 checkHtmlReferences("squad.html", ["assets/squad.css", "assets/squad-builder.js"]);
 checkHtmlReferences("calendar.html", [
@@ -161,8 +260,19 @@ checkHtmlReferences("index.html", [
   "assets/index-page.js",
   "assets/index-nebula.js",
   "assets/index-motion.js",
+  "privacy.html",
+  'data-site-link="contact-form"',
+]);
+checkHtmlReferences("privacy.html", [
+  "assets/privacy.css",
+  "assets/topbar.css",
+  "assets/analytics.js",
+  "index.html",
+  'data-site-link="contact-form"',
 ]);
 checkIndexPrerenderedLinks();
+checkNoGoogleEmbeds();
+checkNoUndecidedMarks();
 
 checkAssetVersions();
 

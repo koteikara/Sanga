@@ -5,6 +5,8 @@
 //    JavaScriptが動かない検索エンジンにもリンクが見えるよう、tools.json から先に書いておく。
 // 3. 各ページの og:image / og:image:alt / og:url / canonical（PAGES の表どおりにそろえる）
 // 4. sitemap の lastmod。ページの中身（?v= を除く）が変わった日。記録は tools/seo-lastmod.json
+// 5. お問い合わせ（Google フォーム）へのリンク。data-site-link="contact-form" の <a> の href を
+//    tools/site-links.json の contactFormUrl にそろえる。URL を書くのはリポジトリの中でこの JSON だけ
 //
 // 使い方:
 //   node tools/build-seo.mjs          生成して書き込む
@@ -43,6 +45,8 @@ const PAGES = [
   { file: "TradePost/index-v1.html", ogp: "ogp/trade.jpg", alt: "SANGA TOOLBOX 求・譲 投稿フォーマット — チケットやグッズの交換を、Xに投稿しやすく。", priority: "0.7" },
   { file: "sanga2025season.html", ogp: "ogp.jpg", alt: COMMON_ALT, priority: "0.3" },
   { file: "sanga_slides.html", ogp: "ogp.jpg", alt: COMMON_ALT, priority: "0.3" },
+  // ツールではない案内のページ。入口のカードには出さず、ABOUT とフッターからリンクする
+  { file: "privacy.html", ogp: "ogp.jpg", alt: COMMON_ALT, priority: "0.3" },
 ];
 
 const problems = [];
@@ -126,8 +130,71 @@ const re = /<!-- tools:begin[^>]*-->[\s\S]*?<!-- tools:end -->/;
 if (!re.test(index)) problems.push("index.html に <!-- tools:begin --> / <!-- tools:end --> がありません");
 else index = index.replace(re, `<!-- tools:begin（tools/build-seo.mjs が data/tools.json から書く。手で直さない） -->\n${cards}\n  <!-- tools:end -->`);
 
-// --- 3. og:image / canonical ---
 const pageText = new Map([[indexPath, index]]);
+
+// --- 3. お問い合わせ（Google フォーム）へのリンク ---
+// フォームの URL は、リポジトリの中で tools/site-links.json の1か所にだけ書く（docs/site-index.md「お問い合わせ」）。
+// public/ の HTML で data-site-link="contact-form" を持つ <a> の href を、ここで書き換える。HTML に手で URL を書かない
+// （初期値は "#"）。受け付けるのは公開用のリンクの2つの形だけ。編集用（/edit）や、?usp= などのクエリ付きは入れない。
+const SITE_LINKS_FILE = "tools/site-links.json";
+const CONTACT_FORM_URL = [
+  /^https:\/\/forms\.gle\/[A-Za-z0-9]+$/,
+  /^https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]+\/viewform$/,
+];
+let siteLinks = null;
+try {
+  siteLinks = JSON.parse(fs.readFileSync(path.join(root, SITE_LINKS_FILE), "utf8"));
+} catch (error) {
+  problems.push(`${SITE_LINKS_FILE} を読めません（${error.code ?? error.message}）`);
+}
+const contactFormUrl = typeof siteLinks?.contactFormUrl === "string" ? siteLinks.contactFormUrl : "";
+const contactFormOk = CONTACT_FORM_URL.some((re) => re.test(contactFormUrl));
+if (!contactFormOk) {
+  // 値そのものは出さない。編集用の URL を入れてしまったとき、ログに残さないため。
+  // 未設定のまま本番に出さないよう、--check は落とす。生成は href="#" のままにして警告だけ出す
+  const message =
+    `${SITE_LINKS_FILE} の contactFormUrl が未設定か、形が違います` +
+    "（受け付けるのは https://forms.gle/… か https://docs.google.com/forms/d/e/…/viewform。?usp= などのクエリは外す。/edit の編集用 URL は入れない）";
+  if (check) problems.push(message);
+  else console.warn(`警告: ${message}。リンクは href="#" のままにします`);
+}
+const SITE_LINKS = { "contact-form": contactFormOk ? contactFormUrl : "#" };
+const listHtml = (dir) =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) return listHtml(abs);
+    return entry.name.endsWith(".html") ? [path.relative(pub, abs).split(path.sep).join("/")] : [];
+  });
+const pageFiles = new Set(PAGES.map((p) => p.file));
+for (const rel of listHtml(pub).sort()) {
+  const original = pageText.get(rel) ?? fs.readFileSync(path.join(pub, rel), "utf8");
+  if (!original.includes("data-site-link")) continue;
+  const html = original.replace(/<a\b[^>]*>/g, (tag) => {
+    const name = /\sdata-site-link="([^"]*)"/.exec(tag)?.[1];
+    if (name === undefined) return tag;
+    if (!Object.hasOwn(SITE_LINKS, name)) {
+      problems.push(`${rel}: data-site-link="${name}" は tools/build-seo.mjs が知らない名前です`);
+      return tag;
+    }
+    if (!/\shref="[^"]*"/.test(tag)) {
+      problems.push(`${rel}: data-site-link="${name}" の <a> に href がありません`);
+      return tag;
+    }
+    // サイトの外（Google）へ移るリンクなので、ABOUT の X と同じく新しいタブで開く
+    if (!/\starget="_blank"/.test(tag) || !/\srel="noopener noreferrer"/.test(tag)) {
+      problems.push(`${rel}: data-site-link="${name}" の <a> には target="_blank" rel="noopener noreferrer" を付ける`);
+    }
+    return tag.replace(/(\shref=")[^"]*(")/, (_, open, close) => `${open}${esc(SITE_LINKS[name])}${close}`);
+  });
+  // <a> 以外に付けた data-site-link は書き換えられない。付け間違いを見逃さない
+  const everywhere = (original.match(/\sdata-site-link=/g) ?? []).length;
+  const onLinks = (original.match(/<a\b[^>]*\sdata-site-link=[^>]*>/g) ?? []).length;
+  if (everywhere !== onLinks) problems.push(`${rel}: data-site-link は <a> にだけ付ける`);
+  if (pageFiles.has(rel)) pageText.set(rel, html);
+  else put(rel, html);
+}
+
+// --- 4. og:image / canonical ---
 for (const p of PAGES) {
   let html = pageText.get(p.file) ?? fs.readFileSync(path.join(pub, p.file), "utf8");
   if (!fs.existsSync(path.join(pub, "assets", p.ogp))) problems.push(`assets/${p.ogp} がありません（${p.file}）`);
@@ -149,7 +216,7 @@ for (const p of PAGES) {
   }
 }
 
-// --- 4. sitemap ---
+// --- 5. sitemap ---
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

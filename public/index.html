@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="SANGA TOOLBOX — 観戦をちょっと楽しくする道具を、サンガを応援する人みんなに。">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%2372246c' width='100' height='100'/><circle cx='50' cy='50' r='40' fill='%23fff' opacity='0.9'/><text x='50' y='60' font-size='60' font-weight='bold' text-anchor='middle' fill='%2372246c'>⚽</text></svg>">
-<link rel="stylesheet" href="assets/index.css?v=cf48824a">
+<link rel="stylesheet" href="assets/index.css?v=2931af47">
 
 <script>
   // 描画が始まる前に決める。module は読み込みが後になるため、
@@ -197,10 +197,18 @@
   <p>一覧の「サポーター仲間のツール」は、別のサポーターが運営する外部サイトへの案内です。</p>
   <p>掲載内容の正確性について作成者は責任を負いません。日程・会場・対戦カードなどは、必ず公式発表を確認してください。</p>
   <p>Cookie を使わないアクセス解析（Cloudflare Web Analytics）を使っています。</p>
+
+  <!-- お問い合わせの href は tools/build-seo.mjs が tools/site-links.json から書く。手で書かない -->
+  <p class="about-links">
+    <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a>
+    ／ <a href="privacy.html">プライバシーポリシー</a>
+  </p>
+  <p class="about-note">お問い合わせは Google のフォームで受け付けています。このサイトの外（Google）へ移動します。</p>
 </section>
 
 <footer class="site-footer">
   <p>SANGA TOOLBOX — unofficial fan tools</p>
+  <p class="footer-links"><a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a> ／ <a href="privacy.html">プライバシーポリシー</a></p>
 </footer>
 
 <script src="assets/index-page.js?v=4eeabd06"></script>
