@@ -1,7 +1,7 @@
 {
   "index.html": {
-    "fingerprint": "94ae73268e86",
-    "lastmod": "2026-12-03"
+    "fingerprint": "dfff289b7210",
+    "lastmod": "2026-12-05"
   },
   "timeline.html": {
     "fingerprint": "d3c1b27bb85c",
@@ -50,5 +50,9 @@
   "sanga_slides.html": {
     "fingerprint": "fce2399d25c6",
     "lastmod": "2026-11-14"
+  },
+  "privacy.html": {
+    "fingerprint": "136ebe82e392",
+    "lastmod": "2026-12-05"
   }
 }

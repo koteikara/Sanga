@@ -568,6 +568,27 @@ body {
 .about-handle a:hover,
 .about-handle a:focus-visible { text-decoration: underline; }
 
+/* お問い合わせとプライバシーポリシー。文中に並ぶリンクなので、色だけでなく下線でも分かるようにする。
+   当たり判定は 44px を保つ */
+.about-links { margin-top: 18px !important; }
+
+.about-links a,
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.about-links a { color: var(--cyan-soft); }
+
+.about-links a:focus-visible,
+.footer-links a:focus-visible {
+  outline: 2px solid var(--cyan-soft);
+  outline-offset: 2px;
+}
+
 /* 元画像は白地の正方形。丸く抜いて、暗い背景から浮くように縁を足す */
 .topbar-mark img {
   display: block;
@@ -586,6 +607,14 @@ body {
 }
 
 .site-footer p { margin: 0; }
+
+/* 脚注の欧文の字間は日本語には広すぎるので、リンクの行だけ詰める */
+.site-footer .footer-links {
+  margin-top: 4px;
+  letter-spacing: 0.04em;
+}
+
+.footer-links a { color: var(--ink-dim); }
 
 /* ---------------- 動きを減らす設定 ---------------- */
 

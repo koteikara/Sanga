@@ -1,6 +1,6 @@
 # 公開サイト入口ページの設計
 
-確認基準日: 2026-12-03
+確認基準日: 2026-12-05
 
 状態: 実装済み。`public/index.html` が入口ページとして動いています（`assets/index.css`、`index-page.js`、
 `index-nebula.js`、`index-motion.js`、`public/data/tools.json` 11件＝現役7・サポーター仲間のツール2・過去2）。
@@ -11,6 +11,7 @@
 2026-11-13に、サンガ色（`--purple-base` と、年間スケジュール・ホーム観戦ガイド・アウェイ遠征ガイドの `accent`）をJリーグ公式ブランドガイド 2026/27 の Primary `#72246C` に合わせました（出典は `docs/source-and-license.md`）。タイムラインや予想スカッドなど、ツールごとの別色はそのままです。
 2026-11-16に、ホーム観戦ガイドの英語版・韓国語版へ、訪日客向けの公式チケットリンクを2つ足しました（「情報構造」）。入口のカードは増やしていません。
 2026-12-03に、現役のグリッドと ARCHIVE のあいだへ「サポーター仲間のツール」（`#community`）を足しました。別のサポーター（@sangasupporter）が運営する外部サイト2件への案内で、`tools.json` の `section` に3つ目の値 `community` を足しています（「情報構造」「`tools.json` のスキーマ」「検証」）。同じ日に、依頼者の判断でこの2件にも現役と同じ画面のサムネイルを載せました（当初は色面だけ）。
+2026-12-05に、入口ページの ABOUT とフッターへ「お問い合わせ（Google フォーム）」と「プライバシーポリシー」のリンクを足し、`public/privacy.html` を作りました。フォームの URL は `tools/site-links.json` の1か所にだけ書き、`tools/build-seo.mjs` が HTML へ入れます（「お問い合わせとプライバシーポリシー」）。入口のカード（`tools.json`）は増やしていません。
 以降の見た目変更は、これまでどおりプロトタイプで確認してから入れます（`docs/ui-prototype-workflow.md`）。ただし2026-12-03のサポーター仲間のツールは例外です（「サポーター仲間のツール」）。
 
 ## 索引
@@ -21,6 +22,7 @@
 | 各ページから入口へ戻る導線 | 公開ページ共通のトップバー |
 | 何を載せるか | 情報構造 |
 | 別のサポーターの外部サイトの載せ方 | サポーター仲間のツール |
+| お問い合わせのリンクとプライバシーポリシー | お問い合わせとプライバシーポリシー |
 | データの形 | `tools.json` のスキーマ |
 | どう描画するか | 描画方式とJavaScript無効時の扱い |
 | メタ情報の方針 | ページ共通のメタ情報 |
@@ -74,6 +76,7 @@
 | `sanga2025season.html` | `assets/topbar.css` | X | `index.html` |
 | `sanga_slides.html` | `assets/topbar.css` | X | `index.html` |
 | `TradePost/index-v1.html` | `../assets/topbar.css` | X | `../index.html` |
+| `privacy.html` | `assets/topbar.css` | X | `index.html` |
 
 `index.html` は読み込みません。入口ページのバーは `assets/index.css` に自前で持っており、
 ページ内アンカー（TOOLS / ARCHIVE / ABOUT）と背景の動きを止めるボタンを持つ点が違います。
@@ -150,7 +153,8 @@
 | サポーター仲間のツール | `community` | 別のサポーターが運営する外部サイト。このサイトの運営ではない | サンガスタジアム・座席案内メーカー、チャント練習（どちらも @sangasupporter） |
 | 過去のページ | `archive` | 更新していないが残しているもの | 2025シーズン日程、選手が思う"サンガのみりょく" |
 
-ページ上の並びは、現役のグリッド → サポーター仲間のツール（`#community`） → ARCHIVE（`#archive`）→ ABOUT です。
+ページ上の並びは、現役のグリッド → サポーター仲間のツール（`#community`） → ARCHIVE（`#archive`）→ ABOUT → フッターです。
+ABOUT の末尾とフッターに、お問い合わせ（Google フォーム）とプライバシーポリシーへのリンクを置きます（2026-12-05。「お問い合わせとプライバシーポリシー」）。どちらもツールではないので、カードにはしません。
 
 以前は「主要ツール／補助ツール／過去のページ」の3区分でしたが、主要と補助を分ける見出しをやめました。3つしかないツールを2つの見出しで割ると、グリッドが細切れになって参考サイトの利点（等間隔に流れる一覧性）が消えるためです。用途の限定は説明文で表せます。
 
@@ -228,6 +232,47 @@ TOOLS・ARCHIVE・ABOUT と動きの切り替えに足すと、実測で幅430px
 | チャント練習 | ページ先頭（題・曲の切替・音程バー・点数欄・「歌って採点」） | YouTube 系（`youtube.com`・`youtube-nocookie.com`・`youtu.be`・`ytimg.com`・`googlevideo.com`・`ggpht.com`）へのリクエストを止め、お手本の動画欄 `section.video` を `display: none` にする。第三者の動画フレームや、読み込みを止めただけの黒い枠を写さないため。公開ページは変えない |
 
 どちらも、撮影でこちらの閲覧が相手の集計に入らないよう、解析用の送信（Cloudflare Web Analytics のビーコン、チャント練習の `/hit`）も止めて撮りました。
+
+## お問い合わせとプライバシーポリシー
+
+2026-12-05時点。お問い合わせは Google フォームで受け付け、このサイトからは**ふつうのリンクを置くだけ**にしています
+（運営者の決定、2026-12-01。自前のフォームと Worker・Turnstile・メール送信はやめた）。
+TOOLBOX のページに Google のスクリプト・`iframe`・フォントなどは読み込みません。リンクを押すまで、Google へは何も送りません。
+
+| 置き場所 | 中身 |
+| --- | --- |
+| `public/index.html` の ABOUT の末尾 | 「お問い合わせ（Google フォーム）」と「プライバシーポリシー」のリンク、その下に「このサイトの外（Google）へ移動します」の注記 |
+| `public/index.html` のフッター | 同じ2つのリンク |
+| `public/privacy.html` | プライバシーポリシー。「6. お問い合わせ」にもフォームへのリンク |
+
+### フォームの URL は1か所にだけ書く
+
+- 正本は `tools/site-links.json` の `contactFormUrl`（2026-12-05に運営者から受け取った公開用の短縮 URL）。HTML に URL を手で書かない。
+- HTML 側は `data-site-link="contact-form"` を付けた `<a href="#">` を置く。`npm run generate:seo`（`fix:asset-versions` からも呼ぶ）で `tools/build-seo.mjs` が `href` を書き換える。
+- 受け付ける形は `https://forms.gle/…`（英数字だけ）か `https://docs.google.com/forms/d/e/…/viewform` の2つだけ。Google がコピー時に付ける `?usp=…` は外して保存する。編集用の URL（`/edit`）、`http:`、ほかのクエリやドメインは受け付けない。
+- `npm run check:seo`（`build-seo.mjs --check`）は次のとき落ちる。
+  - `contactFormUrl` が空、または上の形に合わない（「tools/site-links.json の contactFormUrl が未設定か、形が違います」）。未設定のまま本番に出さないため。値そのものはログに出さない。
+  - HTML の `href` が `contactFormUrl` と違う（「node tools/build-seo.mjs を実行してください」）。
+  - `data-site-link` が `<a>` 以外に付いている、知らない名前になっている、`href` が無い、`target="_blank" rel="noopener noreferrer"` が無い。
+- 生成（`--check` なし）は、`contactFormUrl` が空か形が違えば `href="#"` のままにして警告を出す。
+- リンクは新しいタブで開く。サイトの外（Google）へ移ることを「お問い合わせ（Google フォーム）」のラベルで示し、読み上げには「（新しいタブで開きます）」を `.visually-hidden` で渡す。ABOUT の X と同じ書き方。
+
+### プライバシーポリシー（`public/privacy.html`）
+
+- **書くのは、本番に出た時点で実際に動いているものだけ。** 外部への送り先や、集める情報を足し引きする PR では、このページも同じ PR で直す。
+- 2026-12-05時点の中身: アクセス解析（Cloudflare Web Analytics）、お問い合わせ（Google フォーム）、提携リンクと画像（楽天トラベル、A8.net）、地図と写真（OpenStreetMap、Wikimedia Commons）、ブラウザに保存する情報（localStorage）、外部へ送られる情報の一覧、変更。運営者表記は「Tesaguri」。
+- クイズの計測（Workers Analytics Engine）は、計測の PR で「1-2」として足す。
+- 形は既存の読み物のページ（`timeline-calendar.html`）に合わせ、暗い地に白い紙の面で本文を置く。CSS は `assets/privacy.css` だけで、`timeline.css` は読まない。スクリプトは `assets/analytics.js`（全ページ共通）だけ。
+- `tools/build-seo.mjs` の `PAGES` に載せている（OGP は共通画像、`priority` 0.3）。入口のカードには載せない。
+
+### Google の配信元を読まないことの検査
+
+`tools/check-static-assets.mjs`（`check:static`）は、`public/` の HTML・CSS・JavaScript が Google の配信元
+（`google.*`、`gstatic.com`、`googleapis.com`、`googleusercontent.com`、`googletagmanager.com`、`google-analytics.com`、`forms.gle`、`goo.gl`）から
+読み込んでいれば落とします。メッセージは「TOOLBOX のページから Google のスクリプトや埋め込みを読まない（お問い合わせはリンクだけ）」です。
+
+- 見るもの: HTML の `src` / `srcset` / `<link href>` / `<object data>` / `<form action>`、HTML と CSS の `@import`・`url()`、JavaScript で `src` に入れる・`fetch` する文字列。
+- 見ないもの: `<a href>`。移動するだけで、押すまで通信しない。観戦ガイドの「大きな地図で見る（Googleマップ）」などのリンクはこれにあたる。
 
 ## `tools.json` のスキーマ
 
@@ -325,7 +370,7 @@ JavaScriptを動かさない検索エンジンにも、JavaScriptが無効な人
 | `og:title` / `og:description` | 各ページの `<title>` と `description` に合わせる |
 | `og:type` | `website` |
 | `og:url` | 本番の公開URL |
-| `og:image` | 主要8ページはページ別の画像（`assets/ogp/*.jpg`）、入口ページとアーカイブ2ページは共通の `assets/ogp.jpg`。いずれも1200×630。`twitter:card` は `summary_large_image` |
+| `og:image` | 主要8ページはページ別の画像（`assets/ogp/*.jpg`）、入口ページとアーカイブ2ページとプライバシーポリシーは共通の `assets/ogp.jpg`。いずれも1200×630。`twitter:card` は `summary_large_image` |
 | `og:image:alt` | 画像に描いた文字と合わせる |
 | canonical | `og:url` と同じ本番URL |
 
@@ -364,7 +409,7 @@ Playwright はプロジェクトの依存ではないので、見つからない
 ## 検索エンジン向けのファイル
 
 `public/sitemap.xml` と `public/robots.txt` は `tools/build-seo.mjs` が `PAGES` の表から生成します。
-手で編集しません。載せるのは入口ページ、主要8ページ、アーカイブ2ページの計11ページで、`priority` も表で決めます。
+手で編集しません。載せるのは入口ページ、主要8ページ、ホーム観戦ガイドの英語版・韓国語版、アーカイブ2ページ、プライバシーポリシーの計14ページ（2026-12-05時点）で、`priority` も表で決めます。
 `robots.txt` はすべて許可し、`sitemap.xml` の場所だけを示します。
 
 各ページの `lastmod`（2026-10-30から）は、ページの中身が変わった日（JST）です。`tools/build-seo.mjs` が各ページのHTMLの指紋
@@ -378,11 +423,11 @@ Playwright はプロジェクトの依存ではないので、見つからない
 
 ## アクセス解析
 
-`public/assets/analytics.js` を全公開ページ（`PAGES` の9ページ）の `<head>` から `defer` で読みます。
+`public/assets/analytics.js` を全公開ページ（`PAGES` の14ページ。2026-12-05時点）の `<head>` から `defer` で読みます。読まないのは、リダイレクトだけの `sanga2025.html` と Search Console の確認用ファイルです。
 Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない集計だけを行います。
 
 * `TOKEN` が空のあいだは何も送らない。2026-10-15にトークンを設定した（Cloudflare 側のサイト名は `sangasanga.stars.ne.jp`）。トークンはページに公開される値で、秘密情報ではない。
-* 入口ページの ABOUT に「Cookie を使わないアクセス解析（Cloudflare Web Analytics）を使っています。」と書いている。
+* 入口ページの ABOUT に「Cookie を使わないアクセス解析（Cloudflare Web Analytics）を使っています。」と書いている。送る情報と送り先は `privacy.html` の「1. アクセス解析」に書いている。
 * 本番のホスト（`sangasanga.stars.ne.jp`）以外では送らない。GitHub Pages の確認環境や手元の数字は混ざらない。
 * 有効にする手順はファイル冒頭のコメントにある。トークンを入れたら `npm run fix:asset-versions` を実行し、本番反映する。
 
@@ -440,9 +485,11 @@ Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない
 
 * `index.html` が `tools.json` と入口用JavaScriptを参照していること。
 * `<!-- tools:begin -->` と `<!-- tools:end -->` の間のリンク先が、`tools.json` の全件の `href` と一致すること。ブロック内でツールの `href` 以外に許すのは、`community` の `operator.profileUrl` だけ（データに無い外部リンクを見逃さない）。
+* `index.html` が `privacy.html` と `data-site-link="contact-form"` を持つこと。`privacy.html` が `assets/privacy.css`・`assets/topbar.css`・`assets/analytics.js`・`index.html`・`data-site-link="contact-form"` を持つこと（2026-12-05）。
+* `public/` のどのページも Google の配信元から読み込まないこと（2026-12-05。「お問い合わせとプライバシーポリシー」）。
 
 `npm run check:seo`（`check:static` から呼ぶ）は、`node tools/build-seo.mjs --check` で
-カード、`sitemap.xml`（`lastmod` を含む）、`robots.txt`、各ページの `og:image` / `og:image:alt` / `og:url` / canonical が生成結果と一致するか、`tools/seo-lastmod.json` の指紋がいまのページと一致するかを見ます。
+カード、`sitemap.xml`（`lastmod` を含む）、`robots.txt`、各ページの `og:image` / `og:image:alt` / `og:url` / canonical が生成結果と一致するか、`tools/seo-lastmod.json` の指紋がいまのページと一致するか、お問い合わせのリンクの `href` が `tools/site-links.json` と一致し、その URL が受け付ける形か（2026-12-05）を見ます。
 
 ## 実装の段取り
 
@@ -460,7 +507,7 @@ Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない
 
 | ファイル | 役割 |
 | --- | --- |
-| `public/index.html` | 骨組み。上部バー、見出し、グリッドの器、ABOUT |
+| `public/index.html` | 骨組み。上部バー、見出し、グリッドの器、ABOUT、フッター |
 | `public/assets/index.css` | 配色、背景、キャラクター、グリッド |
 | `public/assets/index-page.js` | 事前出力されたカードに出現演出を付ける。事前出力が無いときだけ `tools.json` から組み立てる |
 | `public/assets/index-nebula.js` | 生WebGLの背景。進行的強化として足す |
@@ -470,7 +517,9 @@ Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない
 | `public/assets/analytics.js` | アクセス解析。全公開ページから読む |
 | `public/assets/ogp/` | ページ別のOGP画像 |
 | `public/sitemap.xml` / `public/robots.txt` | 検索エンジン向け。`tools/build-seo.mjs` が生成 |
-| `tools/build-seo.mjs` | カード、sitemap（`lastmod` 付き）、robots、各ページのOGP・canonical をそろえる |
+| `public/privacy.html` / `public/assets/privacy.css` | プライバシーポリシー（2026-12-05） |
+| `tools/build-seo.mjs` | カード、sitemap（`lastmod` 付き）、robots、各ページのOGP・canonical、お問い合わせのリンクの `href` をそろえる |
+| `tools/site-links.json` | お問い合わせ（Google フォーム）の URL の正本。`tools/build-seo.mjs` が読む。公開しない（URL はリンクとしてページに出る） |
 | `tools/seo-lastmod.json` | sitemap の `lastmod` の記録（ページごとの指紋と日付）。`tools/build-seo.mjs` が書く。公開しない |
 | `tools/ogp/` | ページ別OGP画像の型と生成スクリプト |
 
