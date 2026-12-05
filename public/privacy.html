@@ -50,7 +50,7 @@
   <h2 id="analytics-title">1. アクセス解析（Cloudflare Web Analytics）</h2>
   <p>どのページがどれくらい見られているかを知るために、Cloudflare, Inc. の Cloudflare Web Analytics を使っています。</p>
   <ul>
-    <li>送られる情報: 見たページ（URL のうちページの部分。「?」から後ろは記録されません）、どこから来たか（参照元）、国、端末の種類（パソコン・スマートフォンなど）、ブラウザ、OS、ページの読み込みにかかった時間</li>
+    <li>送られる情報: 見たページ（URL のうちページの部分。「?」や「#」から後ろは記録されません）、どこから来たか（参照元）、国、端末の種類（パソコン・スマートフォンなど）、ブラウザ、OS、ページの読み込みにかかった時間</li>
     <li>Cookie や、ブラウザに保存する ID は使いません。一人ひとりを追いかける集計はしません。</li>
     <li>送り先: Cloudflare（<code>static.cloudflareinsights.com</code> から計測用のスクリプトを読み込み、<code>cloudflareinsights.com</code> へ送ります）</li>
     <li>使い道: ページごとの閲覧数を見て、サイトを直すため</li>
@@ -90,8 +90,8 @@
   <h2 id="map-photo-title">3-2. 地図と写真（OpenStreetMap、Wikimedia Commons）</h2>
   <p>アウェイ遠征ガイドとホーム観戦ガイドでは、地図と写真の一部を外部のサーバーから読み込んでいます。提携（アフィリエイト）リンクではありません。</p>
   <ul>
-    <li>OpenStreetMap（OpenStreetMap Foundation）: スタジアムや駅のまわりの地図を、OpenStreetMap のサーバー（<code>www.openstreetmap.org</code> など）から埋め込みで読み込みます。地図が画面に近づいたときに読み込み、このとき見ているページのアドレスも送られます。</li>
-    <li>Wikimedia Commons（Wikimedia Foundation）: ホーム観戦ガイドの散策の写真の一部を、Wikimedia のサーバー（<code>upload.wikimedia.org</code>）から読み込みます。見ているページのアドレスは送らない設定にしています。</li>
+    <li>OpenStreetMap（OpenStreetMap Foundation）: スタジアムや駅のまわりの地図を、OpenStreetMap のサーバー（<code>www.openstreetmap.org</code>、<code>tile.openstreetmap.org</code>）から埋め込みで読み込みます。地図が画面に近づいたときに読み込み、このとき見ているページのアドレスも送られます。</li>
+    <li>Wikimedia Commons（Wikimedia Foundation）: ホーム観戦ガイドの観光スポットと名産の写真の一部を、Wikimedia のサーバー（<code>upload.wikimedia.org</code>）から読み込みます。見ているページのアドレスは送らない設定にしています。</li>
     <li>読み込むときは、ふつうの通信として、IP アドレス、ブラウザの種類などが、それぞれのサーバーへ送られることがあります。各団体がそれをどう扱うかは、各団体のプライバシーポリシーをご覧ください。</li>
   </ul>
 </section>
@@ -114,7 +114,7 @@
         <tr><th scope="row">楽天トラベル</th><td>アウェイ遠征ガイド、ホーム観戦ガイド</td><td>画像を読み込むときの通信情報</td><td>ホテルの写真の表示</td></tr>
         <tr><th scope="row">A8.net</th><td>アウェイ遠征ガイド、ホーム観戦ガイド</td><td>計測用画像を読み込むときの通信情報</td><td>提携リンクの成果の計測</td></tr>
         <tr><th scope="row">OpenStreetMap</th><td>アウェイ遠征ガイド、ホーム観戦ガイド</td><td>地図を読み込むときの通信情報と、見ているページのアドレス</td><td>地図の表示</td></tr>
-        <tr><th scope="row">Wikimedia Commons</th><td>ホーム観戦ガイド</td><td>写真を読み込むときの通信情報</td><td>散策の写真の表示</td></tr>
+        <tr><th scope="row">Wikimedia Commons</th><td>ホーム観戦ガイド</td><td>写真を読み込むときの通信情報</td><td>観光スポットと名産の写真の表示</td></tr>
       </tbody>
     </table>
   </div>
@@ -129,7 +129,8 @@
 <section class="doc-sec" id="changes">
   <h2 id="changes-title">7. 変更</h2>
   <p>内容を変えるときは、このページを更新します。</p>
-  <p>最終更新日: ［未定: PR1 をマージする日（Asia/Tokyo）］</p>
+  <!-- デプロイする日（Asia/Tokyo）に置き換える。未定の印が残っていると check:static が落ちる（tools/check-static-assets.mjs） -->
+  <p>最終更新日: ［未定: デプロイする日（Asia/Tokyo）］</p>
 </section>
 
 </main>

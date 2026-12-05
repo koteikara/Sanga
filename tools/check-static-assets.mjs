@@ -181,6 +181,28 @@ function checkNoGoogleEmbeds() {
   console.log("Google の配信元を読むページはありません（お問い合わせはリンクだけ）");
 }
 
+// 決まっていない値を「［未定: …］」の文字で残したまま本番に出さない。
+// いまは privacy.html の最終更新日（デプロイする日に置き換える）。public/ のどの HTML でも落とす。
+const UNDECIDED_MARK = "［未定";
+
+function checkNoUndecidedMarks() {
+  const publicDir = path.join(rootDir, "public");
+  const found = [];
+  for (const file of listPublicFiles(publicDir, (name) => name.endsWith(".html"))) {
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, index) => {
+      if (line.includes(UNDECIDED_MARK)) found.push(`public/${path.relative(publicDir, file).split(path.sep).join("/")}:${index + 1}`);
+    });
+  }
+
+  if (found.length > 0) {
+    errors.push(`privacy.html の最終更新日が未定のまま（「${UNDECIDED_MARK}」が残っています: ${found.join(", ")}）`);
+    return;
+  }
+
+  console.log(`「${UNDECIDED_MARK}」の残っているページはありません`);
+}
+
 // CSSとJavaScriptの参照にはバージョンクエリを必ず付ける。
 // 付け忘れると、中身を直しても再訪した人には古いファイルが使われ続ける。
 // 実際に app.js からCDN依存を外したとき、参照側を上げ忘れていた。
@@ -250,6 +272,7 @@ checkHtmlReferences("privacy.html", [
 ]);
 checkIndexPrerenderedLinks();
 checkNoGoogleEmbeds();
+checkNoUndecidedMarks();
 
 checkAssetVersions();
 

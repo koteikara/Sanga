@@ -261,6 +261,8 @@ TOOLBOX のページに Google のスクリプト・`iframe`・フォントな�
 
 - **書くのは、本番に出た時点で実際に動いているものだけ。** 外部への送り先や、集める情報を足し引きする PR では、このページも同じ PR で直す。
 - 2026-12-05時点の中身: アクセス解析（Cloudflare Web Analytics）、お問い合わせ（Google フォーム）、提携リンクと画像（楽天トラベル、A8.net）、地図と写真（OpenStreetMap、Wikimedia Commons）、ブラウザに保存する情報（localStorage）、外部へ送られる情報の一覧、変更。運営者表記は「Tesaguri」。
+- 最終更新日は**デプロイする日（Asia/Tokyo）**にする。決まるまでは `［未定: …］` の文字で置き、`tools/check-static-assets.mjs` が `public/` の HTML に `［未定` が残っていれば落とす（「privacy.html の最終更新日が未定のまま」）。デプロイを頼まれたら、その日の日付に置き換えて `node tools/build-seo.mjs` を実行し、`npm run check` を通し、`rg "［未定" public` が0件になったことを確かめてからマージ・デプロイする。
+- 「3-2. 地図と写真」の送り先は、OpenStreetMap（`www.openstreetmap.org` の埋め込みと、そこから読む `tile.openstreetmap.org` の地図画像）と Wikimedia Commons（`upload.wikimedia.org`、ホーム観戦ガイドの観光スポットと名産の写真6枚。2026-12-05時点）。
 - クイズの計測（Workers Analytics Engine）は、計測の PR で「1-2」として足す。
 - 形は既存の読み物のページ（`timeline-calendar.html`）に合わせ、暗い地に白い紙の面で本文を置く。CSS は `assets/privacy.css` だけで、`timeline.css` は読まない。スクリプトは `assets/analytics.js`（全ページ共通）だけ。
 - `tools/build-seo.mjs` の `PAGES` に載せている（OGP は共通画像、`priority` 0.3）。入口のカードには載せない。
@@ -487,6 +489,7 @@ Cloudflare Web Analytics を使い、Cookie を使わず個人を特定しない
 * `<!-- tools:begin -->` と `<!-- tools:end -->` の間のリンク先が、`tools.json` の全件の `href` と一致すること。ブロック内でツールの `href` 以外に許すのは、`community` の `operator.profileUrl` だけ（データに無い外部リンクを見逃さない）。
 * `index.html` が `privacy.html` と `data-site-link="contact-form"` を持つこと。`privacy.html` が `assets/privacy.css`・`assets/topbar.css`・`assets/analytics.js`・`index.html`・`data-site-link="contact-form"` を持つこと（2026-12-05）。
 * `public/` のどのページも Google の配信元から読み込まないこと（2026-12-05。「お問い合わせとプライバシーポリシー」）。
+* `public/` のどの HTML にも `［未定` が残っていないこと（2026-12-05。いまは `privacy.html` の最終更新日）。
 
 `npm run check:seo`（`check:static` から呼ぶ）は、`node tools/build-seo.mjs --check` で
 カード、`sitemap.xml`（`lastmod` を含む）、`robots.txt`、各ページの `og:image` / `og:image:alt` / `og:url` / canonical が生成結果と一致するか、`tools/seo-lastmod.json` の指紋がいまのページと一致するか、お問い合わせのリンクの `href` が `tools/site-links.json` と一致し、その URL が受け付ける形か（2026-12-05）を見ます。
