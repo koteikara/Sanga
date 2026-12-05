@@ -41,6 +41,7 @@ knowledge_mocs:
 | テスト | 自作Node.jsスクリプト（`node --check` と検証ツール） | JS構文、データ契約、公開アセット参照、版数、生成物の一致 | `package.json` の `check:*`、`tools/validate-*.js`、`tools/check-*.mjs` |
 | テスト | Playwright 1.62.0 + Chromium（CIで都度インストール） | スカッドの実ブラウザレイアウト検証 | `.github/workflows/squad-checks.yml`、`tools/check-squad-layout.mjs` |
 | テスト | 検証用FTPサーバー | 本番取り込みスクリプトの動作確認 | `tools/check-import-tools.mjs` |
+| テスト | Node.js 標準の `node:test` と `vm`（追加の依存なし） | キャリアサンガ（仮称）の規則を、作り物の選手で確かめる | `tools/check-career-quiz-core.mjs`、`package.json` の `check:career-quiz` |
 | 開発ツール | `tools/asset-versions.mjs` | CSS/JS/JSON/画像の `?v=` を内容ハッシュで揃える | `package.json` の `fix:asset-versions` |
 | 開発ツール | `tools/generate-dom-inventory.mjs` | DOMフック一覧 `docs/dom-inventory.md` を実装から生成 | `package.json` の `docs:dom-inventory` |
 | 開発ツール | Claude Code スキル humanizer-ja | 公開ページの日本語文言の推敲 | `.claude/skills/humanizer-ja/` |
@@ -79,6 +80,7 @@ flowchart LR
 - **失敗を沈黙させない**: アウェイとホーム戦（Jリーグチケット）の取り込みは `continue-on-error` で本流を止めない一方、最後のステップでジョブを失敗させます。2026-08-31から10日間の失敗に気付けなかった経緯が根拠です。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、サイトが壊れていた2026-10-27〜2026-11-06は取得自体を止めていました（`PAUSE_OFFICIAL_SANGA_FETCH=true`。現在は `false`）。これは失敗の握りつぶしではなく、壊れた取得先へ毎日取りに行かないための停止です。停止中はジョブを赤くせず、Issueの連続失敗にも足しません。`false` に戻したあとの解析失敗は、これまでどおりジョブの失敗になります。
 - **本番デプロイは手動のみ**: 自動デプロイは行わず、`main` かつ `DEPLOY` 入力を要求します。デプロイ前に暗号化バックアップを必須にします（公開リポジトリのアーティファクトは誰でも取得できるため）。
 - **キャリアサンガ（仮称）の選手データは、JSONだけをリポジトリに置く**: もとのCSVには確認状況や出典のメモが入っているので、CSVと生成スクリプトは置きません。出典のURLも公開しません。生成のときにCSV同士を突き合わせ、合わなければJSONを出さない作りにし、リポジトリ側では `tools/validate-career-quiz.js` が公開JSONだけを見て、出題できる条件を計算し直します（2026-12-05、`docs/career-quiz.md`）。予想スカッドの `players.json` や選手画像とは混ぜません。
+- **キャリアサンガ（仮称）の規則は、画面から切り離した1本に置く**: 出題の対象、枠、四択、得点、シェア文、偏差値の計算を `public/assets/career-quiz-core.js` にまとめ、画面（DOM）、通信、時計、端末の保存領域には触れさせません。乱数は引数で受け取るので、同じ乱数からは同じ1回ができ、ブラウザなしで `node:test` から確かめられます（2026-12-05、`docs/career-quiz.md`）。クイズは利用者の端末に何も保存しません。
 - **LocalStorageの互換性を守る**: 既存キー・保存形式を移行方針なしに変えません。スカッドは新 `squad` 形式を保存しつつ旧 `bench` 形式を読みます（`docs/project-structure.md`）。
 - **UIを伴う変更は `experiments/` で先に試す**: 公開物の正本は `public/` で、`experiments/` はGitHub Pagesでだけ参照できます（`docs/ui-prototype-workflow.md`）。
 - **サンガ色は公式の Primary `#72246C`**: 入口、年間スケジュール、タイムラインの試合と月の帯、観戦ガイド、過密日程のJ1で共有する紫です。出典はJリーグ公式ブランドガイド 2026/27（2026-11-13確認、`docs/source-and-license.md`）。背番号タイルの `#750069`、`--purple-deep` / `--purple-lit`、ネビュラ、ツールごとの別アクセントは別の色として残します。グラデーションの暗側 `#450041` は画面に使っていません。
@@ -100,6 +102,7 @@ npm run check            # check:static と check:squad
 npm run check:static     # 日程ページ、タイムライン生成物、公開アセット、取り込みスクリプト
 npm run check:squad      # 予想スカッドの構文・データ・静的契約
 npm run check:timeline   # チケット販売・アウェイ・ニュース解析と calendar-events
+npm run check:career-quiz   # キャリアサンガ（仮称）の規則（check:static からも呼ぶ）
 BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwright必須
 ```
 

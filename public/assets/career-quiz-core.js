@@ -1,0 +1,471 @@
+// キャリアサンガ（仮称）の規則。
+//
+// 出題の対象、枠、四択、得点、ウィキのみの注記、シェア文、偏差値の計算を、ここ 1 本にまとめる。
+// 画面にも通信にも端末の保存領域にも触れない。乱数は引数で受け取るので、同じ乱数からは
+// 同じ 1 回ができる。規則を変えるときは tools/check-career-quiz-core.mjs のテストも直す。
+// 仕様は docs/career-quiz.md。
+(function (root) {
+  "use strict";
+
+  // ── 名前と決まった数 ─────────────────────────────────────
+  // 名前は仮称。変えるときに触る場所は docs/career-quiz.md にまとめてある。
+  const QUIZ_ID = "career-quiz";
+  const NAME = "キャリアサンガ";
+  const HASHTAG = "#キャリアサンガ";
+  const PAGE_URL = "https://sangasanga.stars.ne.jp/career-quiz.html";
+
+  const MAX_QUESTIONS = 10; // 1 回の問数の上限
+  const CHOICE_COUNT = 4; // 四択
+  const MAX_POINTS = 10; // 1 問の満点
+  const DEVIATION_MIN_COUNT = 100; // 偏差値を出すのに要る回数（仮の線）
+  const DEFAULT_DIFFICULTY = "normal";
+
+  const MODES = ["school", "pro"];
+  const TARGETS = ["current", "ob", "all"];
+  const SCHOOL_STAGES = ["elementary", "juniorHigh", "high", "university"];
+  const DIFFICULTIES = {
+    school: ["easy", "normal", "mixed"],
+    pro: ["easy", "normal", "hard", "mixed"],
+  };
+
+  const LABELS = Object.freeze({
+    mode: Object.freeze({ school: "学生時代のみ", pro: "プロも含む" }),
+    target: Object.freeze({ current: "今のチーム", ob: "OB", all: "全員" }),
+    difficulty: Object.freeze({ easy: "易しい", normal: "ふつう", hard: "むずかしい", mixed: "指定なし（混ぜる）" }),
+    stage: Object.freeze({ elementary: "小学", juniorHigh: "中学", high: "高校", university: "大学" }),
+    pro: "プロ",
+    result: Object.freeze({ correct: "正解", incorrect: "不正解", skip: "スキップ" }),
+  });
+
+  const SHARE_MARKS = { correct: "🟢", incorrect: "🔴", skip: "🔴" };
+  // シェア文の難易度だけは、指定なしを短く「混ぜる」と書く。画面の呼び名（LABELS）は変えない。
+  const SHARE_DIFFICULTY_LABELS = Object.freeze(Object.assign({}, LABELS.difficulty, { mixed: "混ぜる" }));
+
+  // ── 設定 ─────────────────────────────────────────────
+
+  function hasDifficulty(target) {
+    return target !== "current";
+  }
+
+  // 設定画面に出す難易度。今のチームには難易度が無い。
+  function difficultyOptions(mode, target) {
+    if (!MODES.includes(mode) || !TARGETS.includes(target) || !hasDifficulty(target)) return [];
+    return DIFFICULTIES[mode].map((value) => ({ value, label: LABELS.difficulty[value] }));
+  }
+
+  // 選べる設定は 16 通り。
+  function settings() {
+    const list = [];
+    for (const target of TARGETS) {
+      for (const mode of MODES) {
+        if (!hasDifficulty(target)) {
+          list.push({ mode, target, difficulty: null });
+          continue;
+        }
+        for (const difficulty of DIFFICULTIES[mode]) list.push({ mode, target, difficulty });
+      }
+    }
+    return list;
+  }
+
+  function isValidSetting(setting) {
+    if (!setting || !MODES.includes(setting.mode) || !TARGETS.includes(setting.target)) return false;
+    if (!hasDifficulty(setting.target)) return setting.difficulty === null || setting.difficulty === undefined;
+    return DIFFICULTIES[setting.mode].includes(setting.difficulty);
+  }
+
+  function normalizeSetting(setting) {
+    return {
+      mode: setting.mode,
+      target: setting.target,
+      difficulty: hasDifficulty(setting.target) ? setting.difficulty : null,
+    };
+  }
+
+  // 設定の 1 行（ヒント・対象・難易度）。今のチームは難易度を省く。
+  function joinSetting(setting, difficultyLabels) {
+    const parts = [LABELS.mode[setting.mode], LABELS.target[setting.target]];
+    if (hasDifficulty(setting.target)) parts.push(difficultyLabels[setting.difficulty]);
+    return parts.join("・");
+  }
+
+  // 画面用。指定なしは「指定なし（混ぜる）」。
+  function settingLabel(setting) {
+    return joinSetting(setting, LABELS.difficulty);
+  }
+
+  // ── データ ────────────────────────────────────────────
+
+  function isPlainObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  // 読み込んだ JSON が、このクイズで使える形か。細かい検査は tools/validate-career-quiz.js の役目で、
+  // ここでは「壊れたデータで遊ばせない」ための最低限だけを見る。
+  function isValidData(data) {
+    if (!isPlainObject(data) || data.version !== 1 || data.quiz !== QUIZ_ID) return false;
+    if (!Array.isArray(data.players) || data.players.length === 0) return false;
+    return data.players.every(
+      (player) =>
+        isPlainObject(player) &&
+        typeof player.id === "string" &&
+        player.id !== "" &&
+        typeof player.name === "string" &&
+        player.name !== "" &&
+        typeof player.position === "string" &&
+        (player.group === "now" || player.group === "ob") &&
+        isPlainObject(player.stages) &&
+        isPlainObject(player.eligible) &&
+        typeof player.eligible.school === "boolean" &&
+        typeof player.eligible.pro === "boolean" &&
+        Number.isInteger(player.eligible.schoolStages)
+    );
+  }
+
+  // ── 出題の対象 ──────────────────────────────────────────
+
+  // 難易度は学校段の数で決まる。
+  function tierOf(player, mode) {
+    const count = player.eligible.schoolStages;
+    if (count >= 3) return "easy";
+    if (mode === "school") return "normal";
+    return count >= 1 ? "normal" : "hard";
+  }
+
+  function matchesTarget(player, target) {
+    if (target === "current") return player.group === "now";
+    if (target === "ob") return player.group === "ob";
+    return true;
+  }
+
+  function pool(players, setting) {
+    if (!Array.isArray(players) || !isValidSetting(setting)) return [];
+    const { mode, target, difficulty } = normalizeSetting(setting);
+    return players.filter((player) => {
+      if (!isPlainObject(player) || !isPlainObject(player.eligible)) return false;
+      if (!matchesTarget(player, target) || player.eligible[mode] !== true) return false;
+      if (difficulty === null || difficulty === "mixed") return true;
+      return tierOf(player, mode) === difficulty;
+    });
+  }
+
+  function distinctNameCount(players) {
+    return new Set(players.map((player) => player.name)).size;
+  }
+
+  // 人数、名前の種類、問数、遊べるか。同じ名前の選手は、正解としては 1 回に 1 人しか出さず、
+  // 1 つの四択にも並べないので、問数と「四択が作れるか」は名前の種類で数える。
+  function poolInfo(players, setting) {
+    const members = pool(players, setting);
+    const names = distinctNameCount(members);
+    return {
+      size: members.length,
+      names,
+      questions: Math.min(MAX_QUESTIONS, names),
+      playable: names >= CHOICE_COUNT,
+    };
+  }
+
+  // ── 枠 ──────────────────────────────────────────────
+
+  function splitPro(value) {
+    if (typeof value !== "string") return [];
+    return value
+      .split("→")
+      .map((club) => club.trim())
+      .filter((club) => club !== "");
+  }
+
+  // 学校段は値がある段だけ、1 段 1 枠。プロも含むのときは、続けて 1 クラブ 1 枠。
+  // 空の段があってもラベルは詰め直さない（小学が空なら、最初の枠は「中学」）。
+  function boxes(player, mode) {
+    const stages = isPlainObject(player.stages) ? player.stages : {};
+    const wikiOnly = Array.isArray(player.wikiOnly) ? player.wikiOnly : [];
+    const proWikiOnly = Array.isArray(player.proWikiOnly) ? player.proWikiOnly : [];
+    const list = [];
+
+    for (const key of SCHOOL_STAGES) {
+      const text = stages[key];
+      if (typeof text !== "string" || text.trim() === "") continue;
+      list.push({ key, label: LABELS.stage[key], text, wikiOnly: wikiOnly.includes(key) });
+    }
+    if (mode === "pro") {
+      splitPro(stages.pro).forEach((club, index) => {
+        list.push({
+          key: "pro" + (index + 1),
+          label: LABELS.pro + (index + 1),
+          text: club,
+          wikiOnly: proWikiOnly.includes(index),
+        });
+      });
+    }
+    return list;
+  }
+
+  // ── 得点 ─────────────────────────────────────────────
+
+  // 枠が n 個の問を k 個開いた時点で当てたときの点。10 × (n − k + 1) ÷ n の切り上げを、
+  // 小数を使わずに計算する。
+  function score(n, k) {
+    if (!Number.isInteger(n) || !Number.isInteger(k) || n < 1 || k < 1 || k > n) return 0;
+    return Math.floor((MAX_POINTS * (n - k + 1) + n - 1) / n);
+  }
+
+  // ── 1 回ぶんを組み立てる ───────────────────────────────────
+
+  function shuffle(list, rng) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.min(i, Math.floor(rng() * (i + 1)));
+      const held = copy[i];
+      copy[i] = copy[j];
+      copy[j] = held;
+    }
+    return copy;
+  }
+
+  // 不正解の 3 人。同じ設定の対象から、同じポジションを先に引き、足りなければ対象の全体から足す。
+  // 正解と同じ名前の選手と、すでに選んだ名前の選手は入れない。
+  function pickDistractors(members, answer, rng) {
+    const others = members.filter((player) => player.name !== answer.name);
+    const samePosition = shuffle(others.filter((player) => player.position === answer.position), rng);
+    const rest = shuffle(others.filter((player) => player.position !== answer.position), rng);
+    const picked = [];
+    const names = new Set();
+    for (const player of samePosition.concat(rest)) {
+      if (picked.length === CHOICE_COUNT - 1) break;
+      if (names.has(player.name)) continue;
+      names.add(player.name);
+      picked.push(player);
+    }
+    return picked;
+  }
+
+  // 1 回ぶんの問と四択を先に全部決める。乱数を使うのはここだけ。
+  // 設定が選べないもの、または四択が作れない対象なら null。
+  // 正解には、同じ名前の選手を 1 回に 1 人しか使わない。別の問の不正解に、同じ名前のもう 1 人が
+  // 出ることはある（防ぐと、狭い対象で四択が作れなくなるおそれがあるため、防がない）。
+  function start(players, setting, rng) {
+    const random = typeof rng === "function" ? rng : Math.random;
+    if (!isValidSetting(setting)) return null;
+    const normalized = normalizeSetting(setting);
+    const members = pool(players, normalized);
+    if (distinctNameCount(members) < CHOICE_COUNT) return null;
+
+    const answers = [];
+    const usedNames = new Set();
+    for (const player of shuffle(members, random)) {
+      if (answers.length === MAX_QUESTIONS) break;
+      if (usedNames.has(player.name)) continue;
+      usedNames.add(player.name);
+      answers.push(player);
+    }
+
+    const questions = answers.map((answer) => {
+      const choices = shuffle([answer].concat(pickDistractors(members, answer, random)), random);
+      return {
+        player: { id: answer.id, name: answer.name, position: answer.position },
+        boxes: boxes(answer, normalized.mode),
+        choices: choices.map((player) => ({ id: player.id, name: player.name })),
+      };
+    });
+
+    return { setting: normalized, questions, index: 0, opened: 1, phase: "question", outcomes: [] };
+  }
+
+  // ── 問の進み方 ──────────────────────────────────────────
+  // どの関数も、もとの状態を書き換えずに新しい状態を返す。できない操作は同じ状態をそのまま返す。
+
+  function currentQuestion(state) {
+    return state.questions[state.index];
+  }
+
+  // 次のヒント。古い順に 1 枠ずつ開く。
+  function openNext(state) {
+    if (state.phase !== "question" || state.opened >= currentQuestion(state).boxes.length) return state;
+    return Object.assign({}, state, { opened: state.opened + 1 });
+  }
+
+  // 注記を出すのは、答えた時点で開いていた枠にウィキのみがあるときだけ。
+  function hasOpenedWikiOnly(question, opened) {
+    return question.boxes.slice(0, opened).some((box) => box.wikiOnly);
+  }
+
+  function finishQuestion(state, result, chosenId) {
+    const question = currentQuestion(state);
+    const outcome = {
+      result,
+      points: result === "correct" ? score(question.boxes.length, state.opened) : 0,
+      opened: state.opened,
+      chosenId,
+      wikiNote: hasOpenedWikiOnly(question, state.opened),
+    };
+    return Object.assign({}, state, { phase: "answered", outcomes: state.outcomes.concat([outcome]) });
+  }
+
+  // 四択から 1 人選ぶ。1 回で判定し、不正解でもその問は終わる。
+  function answer(state, choiceId) {
+    if (state.phase !== "question") return state;
+    const question = currentQuestion(state);
+    if (!question.choices.some((choice) => choice.id === choiceId)) return state;
+    return finishQuestion(state, choiceId === question.player.id ? "correct" : "incorrect", choiceId);
+  }
+
+  function skip(state) {
+    if (state.phase !== "question") return state;
+    return finishQuestion(state, "skip", null);
+  }
+
+  // 発表のあと、次の問へ。最後の問のあとは結果へ。
+  function advance(state) {
+    if (state.phase !== "answered") return state;
+    if (state.index + 1 >= state.questions.length) return Object.assign({}, state, { phase: "finished" });
+    return Object.assign({}, state, { index: state.index + 1, opened: 1, phase: "question" });
+  }
+
+  function totalScore(state) {
+    return state.outcomes.reduce((total, outcome) => total + outcome.points, 0);
+  }
+
+  // いまの問を、画面に出す形にする。出題中は、閉じた枠の中身を渡さない。
+  // 発表では全部の枠の中身を渡し、答えた時点で開いていたかどうかを open で伝える。
+  function view(state) {
+    const question = currentQuestion(state);
+    const outcome = state.phase === "question" ? null : state.outcomes[state.index];
+    const opened = outcome ? outcome.opened : state.opened;
+    return {
+      phase: state.phase,
+      number: state.index + 1,
+      total: state.questions.length,
+      score: totalScore(state),
+      boxes: question.boxes.map((box, index) => {
+        const open = index < opened;
+        return { key: box.key, label: box.label, open, text: open || outcome ? box.text : null };
+      }),
+      canOpenNext: state.phase === "question" && state.opened < question.boxes.length,
+      choices: question.choices.map((choice) => ({ id: choice.id, name: choice.name })),
+      isLast: state.index + 1 >= state.questions.length,
+      outcome: outcome
+        ? {
+            result: outcome.result,
+            label: LABELS.result[outcome.result],
+            points: outcome.points,
+            chosenId: outcome.chosenId,
+            wikiNote: outcome.wikiNote,
+            name: question.player.name,
+            position: question.player.position,
+          }
+        : null,
+    };
+  }
+
+  // ── 結果とシェア ─────────────────────────────────────────
+
+  function resultText(result, boxCount, opened) {
+    if (result === "correct") return boxCount + "枠中" + opened + "枠目で正解";
+    return LABELS.result[result];
+  }
+
+  function summary(state) {
+    const rows = state.outcomes.map((outcome, index) => {
+      const question = state.questions[index];
+      return {
+        number: index + 1,
+        name: question.player.name,
+        result: outcome.result,
+        points: outcome.points,
+        opened: outcome.opened,
+        boxCount: question.boxes.length,
+        text: resultText(outcome.result, question.boxes.length, outcome.opened),
+      };
+    });
+    return {
+      score: totalScore(state),
+      correct: rows.filter((row) => row.result === "correct").length,
+      total: state.questions.length,
+      finished: state.phase === "finished",
+      rows,
+    };
+  }
+
+  // シェア文。選手の名前と偏差値は入れない。3 行目の指定なしは「混ぜる」（画面の呼び名より短い）。
+  function shareText(result, setting) {
+    return [
+      NAME + " " + result.total + "問チャレンジ " + result.score + "点（" + result.correct + "/" + result.total + "）",
+      result.rows.map((row) => SHARE_MARKS[row.result]).join(""),
+      joinSetting(setting, SHARE_DIFFICULTY_LABELS),
+      HASHTAG,
+      PAGE_URL,
+    ].join("\n");
+  }
+
+  // X は text に URL も含める（url= は使わない）。追跡用のクエリは付けない。
+  function shareLinks(text) {
+    const encoded = encodeURIComponent(text);
+    return {
+      x: "https://x.com/intent/post?text=" + encoded,
+      line: "https://line.me/R/msg/text/?" + encoded,
+    };
+  }
+
+  // ── 偏差値 ────────────────────────────────────────────
+
+  // 統計のなかから、同じ設定の項目を探す。無ければ null。
+  function findStat(stats, setting) {
+    if (!isPlainObject(stats) || !Array.isArray(stats.settings) || !isValidSetting(setting)) return null;
+    const wanted = normalizeSetting(setting);
+    const found = stats.settings.find(
+      (entry) =>
+        isPlainObject(entry) &&
+        entry.mode === wanted.mode &&
+        entry.target === wanted.target &&
+        (entry.difficulty === undefined ? null : entry.difficulty) === wanted.difficulty
+    );
+    return found || null;
+  }
+
+  // 偏差値 = 50 + 10 × (点 − 平均) ÷ 標準偏差 を四捨五入。標準偏差は渡された値（母集団の標準偏差）を
+  // そのまま使い、ここで作り直さない。次のどれかなら null:
+  // 自分の回が 10 問でない（total が 10 でない、省略、数でない）、回数が足りない、標準偏差が 0 以下、数でない。
+  function deviation(stat, points, total) {
+    if (total !== MAX_QUESTIONS) return null;
+    if (!isPlainObject(stat)) return null;
+    const { n, mean, sd } = stat;
+    if (![n, mean, sd, points].every((value) => typeof value === "number" && Number.isFinite(value))) return null;
+    if (n < DEVIATION_MIN_COUNT || sd <= 0) return null;
+    return Math.round(50 + (10 * (points - mean)) / sd);
+  }
+
+  root.CareerQuizCore = Object.freeze({
+    QUIZ_ID,
+    NAME,
+    HASHTAG,
+    PAGE_URL,
+    MAX_QUESTIONS,
+    CHOICE_COUNT,
+    MAX_POINTS,
+    DEVIATION_MIN_COUNT,
+    DEFAULT_DIFFICULTY,
+    LABELS,
+    settings,
+    difficultyOptions,
+    isValidSetting,
+    settingLabel,
+    isValidData,
+    pool,
+    poolInfo,
+    boxes,
+    score,
+    start,
+    openNext,
+    answer,
+    skip,
+    advance,
+    view,
+    summary,
+    shareText,
+    shareLinks,
+    findStat,
+    deviation,
+  });
+})(typeof window !== "undefined" ? window : globalThis);
