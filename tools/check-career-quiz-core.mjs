@@ -1,0 +1,961 @@
+// キャリアサンガ（仮称）の規則 public/assets/career-quiz-core.js のテスト。
+//
+// 使い方: node tools/check-career-quiz-core.mjs（npm run check:career-quiz から呼ぶ）
+//
+// 選手は作り物で、実在の選手・学校・クラブではない。public/data/career-quiz.json と
+// tools/validate-career-quiz.js の両方があるときは、最後に実データでも同じことを確かめる。
+// 仕様は docs/career-quiz.md。
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const corePath = path.join(repoRoot, "public", "assets", "career-quiz-core.js");
+const dataPath = path.join(repoRoot, "public", "data", "career-quiz.json");
+const validatorPath = path.join(repoRoot, "tools", "validate-career-quiz.js");
+
+const coreSource = fs.readFileSync(corePath, "utf8");
+// 同じ文脈で読む。別の文脈で読むと、返ってきた配列やオブジェクトが deepStrictEqual で別物になる。
+vm.runInThisContext(coreSource, { filename: corePath });
+const core = globalThis.CareerQuizCore;
+
+// ── テストの道具 ─────────────────────────────────────────
+
+// 種つきの疑似乱数（mulberry32）。同じ種からは同じ並びが出る。
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const POSITIONS = ["GK", "DF", "MF", "FW"];
+const STAGE_KEYS_BY_COUNT = [
+  [],
+  ["high"],
+  ["juniorHigh", "high"],
+  ["elementary", "juniorHigh", "high"],
+  ["elementary", "juniorHigh", "high", "university"],
+];
+const STAGE_TEXT = { elementary: "第一少年団", juniorHigh: "北中学校", high: "東高等学校", university: "西大学" };
+const PRO_KINDS = ["", "京都", "北クラブ→京都", "京都→南クラブ（期限付き）→京都→東クラブ"];
+
+let serial = 0;
+
+// 作り物の選手を 1 人作る。eligible は、作り物の学校名がどれも見分けられる前提で付ける。
+function makePlayer({ group = "ob", position, stageCount = 0, stages, pro = "", name, wikiOnly, proWikiOnly }) {
+  serial += 1;
+  const id = `T${String(serial).padStart(3, "0")}`;
+  const schoolStages = stages || Object.fromEntries(STAGE_KEYS_BY_COUNT[stageCount].map((key) => [key, STAGE_TEXT[key]]));
+  const count = Object.keys(schoolStages).length;
+  const player = {
+    id,
+    name: name || `選手${id}`,
+    group,
+    position: position || POSITIONS[serial % POSITIONS.length],
+    stages: { ...schoolStages, ...(pro ? { pro } : {}) },
+    eligible: {
+      school: count >= 2,
+      pro: pro.split("→").some((club) => club !== "" && club.replace("（期限付き）", "") !== "京都"),
+      schoolStages: count,
+    },
+  };
+  if (wikiOnly) player.wikiOnly = wikiOnly;
+  if (proWikiOnly) player.proWikiOnly = proWikiOnly;
+  return player;
+}
+
+// 16 通りの設定をひととおり試すための選手たち。
+// 今のチームは（学校段 5 通り × プロ 4 通り）を 1 人ずつで 20 人、OB は 3 人ずつで 60 人。
+// さらに、同じ名前の OB を 2 人（学校段 0、プロあり）足す。合わせて 82 人。
+function makeLeague() {
+  const players = [];
+  for (const [group, each] of [["now", 1], ["ob", 3]]) {
+    for (let stageCount = 0; stageCount <= 4; stageCount += 1) {
+      for (const pro of PRO_KINDS) {
+        for (let i = 0; i < each; i += 1) players.push(makePlayer({ group, stageCount, pro }));
+      }
+    }
+  }
+  players.push(makePlayer({ group: "ob", position: "FW", pro: "北クラブ→京都", name: "同名選手" }));
+  players.push(makePlayer({ group: "ob", position: "FW", pro: "西クラブ→京都（期限付き）", name: "同名選手" }));
+  return players;
+}
+
+const LEAGUE = makeLeague();
+
+// makeLeague() の作り方から手で数えた人数。[人数, 名前の種類]
+const LEAGUE_POOLS = [
+  ["school", "current", null, 12, 12],
+  ["pro", "current", null, 10, 10],
+  ["school", "ob", "easy", 24, 24],
+  ["school", "ob", "normal", 12, 12],
+  ["school", "ob", "mixed", 36, 36],
+  ["pro", "ob", "easy", 12, 12],
+  ["pro", "ob", "normal", 12, 12],
+  ["pro", "ob", "hard", 8, 7],
+  ["pro", "ob", "mixed", 32, 31],
+  ["school", "all", "easy", 32, 32],
+  ["school", "all", "normal", 16, 16],
+  ["school", "all", "mixed", 48, 48],
+  ["pro", "all", "easy", 16, 16],
+  ["pro", "all", "normal", 16, 16],
+  ["pro", "all", "hard", 10, 9],
+  ["pro", "all", "mixed", 42, 41],
+];
+
+function settingKey(setting) {
+  return `${setting.mode}/${setting.target}/${setting.difficulty}`;
+}
+
+// 1 回ぶんが決まりを守っているか（実データでも使う）。
+function assertRunIsSound(players, setting, state, label) {
+  const members = core.pool(players, setting);
+  const memberIds = new Set(members.map((player) => player.id));
+  const byId = new Map(members.map((player) => [player.id, player]));
+  const info = core.poolInfo(players, setting);
+
+  assert.equal(state.questions.length, info.questions, `${label}: 問数`);
+  const answerIds = state.questions.map((question) => question.player.id);
+  const answerNames = state.questions.map((question) => question.player.name);
+  assert.equal(new Set(answerIds).size, answerIds.length, `${label}: 同じ id が 2 度出た`);
+  assert.equal(new Set(answerNames).size, answerNames.length, `${label}: 同じ名前が 2 度出た`);
+
+  for (const question of state.questions) {
+    const answer = byId.get(question.player.id);
+    assert.ok(answer, `${label}: 正解が対象の外`);
+    assert.ok(question.boxes.length >= 1, `${label}: 枠が無い問`);
+    assert.equal(question.choices.length, core.CHOICE_COUNT, `${label}: 四択の数`);
+    const names = question.choices.map((choice) => choice.name);
+    assert.equal(new Set(names).size, names.length, `${label}: 四択に同じ名前`);
+    assert.equal(question.choices.filter((choice) => choice.id === answer.id).length, 1, `${label}: 四択に正解が 1 人`);
+    for (const choice of question.choices) {
+      assert.ok(memberIds.has(choice.id), `${label}: 不正解が対象の外`);
+      assert.equal(choice.name, byId.get(choice.id).name, `${label}: 名前に何か足されている`);
+      assert.deepEqual(Object.keys(choice), ["id", "name"], `${label}: 選択肢に名前以外が入っている`);
+    }
+    // 同じポジションを優先しているか。引ける人数のぶんだけ、同じポジションが入っているはず。
+    const sameNames = new Set(
+      members
+        .filter((player) => player.position === answer.position && player.name !== answer.name)
+        .map((player) => player.name)
+    );
+    const picked = question.choices.filter(
+      (choice) => choice.id !== answer.id && byId.get(choice.id).position === answer.position
+    ).length;
+    assert.equal(picked, Math.min(core.CHOICE_COUNT - 1, sameNames.size), `${label}: 同じポジションの優先`);
+  }
+}
+
+// いつも正解を、決まった枠数だけ開いてから答える。
+function playAll(state, openCount = 1) {
+  let current = state;
+  while (current.phase !== "finished") {
+    for (let i = 1; i < openCount; i += 1) current = core.openNext(current);
+    current = core.answer(current, current.questions[current.index].player.id);
+    current = core.advance(current);
+  }
+  return current;
+}
+
+function wrongChoice(state) {
+  const question = state.questions[state.index];
+  return question.choices.find((choice) => choice.id !== question.player.id).id;
+}
+
+// ── 読み込み ──────────────────────────────────────────
+
+test("core は window があれば window に、無ければ globalThis に生える", () => {
+  assert.equal(typeof core, "object");
+  const sandbox = { window: {} };
+  vm.runInNewContext(coreSource, sandbox);
+  assert.equal(typeof sandbox.window.CareerQuizCore.start, "function");
+  assert.equal(sandbox.CareerQuizCore, undefined);
+  assert.ok(Object.isFrozen(core));
+});
+
+test("core は画面・通信・端末の保存領域に触れない", () => {
+  const code = coreSource
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("//"))
+    .join("\n");
+  for (const word of ["document", "fetch(", "XMLHttpRequest", "navigator", "location", "localStorage", "sessionStorage", "indexedDB", "cookie", "Date"]) {
+    assert.ok(!code.includes(word), `career-quiz-core.js に ${word} がある`);
+  }
+  assert.equal(code.split("Math.random").length - 1, 1, "Math.random は、乱数が渡されないときの既定の 1 か所だけ");
+  assert.equal(code.split("window").length - 1, 2, "window は、最後の 1 行（生やす先を決める）だけ");
+});
+
+test("名前・ハッシュタグ・URL・識別子", () => {
+  assert.equal(core.NAME, "キャリアサンガ");
+  assert.equal(core.HASHTAG, "#キャリアサンガ");
+  assert.equal(core.PAGE_URL, "https://sangasanga.stars.ne.jp/career-quiz.html");
+  assert.equal(core.QUIZ_ID, "career-quiz");
+  assert.equal(core.MAX_QUESTIONS, 10);
+  assert.equal(core.CHOICE_COUNT, 4);
+  assert.equal(core.DEVIATION_MIN_COUNT, 100);
+});
+
+// ── 設定 ─────────────────────────────────────────────
+
+test("選べる設定は 16 通りで、今のチームには難易度が無い", () => {
+  const keys = core.settings().map(settingKey);
+  assert.deepEqual(keys.slice().sort(), LEAGUE_POOLS.map(([mode, target, difficulty]) => `${mode}/${target}/${difficulty}`).sort());
+  assert.equal(keys.length, 16);
+  assert.equal(new Set(keys).size, 16);
+  for (const setting of core.settings()) {
+    assert.ok(core.isValidSetting(setting));
+    assert.equal(setting.difficulty === null, setting.target === "current");
+  }
+});
+
+test("難易度の選択肢: 今のチームは無し、学生時代のみに「むずかしい」は無い、初期値は「ふつう」", () => {
+  assert.deepEqual(core.difficultyOptions("school", "current"), []);
+  assert.deepEqual(core.difficultyOptions("pro", "current"), []);
+  for (const target of ["ob", "all"]) {
+    assert.deepEqual(core.difficultyOptions("school", target), [
+      { value: "easy", label: "易しい" },
+      { value: "normal", label: "ふつう" },
+      { value: "mixed", label: "指定なし（混ぜる）" },
+    ]);
+    assert.deepEqual(core.difficultyOptions("pro", target), [
+      { value: "easy", label: "易しい" },
+      { value: "normal", label: "ふつう" },
+      { value: "hard", label: "むずかしい" },
+      { value: "mixed", label: "指定なし（混ぜる）" },
+    ]);
+  }
+  assert.equal(core.DEFAULT_DIFFICULTY, "normal");
+  assert.deepEqual(core.difficultyOptions("school", "somewhere"), []);
+});
+
+test("選べない設定をはじく", () => {
+  const invalid = [
+    { mode: "school", target: "ob", difficulty: "hard" },
+    { mode: "school", target: "all", difficulty: "hard" },
+    { mode: "school", target: "current", difficulty: "easy" },
+    { mode: "pro", target: "current", difficulty: "mixed" },
+    { mode: "pro", target: "ob", difficulty: null },
+    { mode: "pro", target: "ob" },
+    { mode: "both", target: "ob", difficulty: "easy" },
+    { mode: "pro", target: "everyone", difficulty: "easy" },
+    null,
+  ];
+  for (const setting of invalid) {
+    assert.equal(core.isValidSetting(setting), false, JSON.stringify(setting));
+    assert.deepEqual(core.pool(LEAGUE, setting), []);
+    assert.equal(core.start(LEAGUE, setting, seeded(1)), null);
+    assert.equal(core.poolInfo(LEAGUE, setting).playable, false);
+  }
+  assert.ok(core.isValidSetting({ mode: "school", target: "current" }), "今のチームは difficulty を省いてもよい");
+  assert.deepEqual(core.start(LEAGUE, { mode: "school", target: "current" }, seeded(1)).setting, {
+    mode: "school",
+    target: "current",
+    difficulty: null,
+  });
+});
+
+// ── 出題の対象 ──────────────────────────────────────────
+
+test("16 通りの設定の人数（作り物）", () => {
+  for (const [mode, target, difficulty, size, names] of LEAGUE_POOLS) {
+    const setting = { mode, target, difficulty };
+    const info = core.poolInfo(LEAGUE, setting);
+    assert.equal(core.pool(LEAGUE, setting).length, size, settingKey(setting));
+    assert.deepEqual(info, { size, names, questions: Math.min(10, names), playable: true }, settingKey(setting));
+  }
+});
+
+test("「指定なし（混ぜる）」の人数は、易しい・ふつう（・むずかしい）の合計", () => {
+  for (const target of ["ob", "all"]) {
+    for (const mode of ["school", "pro"]) {
+      const sizes = Object.fromEntries(
+        core.difficultyOptions(mode, target).map(({ value }) => [value, core.pool(LEAGUE, { mode, target, difficulty: value }).length])
+      );
+      const { mixed, ...tiers } = sizes;
+      assert.equal(mixed, Object.values(tiers).reduce((a, b) => a + b, 0), `${mode}/${target}`);
+    }
+  }
+});
+
+test("対象の絞り方: 区分、出題できるか、学校段の数", () => {
+  const ids = (setting) => new Set(core.pool(LEAGUE, setting).map((player) => player.id));
+  for (const player of LEAGUE) {
+    const count = player.eligible.schoolStages;
+    assert.equal(ids({ mode: "school", target: "current", difficulty: null }).has(player.id), player.group === "now" && player.eligible.school);
+    assert.equal(ids({ mode: "pro", target: "ob", difficulty: "mixed" }).has(player.id), player.group === "ob" && player.eligible.pro);
+    assert.equal(ids({ mode: "school", target: "all", difficulty: "easy" }).has(player.id), player.eligible.school && count >= 3);
+    assert.equal(ids({ mode: "school", target: "all", difficulty: "normal" }).has(player.id), player.eligible.school && count === 2);
+    assert.equal(ids({ mode: "pro", target: "all", difficulty: "easy" }).has(player.id), player.eligible.pro && count >= 3);
+    assert.equal(ids({ mode: "pro", target: "all", difficulty: "normal" }).has(player.id), player.eligible.pro && (count === 1 || count === 2));
+    assert.equal(ids({ mode: "pro", target: "all", difficulty: "hard" }).has(player.id), player.eligible.pro && count === 0);
+  }
+});
+
+test("対象が 10 人未満ならその人数だけ出し、名前が 4 種類未満なら遊べない", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "normal" };
+  const seven = Array.from({ length: 7 }, () => makePlayer({ stageCount: 2 }));
+  assert.deepEqual(core.poolInfo(seven, setting), { size: 7, names: 7, questions: 7, playable: true });
+  assert.equal(core.start(seven, setting, seeded(3)).questions.length, 7);
+
+  const four = seven.slice(0, 4);
+  assert.deepEqual(core.poolInfo(four, setting), { size: 4, names: 4, questions: 4, playable: true });
+  const state = core.start(four, setting, seeded(3));
+  assert.equal(state.questions.length, 4);
+  for (const question of state.questions) {
+    assert.deepEqual(question.choices.map((choice) => choice.id).sort(), four.map((player) => player.id).sort());
+  }
+
+  const three = seven.slice(0, 3);
+  assert.deepEqual(core.poolInfo(three, setting), { size: 3, names: 3, questions: 3, playable: false });
+  assert.equal(core.start(three, setting, seeded(3)), null);
+
+  // 4 人いても、同じ名前が 2 人なら名前は 3 種類。四択が作れない。
+  const sameName = three.concat([makePlayer({ stageCount: 2, name: three[0].name })]);
+  assert.deepEqual(core.poolInfo(sameName, setting), { size: 4, names: 3, questions: 3, playable: false });
+  assert.equal(core.start(sameName, setting, seeded(3)), null);
+
+  assert.deepEqual(core.poolInfo([], setting), { size: 0, names: 0, questions: 0, playable: false });
+  assert.deepEqual(core.pool(null, setting), []);
+});
+
+// ── 枠 ──────────────────────────────────────────────
+
+test("枠: 空の学校段は枠もラベルも作らず、ラベルを詰め直さない", () => {
+  const player = makePlayer({ stages: { juniorHigh: "北中学校", university: "西大学" }, wikiOnly: ["university"] });
+  assert.deepEqual(core.boxes(player, "school"), [
+    { key: "juniorHigh", label: "中学", text: "北中学校", wikiOnly: false },
+    { key: "university", label: "大学", text: "西大学", wikiOnly: true },
+  ]);
+  const all = makePlayer({ stageCount: 4 });
+  assert.deepEqual(core.boxes(all, "school").map((box) => box.label), ["小学", "中学", "高校", "大学"]);
+  assert.deepEqual(core.boxes(makePlayer({ stageCount: 0 }), "school"), []);
+});
+
+test("枠: 学校段の中の「→」は分けず、1 段 1 枠のまま", () => {
+  const player = makePlayer({ stages: { elementary: "第一少年団→第二少年団（南小学校）", high: "東高等学校" } });
+  assert.deepEqual(core.boxes(player, "school").map((box) => box.text), ["第一少年団→第二少年団（南小学校）", "東高等学校"]);
+});
+
+test("枠: プロも含むでは 1 クラブ 1 枠。前後の空白と空の要素を除き、京都と（期限付き）は残す", () => {
+  const player = makePlayer({
+    stages: { high: "東高等学校" },
+    pro: " 京都 →南クラブ（期限付き）→→ 京都→東クラブ ",
+    proWikiOnly: [1, 3],
+  });
+  assert.deepEqual(core.boxes(player, "pro"), [
+    { key: "high", label: "高校", text: "東高等学校", wikiOnly: false },
+    { key: "pro1", label: "プロ1", text: "京都", wikiOnly: false },
+    { key: "pro2", label: "プロ2", text: "南クラブ（期限付き）", wikiOnly: true },
+    { key: "pro3", label: "プロ3", text: "京都", wikiOnly: false },
+    { key: "pro4", label: "プロ4", text: "東クラブ", wikiOnly: true },
+  ]);
+});
+
+test("枠: 学生時代のみにはプロの枠が出ない。プロ経歴が無ければプロも含むでも出ない", () => {
+  const withPro = makePlayer({ stageCount: 2, pro: "北クラブ→京都", proWikiOnly: [0, 1] });
+  assert.deepEqual(core.boxes(withPro, "school").map((box) => box.key), ["juniorHigh", "high"]);
+  assert.deepEqual(core.boxes(withPro, "pro").map((box) => box.key), ["juniorHigh", "high", "pro1", "pro2"]);
+  assert.deepEqual(core.boxes(makePlayer({ stageCount: 3 }), "pro").map((box) => box.key), ["elementary", "juniorHigh", "high"]);
+});
+
+// ── 得点 ─────────────────────────────────────────────
+
+test("得点表", () => {
+  const table = (n) => Array.from({ length: n }, (_, index) => core.score(n, index + 1));
+  assert.deepEqual(table(1), [10]);
+  assert.deepEqual(table(2), [10, 5]);
+  assert.deepEqual(table(3), [10, 7, 4]);
+  assert.deepEqual(table(4), [10, 8, 5, 3]);
+  assert.deepEqual(table(5), [10, 8, 6, 4, 2]);
+  assert.deepEqual(table(6), [10, 9, 7, 5, 4, 2]);
+  assert.equal(core.score(22, 22), 1);
+});
+
+test("得点: 1 枠目は 10 点、正解は 1 点以上、開くほど増えない、整数で切り上げ", () => {
+  for (let n = 1; n <= 40; n += 1) {
+    assert.equal(core.score(n, 1), 10);
+    for (let k = 1; k <= n; k += 1) {
+      const points = core.score(n, k);
+      assert.ok(Number.isInteger(points) && points >= 1 && points <= 10, `N=${n} k=${k}`);
+      if (k > 1) assert.ok(points <= core.score(n, k - 1), `N=${n} k=${k} で増えた`);
+      // 切り上げ: points は、points × n ≥ 10 × (n − k + 1) を満たすいちばん小さい整数。
+      assert.ok(points * n >= 10 * (n - k + 1) && (points - 1) * n < 10 * (n - k + 1), `N=${n} k=${k}`);
+    }
+  }
+});
+
+test("得点: 範囲の外と整数でない値は 0 点", () => {
+  for (const [n, k] of [[0, 1], [4, 0], [4, 5], [4, 1.5], [2.5, 1], ["4", 1], [4, NaN], [-3, 1]]) {
+    assert.equal(core.score(n, k), 0, `N=${n} k=${k}`);
+  }
+});
+
+// ── 四択 ─────────────────────────────────────────────
+
+test("四択: 同じポジションを先に引き、足りないぶんは対象の全体から足す", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "normal" };
+  const members = [
+    ...["FW", "FW", "FW", "FW", "MF", "MF", "DF", "GK"].map((position) => makePlayer({ stageCount: 2, position })),
+  ];
+  const positionOf = new Map(members.map((player) => [player.id, player.position]));
+  const expectedSame = { FW: 3, MF: 1, DF: 0, GK: 0 };
+  const filled = new Map(members.map((player) => [player.id, new Set()])); // 正解の選手 → ほかのポジションから足された選手
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const state = core.start(members, setting, seeded(seed));
+    assert.equal(state.questions.length, 8);
+    for (const question of state.questions) {
+      const position = question.player.position;
+      const others = question.choices.filter((choice) => choice.id !== question.player.id);
+      const same = others.filter((choice) => positionOf.get(choice.id) === position);
+      assert.equal(same.length, expectedSame[position], `seed ${seed} ${position}`);
+      assert.equal(question.choices.length, 4);
+      for (const choice of others) {
+        if (positionOf.get(choice.id) !== position) filled.get(question.player.id).add(choice.id);
+      }
+    }
+    assertRunIsSound(members, setting, state, `seed ${seed}`);
+  }
+  // 足すぶんは、ほかのポジションの全員から回ごとに選ぶ（決まった顔ぶれにならない）。FW は足さない。
+  for (const player of members) {
+    const candidates = player.position === "FW" ? [] : members.filter((other) => other.position !== player.position);
+    assert.deepEqual([...filled.get(player.id)].sort(), candidates.map((other) => other.id).sort(), `${player.position} ${player.id} に足された選手`);
+  }
+});
+
+test("四択: 不正解は同じ設定の対象からだけ引く", () => {
+  const setting = { mode: "pro", target: "ob", difficulty: "hard" };
+  const allowed = new Set(core.pool(LEAGUE, setting).map((player) => player.id));
+  for (let seed = 1; seed <= 50; seed += 1) {
+    for (const question of core.start(LEAGUE, setting, seeded(seed)).questions) {
+      for (const choice of question.choices) assert.ok(allowed.has(choice.id), `seed ${seed}`);
+    }
+  }
+});
+
+test("同じ名前の 2 人: 1 回に 1 人だけ。四択にも並ばない。名前に区別のラベルを付けない", () => {
+  const setting = { mode: "pro", target: "ob", difficulty: "hard" };
+  const twins = LEAGUE.filter((player) => player.name === "同名選手");
+  assert.equal(twins.length, 2);
+  const twinIds = new Set(twins.map((player) => player.id));
+  let appeared = 0;
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const state = core.start(LEAGUE, setting, seeded(seed));
+    assert.equal(state.questions.length, 7, "8 人いるが、名前は 7 種類なので 7 問");
+    const asAnswer = state.questions.filter((question) => twinIds.has(question.player.id));
+    assert.ok(asAnswer.length <= 1, `seed ${seed}: 同じ回に 2 人とも出た`);
+    appeared += asAnswer.length;
+    for (const question of state.questions) {
+      const inChoices = question.choices.filter((choice) => twinIds.has(choice.id));
+      assert.ok(inChoices.length <= 1, `seed ${seed}: 四択に 2 人とも並んだ`);
+      for (const choice of inChoices) assert.equal(choice.name, "同名選手");
+    }
+  }
+  assert.equal(appeared, 300, "名前が 7 種類で 7 問なので、どちらか 1 人は毎回出る");
+});
+
+test("乱数を固定すると同じ 1 回になる。乱数を省いても動く", () => {
+  const setting = { mode: "pro", target: "all", difficulty: "mixed" };
+  const first = core.start(LEAGUE, setting, seeded(20261205));
+  assert.deepEqual(first, core.start(LEAGUE, setting, seeded(20261205)));
+  const others = [1, 2, 3, 4, 5].map((seed) => core.start(LEAGUE, setting, seeded(seed)));
+  assert.ok(others.some((state) => JSON.stringify(state) !== JSON.stringify(first)));
+  assertRunIsSound(LEAGUE, setting, core.start(LEAGUE, setting), "既定の乱数");
+  // 乱数が端の値を返しても壊れない。
+  assertRunIsSound(LEAGUE, setting, core.start(LEAGUE, setting, () => 0), "乱数が 0");
+  assertRunIsSound(LEAGUE, setting, core.start(LEAGUE, setting, () => 1), "乱数が 1");
+  assertRunIsSound(LEAGUE, setting, core.start(LEAGUE, setting, () => 0.999999999), "乱数がほぼ 1");
+});
+
+test("16 通りの設定 × 乱数 200 通り: 同じ id・同じ名前が 2 度出ない、四択が決まりどおり", () => {
+  for (const setting of core.settings()) {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const state = core.start(LEAGUE, setting, seeded(seed * 7919));
+      assertRunIsSound(LEAGUE, setting, state, `${settingKey(setting)} seed ${seed}`);
+      assert.deepEqual(state.setting, setting);
+    }
+  }
+});
+
+test("並びが偏らない: 正解は四択のどの位置にも出て、出題の順も不正解の顔ぶれも回ごとに変わる", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "mixed" };
+  const members = core.pool(LEAGUE, setting);
+  const byId = new Map(members.map((player) => [player.id, player]));
+  const runs = 400;
+  const answerSlots = [0, 0, 0, 0]; // 正解が四択の何番目に出たか
+  const asked = new Map(); // 選手 → 出題された回数
+  const askedFirst = new Set(); // 1 問目に出た選手
+  const wrongChoices = new Map(); // 正解の選手 → 不正解として並んだ選手
+
+  for (let seed = 1; seed <= runs; seed += 1) {
+    const state = core.start(LEAGUE, setting, seeded(seed * 2654435761));
+    askedFirst.add(state.questions[0].player.id);
+    for (const question of state.questions) {
+      const id = question.player.id;
+      answerSlots[question.choices.findIndex((choice) => choice.id === id)] += 1;
+      asked.set(id, (asked.get(id) || 0) + 1);
+      if (!wrongChoices.has(id)) wrongChoices.set(id, new Set());
+      for (const choice of question.choices) {
+        if (choice.id !== id) wrongChoices.get(id).add(choice.id);
+      }
+    }
+  }
+
+  // 正解の位置は、4 つにほぼ同じ回数ずつ（1 つあたり 25%）。
+  const total = runs * 10;
+  for (const [slot, count] of answerSlots.entries()) {
+    assert.ok(count > total * 0.2 && count < total * 0.3, `正解が ${slot + 1} 番目に出た回数 ${count} / ${total}`);
+  }
+
+  // 対象の全員が出題され、回数も偏らない。1 問目も決まった選手にならない。
+  assert.equal(asked.size, members.length, "1 度も出題されない選手がいる");
+  const expected = total / members.length;
+  for (const [id, count] of asked) {
+    assert.ok(count > expected * 0.6 && count < expected * 1.4, `${id} の出題 ${count} 回（期待 ${expected.toFixed(1)} 回）`);
+  }
+  assert.equal(askedFirst.size, members.length, "1 問目に出ない選手がいる");
+
+  // 不正解は、同じポジションの選手のなかで回ごとに変わる。
+  for (const [id, seen] of wrongChoices) {
+    const answer = byId.get(id);
+    const candidates = members.filter((player) => player.id !== id && player.position === answer.position);
+    assert.ok(candidates.length > 3, "この確認は、同じポジションが 4 人以上いる前提");
+    assert.deepEqual([...seen].sort(), candidates.map((player) => player.id).sort(), `${id} の不正解の顔ぶれ`);
+  }
+});
+
+test("start は選手のデータを書き換えない", () => {
+  const before = JSON.stringify(LEAGUE);
+  playAll(core.start(LEAGUE, { mode: "pro", target: "all", difficulty: "mixed" }, seeded(9)), 3);
+  assert.equal(JSON.stringify(LEAGUE), before);
+});
+
+// ── 問の進み方 ──────────────────────────────────────────
+
+const RUN_SETTING = { mode: "pro", target: "ob", difficulty: "easy" };
+
+test("出題: 1 枠目だけ開いて始まり、閉じた枠の中身は渡さない", () => {
+  const state = core.start(LEAGUE, RUN_SETTING, seeded(11));
+  assert.equal(state.index, 0);
+  assert.equal(state.opened, 1);
+  assert.equal(state.phase, "question");
+  assert.deepEqual(state.outcomes, []);
+
+  const screen = core.view(state);
+  const question = state.questions[0];
+  assert.equal(screen.number, 1);
+  assert.equal(screen.total, 10);
+  assert.equal(screen.score, 0);
+  assert.equal(screen.outcome, null);
+  assert.equal(screen.canOpenNext, true);
+  assert.equal(screen.boxes.length, question.boxes.length);
+  assert.deepEqual(screen.boxes[0], { key: question.boxes[0].key, label: question.boxes[0].label, open: true, text: question.boxes[0].text });
+  for (const box of screen.boxes.slice(1)) {
+    assert.equal(box.open, false);
+    assert.equal(box.text, null);
+    assert.ok(box.label.length > 0, "閉じた枠にもラベルはある");
+  }
+  assert.ok(!JSON.stringify(screen).includes("wikiOnly"), "出題中の画面にウィキのみの印を渡さない");
+  // 渡すのはこの項目だけ。どれが正解かと、ポジションは入っていない。
+  assert.deepEqual(Object.keys(screen), ["phase", "number", "total", "score", "boxes", "canOpenNext", "choices", "isLast", "outcome"]);
+  assert.deepEqual(screen.choices, question.choices);
+  for (const choice of screen.choices) assert.deepEqual(Object.keys(choice), ["id", "name"]);
+});
+
+test("次のヒント: 古い順に 1 枠ずつ開き、全部開いたらそれ以上は開かない", () => {
+  let state = core.start(LEAGUE, RUN_SETTING, seeded(11));
+  const count = state.questions[0].boxes.length;
+  assert.ok(count >= 4);
+  for (let opened = 2; opened <= count; opened += 1) {
+    const next = core.openNext(state);
+    assert.notEqual(next, state);
+    assert.equal(next.opened, opened);
+    assert.deepEqual(core.view(next).boxes.map((box) => box.open), Array.from({ length: count }, (_, index) => index < opened));
+    state = next;
+  }
+  assert.equal(core.view(state).canOpenNext, false);
+  assert.equal(core.openNext(state), state, "全部開いたあとは同じ状態を返す");
+});
+
+test("回答: 1 回で判定し、正解は開いた枠の数で点が決まる。発表では全部の枠を見せる", () => {
+  let state = core.start(LEAGUE, RUN_SETTING, seeded(11));
+  const question = state.questions[0];
+  const count = question.boxes.length;
+  state = core.openNext(core.openNext(state));
+  const snapshot = JSON.stringify(state);
+  const answered = core.answer(state, question.player.id);
+  assert.equal(JSON.stringify(state), snapshot, "もとの状態は書き換えない");
+
+  assert.equal(answered.phase, "answered");
+  assert.equal(answered.outcomes.length, 1);
+  assert.deepEqual(answered.outcomes[0], {
+    result: "correct",
+    points: core.score(count, 3),
+    opened: 3,
+    chosenId: question.player.id,
+    wikiNote: false,
+  });
+
+  const screen = core.view(answered);
+  assert.equal(screen.phase, "answered");
+  assert.equal(screen.score, core.score(count, 3));
+  assert.equal(screen.canOpenNext, false);
+  assert.deepEqual(screen.outcome, {
+    result: "correct",
+    label: "正解",
+    points: core.score(count, 3),
+    chosenId: question.player.id,
+    wikiNote: false,
+    name: question.player.name,
+    position: question.player.position,
+  });
+  assert.deepEqual(screen.boxes.map((box) => box.text), question.boxes.map((box) => box.text), "開けなかった枠も見せる");
+  assert.deepEqual(screen.boxes.map((box) => box.open), question.boxes.map((_, index) => index < 3));
+
+  // 答えたあとは、選び直しもヒントもスキップも効かない。
+  assert.equal(core.answer(answered, wrongChoice(answered)), answered);
+  assert.equal(core.openNext(answered), answered);
+  assert.equal(core.skip(answered), answered);
+});
+
+test("回答: 不正解とスキップは 0 点で、その問は終わる。四択に無い id は無視する", () => {
+  const state = core.start(LEAGUE, RUN_SETTING, seeded(11));
+  assert.equal(core.answer(state, "どこにも無いid"), state);
+  assert.equal(core.answer(state, undefined), state);
+  assert.equal(core.advance(state), state, "答える前は次へ進めない");
+
+  const wrong = core.answer(state, wrongChoice(state));
+  assert.equal(wrong.phase, "answered");
+  assert.deepEqual(wrong.outcomes[0], { result: "incorrect", points: 0, opened: 1, chosenId: wrongChoice(state), wikiNote: false });
+  assert.equal(core.view(wrong).outcome.label, "不正解");
+  assert.equal(core.view(wrong).outcome.name, state.questions[0].player.name);
+
+  const skipped = core.skip(state);
+  assert.equal(skipped.phase, "answered");
+  assert.deepEqual(skipped.outcomes[0], { result: "skip", points: 0, opened: 1, chosenId: null, wikiNote: false });
+  assert.equal(core.view(skipped).outcome.label, "スキップ");
+});
+
+test("次の問題へ: 1 枠目だけ開いた状態で始まり、最後の問のあとは結果になる", () => {
+  let state = core.start(LEAGUE, RUN_SETTING, seeded(11));
+  for (let number = 1; number <= 10; number += 1) {
+    assert.equal(core.view(state).number, number);
+    assert.equal(core.view(state).isLast, number === 10);
+    assert.equal(state.opened, 1);
+    state = core.openNext(state);
+    state = number % 2 === 0 ? core.skip(state) : core.answer(state, state.questions[state.index].player.id);
+    assert.equal(state.phase, "answered");
+    state = core.advance(state);
+  }
+  assert.equal(state.phase, "finished");
+  assert.equal(core.advance(state), state);
+  assert.equal(core.answer(state, state.questions[9].player.id), state);
+  assert.equal(core.skip(state), state);
+  assert.equal(core.openNext(state), state);
+  assert.equal(state.outcomes.length, 10);
+});
+
+// ── ウィキのみの注記 ───────────────────────────────────────
+
+function wikiRun(players, setting) {
+  const state = core.start(players, setting, seeded(5));
+  assert.ok(state, "作り物の対象で始められる");
+  return state;
+}
+
+function noteAfter(state, openCount, how) {
+  let current = state;
+  for (let i = 1; i < openCount; i += 1) current = core.openNext(current);
+  assert.equal(current.opened, openCount);
+  if (how === "correct") current = core.answer(current, current.questions[current.index].player.id);
+  if (how === "incorrect") current = core.answer(current, wrongChoice(current));
+  if (how === "skip") current = core.skip(current);
+  assert.equal(core.view(current).outcome.wikiNote, current.outcomes[0].wikiNote);
+  return current.outcomes[0].wikiNote;
+}
+
+const HOW = ["correct", "incorrect", "skip"];
+
+test("ウィキのみの注記: 開いた学校の枠がウィキのみなら出す。閉じたままなら、発表で見せても出さない", () => {
+  const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, wikiOnly: ["high"] }));
+  const state = wikiRun(players, { mode: "school", target: "ob", difficulty: "normal" });
+  for (const how of HOW) {
+    assert.equal(noteAfter(state, 1, how), false, `${how}: 中学だけ開いた`);
+    assert.equal(noteAfter(state, 2, how), true, `${how}: 高校（ウィキのみ）まで開いた`);
+  }
+  const revealed = core.view(core.skip(state));
+  assert.equal(revealed.boxes[1].text, "東高等学校", "発表では閉じていた枠も見せる");
+  assert.equal(revealed.outcome.wikiNote, false);
+});
+
+test("ウィキのみの注記: 学生時代のみでは、プロ経歴だけがウィキの選手に出さない", () => {
+  const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, pro: "北クラブ→京都", proWikiOnly: [0, 1] }));
+  const state = wikiRun(players, { mode: "school", target: "ob", difficulty: "normal" });
+  for (const how of HOW) assert.equal(noteAfter(state, 2, how), false, how);
+});
+
+test("ウィキのみの注記: プロの枠は位置で決まる。proWikiOnly が [1] なら、プロ2 を開いたときだけ出す", () => {
+  const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ", proWikiOnly: [1] }));
+  const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
+  assert.deepEqual(state.questions[0].boxes.map((box) => box.label), ["高校", "プロ1", "プロ2"]);
+  for (const how of HOW) {
+    assert.equal(noteAfter(state, 1, how), false, `${how}: 高校だけ`);
+    assert.equal(noteAfter(state, 2, how), false, `${how}: プロ1（公式）まで`);
+    assert.equal(noteAfter(state, 3, how), true, `${how}: プロ2（ウィキのみ）まで`);
+  }
+});
+
+test("ウィキのみの注記: proWikiOnly が無い選手は、プロの枠を全部開いても出さない", () => {
+  const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ→京都" }));
+  const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
+  for (const how of HOW) assert.equal(noteAfter(state, 4, how), false, how);
+});
+
+test("ウィキのみの注記: プロも含むでも、開いた学校の枠がウィキのみなら出す", () => {
+  const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 1, pro: "京都→北クラブ", wikiOnly: ["high"] }));
+  const state = wikiRun(players, { mode: "pro", target: "ob", difficulty: "normal" });
+  for (const how of HOW) assert.equal(noteAfter(state, 1, how), true, how);
+});
+
+// ── 結果とシェア ─────────────────────────────────────────
+
+test("結果: 合計点は各問の和。全部 1 枠目で当てれば 10 問で 100 点", () => {
+  const perfect = playAll(core.start(LEAGUE, RUN_SETTING, seeded(21)));
+  assert.deepEqual(
+    { score: core.summary(perfect).score, correct: core.summary(perfect).correct, total: core.summary(perfect).total, finished: core.summary(perfect).finished },
+    { score: 100, correct: 10, total: 10, finished: true }
+  );
+
+  let state = core.start(LEAGUE, RUN_SETTING, seeded(21));
+  const first = state.questions[0];
+  state = core.advance(core.answer(core.openNext(state), first.player.id));
+  state = core.advance(core.answer(state, wrongChoice(state)));
+  state = core.skip(core.openNext(core.openNext(state)));
+  const result = core.summary(state);
+  assert.equal(result.finished, false);
+  assert.equal(result.score, core.score(first.boxes.length, 2));
+  assert.equal(result.correct, 1);
+  assert.equal(result.total, 10);
+  assert.deepEqual(result.rows.map((row) => [row.number, row.result, row.points, row.opened, row.text]), [
+    [1, "correct", core.score(first.boxes.length, 2), 2, `${first.boxes.length}枠中2枠目で正解`],
+    [2, "incorrect", 0, 1, "不正解"],
+    [3, "skip", 0, 3, "スキップ"],
+  ]);
+  assert.deepEqual(result.rows.map((row) => row.name), state.questions.slice(0, 3).map((question) => question.player.name));
+  assert.deepEqual(result.rows.map((row) => row.boxCount), state.questions.slice(0, 3).map((question) => question.boxes.length));
+});
+
+function fakeResult(marks, score) {
+  const rows = Array.from(marks).map((mark, index) => ({ number: index + 1, result: mark === "o" ? "correct" : mark === "s" ? "skip" : "incorrect" }));
+  return { score, correct: rows.filter((row) => row.result === "correct").length, total: rows.length, rows };
+}
+
+test("シェア文: 形は決まった 5 行。選手の名前と偏差値は入れない", () => {
+  const text = core.shareText(fakeResult("ooxoooxooo", 73), { mode: "school", target: "ob", difficulty: "normal" });
+  assert.equal(
+    text,
+    [
+      "キャリアサンガ 10問チャレンジ 73点（8/10）",
+      "🟢🟢🔴🟢🟢🟢🔴🟢🟢🟢",
+      "学生時代のみ・OB・ふつう",
+      "#キャリアサンガ",
+      "https://sangasanga.stars.ne.jp/career-quiz.html",
+    ].join("\n")
+  );
+  assert.ok(!text.includes("偏差値"));
+});
+
+test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。今のチームは難易度を省く。指定なしは「指定なし（混ぜる）」", () => {
+  const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current", difficulty: null }).split("\n");
+  assert.equal(nine[0], "キャリアサンガ 9問チャレンジ 61点（7/9）");
+  assert.equal(nine[1], "🟢🟢🔴🟢🔴🟢🟢🟢🟢");
+  assert.equal(Array.from(nine[1]).length, 9);
+  assert.equal(nine[2], "プロも含む・今のチーム");
+
+  const lines = (setting) => core.shareText(fakeResult("oooooooooo", 100), setting).split("\n");
+  assert.equal(lines({ mode: "pro", target: "all", difficulty: "mixed" })[2], "プロも含む・全員・指定なし（混ぜる）");
+  assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[2], "プロも含む・OB・むずかしい");
+  assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[2], "学生時代のみ・全員・易しい");
+  assert.equal(lines({ mode: "school", target: "current" })[2], "学生時代のみ・今のチーム");
+});
+
+test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
+  const setting = { mode: "pro", target: "all", difficulty: "hard" };
+  const finished = playAll(core.start(LEAGUE, setting, seeded(8)), 2);
+  const result = core.summary(finished);
+  assert.equal(result.total, 9, "10 人いるが、名前は 9 種類なので 9 問");
+  const text = core.shareText(result, setting);
+  assert.equal(text.split("\n")[0], `キャリアサンガ 9問チャレンジ ${result.score}点（9/9）`);
+  assert.equal(text.split("\n")[1], "🟢".repeat(9));
+  for (const question of finished.questions) assert.ok(!text.includes(question.player.name), "選手の名前を入れない");
+});
+
+test("シェアのリンク: X は text だけ、LINE は本文を URL エンコード。追跡用のクエリを付けない", () => {
+  const text = core.shareText(fakeResult("ooxoooxooo", 73), { mode: "school", target: "ob", difficulty: "normal" });
+  const links = core.shareLinks(text);
+  assert.deepEqual(Object.keys(links), ["x", "line"]);
+
+  const x = new URL(links.x);
+  assert.equal(x.origin + x.pathname, "https://x.com/intent/post");
+  assert.deepEqual(Array.from(x.searchParams.keys()), ["text"]);
+  assert.equal(x.searchParams.get("text"), text);
+
+  const prefix = "https://line.me/R/msg/text/?";
+  assert.ok(links.line.startsWith(prefix));
+  assert.equal(decodeURIComponent(links.line.slice(prefix.length)), text);
+  for (const link of Object.values(links)) {
+    assert.ok(!link.includes("utm_") && !link.includes("\n"));
+  }
+});
+
+// ── 偏差値 ────────────────────────────────────────────
+
+test("偏差値: 100 回未満と、標準偏差が 0 以下では出さない", () => {
+  assert.equal(core.deviation({ n: 99, mean: 60, sd: 15 }, 75), null);
+  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, 75), 60);
+  assert.equal(core.deviation({ n: 142, mean: 61.4, sd: 17.2 }, 73), 57);
+  assert.equal(core.deviation({ n: 500, mean: 60, sd: 0 }, 75), null);
+  assert.equal(core.deviation({ n: 500, mean: 60, sd: -1 }, 75), null);
+});
+
+test("偏差値: 四捨五入する。渡された標準偏差をそのまま使い、標本の補正を掛けない", () => {
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 61), 56, "55.5 は 56");
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 60), 55);
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 20 }, 39), 45, "44.5 は 45");
+  assert.equal(core.deviation({ n: 100, mean: 50, sd: 10 }, 50), 50);
+  // 標本の補正（÷(N−1)）を掛けると 95 になる。母集団の値のままなら 95.5 で 96。
+  assert.equal(core.deviation({ n: 100, mean: 49.5, sd: 10 }, 95), 96);
+  assert.equal(core.deviation({ n: 100, mean: 90, sd: 5 }, 0), -130, "0〜100 に丸めない");
+});
+
+test("偏差値: 数でない値、統計が無いときは出さない", () => {
+  const broken = [
+    null,
+    undefined,
+    [],
+    {},
+    { n: "100", mean: 60, sd: 15 },
+    { n: 100, mean: "60", sd: 15 },
+    { n: 100, mean: 60, sd: "15" },
+    { n: 100, mean: NaN, sd: 15 },
+    { n: 100, mean: 60, sd: Infinity },
+    { n: NaN, mean: 60, sd: 15 },
+    { mean: 60, sd: 15 },
+  ];
+  for (const stat of broken) assert.equal(core.deviation(stat, 75), null, JSON.stringify(stat));
+  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, "75"), null);
+  assert.equal(core.deviation({ n: 100, mean: 60, sd: 15 }, NaN), null);
+});
+
+test("統計から同じ設定の項目を探す。指定なしは指定なしの行だけ、今のチームは難易度なしの行", () => {
+  const stats = {
+    version: 1,
+    generated: "2026-12-20",
+    period: { from: "2026-09-22", to: "2026-12-20" },
+    sdType: "population",
+    settings: [
+      { mode: "school", target: "ob", difficulty: "normal", n: 142, mean: 61.4, sd: 17.2 },
+      { mode: "school", target: "ob", difficulty: "mixed", n: 210, mean: 58.1, sd: 18.0 },
+      { mode: "pro", target: "current", difficulty: null, n: 120, mean: 55, sd: 12 },
+      { mode: "school", target: "current", n: 130, mean: 50, sd: 10 },
+    ],
+  };
+  assert.equal(core.findStat(stats, { mode: "school", target: "ob", difficulty: "normal" }).n, 142);
+  assert.equal(core.findStat(stats, { mode: "school", target: "ob", difficulty: "mixed" }).n, 210);
+  assert.equal(core.findStat(stats, { mode: "pro", target: "current", difficulty: null }).n, 120);
+  assert.equal(core.findStat(stats, { mode: "pro", target: "current" }).n, 120);
+  assert.equal(core.findStat(stats, { mode: "school", target: "current", difficulty: null }).n, 130, "行に difficulty のキーが無くても合う");
+  assert.equal(core.findStat(stats, { mode: "school", target: "ob", difficulty: "easy" }), null);
+  assert.equal(core.findStat(stats, { mode: "school", target: "all", difficulty: "normal" }), null);
+  assert.equal(core.findStat(stats, { mode: "school", target: "ob", difficulty: "hard" }), null, "選べない設定");
+  for (const empty of [null, undefined, [], {}, { settings: null }, { settings: "x" }, { version: 1, generated: null, period: null, sdType: "population", settings: [] }]) {
+    assert.equal(core.findStat(empty, { mode: "school", target: "ob", difficulty: "normal" }), null);
+  }
+  assert.equal(core.findStat({ settings: [null, 3, "x"] }, { mode: "school", target: "ob", difficulty: "normal" }), null);
+  assert.equal(core.deviation(core.findStat(stats, { mode: "school", target: "ob", difficulty: "normal" }), 73), 57);
+});
+
+// ── データの形 ──────────────────────────────────────────
+
+test("読み込んだデータが使える形かを見分ける", () => {
+  const good = { version: 1, generated: "2026-12-04", quiz: "career-quiz", players: LEAGUE };
+  assert.equal(core.isValidData(good), true);
+  const broken = [
+    null,
+    [],
+    "{}",
+    { ...good, version: 2 },
+    { ...good, quiz: "another-quiz" },
+    { ...good, players: [] },
+    { ...good, players: {} },
+    { ...good, players: [null] },
+    { ...good, players: [{ ...LEAGUE[0], id: "" }] },
+    { ...good, players: [{ ...LEAGUE[0], name: 5 }] },
+    { ...good, players: [{ ...LEAGUE[0], group: "current" }] },
+    { ...good, players: [{ ...LEAGUE[0], stages: null }] },
+    { ...good, players: [{ ...LEAGUE[0], eligible: undefined }] },
+    { ...good, players: [{ ...LEAGUE[0], eligible: { school: "true", pro: false, schoolStages: 2 } }] },
+    { ...good, players: [{ ...LEAGUE[0], eligible: { school: true, pro: false, schoolStages: 2.5 } }] },
+  ];
+  for (const data of broken) assert.equal(core.isValidData(data), false, JSON.stringify(data).slice(0, 80));
+});
+
+// ── 実データ ──────────────────────────────────────────
+
+const hasRealData = fs.existsSync(dataPath) && fs.existsSync(validatorPath);
+const realDataSkip = hasRealData ? false : "実データなし（public/data/career-quiz.json か tools/validate-career-quiz.js がまだ無い）";
+
+test("実データ: 16 通りの設定の人数が、検査の件数と合う", { skip: realDataSkip }, () => {
+  const { EXPECTED } = createRequire(import.meta.url)(validatorPath);
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  assert.equal(core.isValidData(data), true);
+
+  const sum = (object) => Object.values(object).reduce((a, b) => a + b, 0);
+  const groupsOf = { current: ["now"], ob: ["ob"], all: ["now", "ob"] };
+  for (const setting of core.settings()) {
+    const tiers = groupsOf[setting.target].map((group) => EXPECTED.eligible[setting.mode][group]);
+    const expected =
+      setting.difficulty === null || setting.difficulty === "mixed"
+        ? tiers.reduce((total, tier) => total + sum(tier), 0)
+        : tiers.reduce((total, tier) => total + tier[setting.difficulty], 0);
+    const info = core.poolInfo(data.players, setting);
+    assert.equal(info.size, expected, settingKey(setting));
+    assert.equal(info.playable, true, `${settingKey(setting)}: 四択が作れない`);
+  }
+});
+
+test("実データ: 16 通りの設定 × 乱数 50 通りを最後まで遊べる", { skip: realDataSkip }, () => {
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  for (const setting of core.settings()) {
+    for (const player of core.pool(data.players, setting)) {
+      const list = core.boxes(player, setting.mode);
+      assert.ok(list.length >= 1, `${player.id}: 枠が無い`);
+      if (setting.mode !== "pro") continue;
+      const proBoxes = list.filter((box) => box.key.startsWith("pro")).length;
+      for (const position of player.proWikiOnly || []) {
+        assert.ok(position < proBoxes, `${player.id}: proWikiOnly が枠の外を指す`);
+      }
+    }
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const state = core.start(data.players, setting, seeded(seed * 104729));
+      assertRunIsSound(data.players, setting, state, `${settingKey(setting)} seed ${seed}`);
+      const finished = playAll(state, 2);
+      const result = core.summary(finished);
+      assert.equal(result.correct, result.total);
+      assert.ok(result.score >= result.total && result.score <= 10 * result.total);
+      const text = core.shareText(result, setting);
+      for (const question of finished.questions) {
+        assert.ok(!text.includes(question.player.name), "シェア文に選手の名前を入れない");
+      }
+    }
+  }
+});
