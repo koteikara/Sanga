@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-12-04
+updated: 2026-12-05
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -26,7 +26,7 @@ knowledge_mocs:
 | UI | 自作CSS、共通トップバー、同梱フォント DM Serif Display | 公開ページの見た目 | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/dm-serif-display-latin.woff2` |
 | UI | modern-screenshot 4.6.5（MIT、静的同梱） | スカッド・日程のPNG生成 | `public/assets/vendor/modern-screenshot/`、`THIRD_PARTY_NOTICES.md` |
 | UI | three.js 0.170.0（MIT、jsDelivrから読込、同梱なし） | サンガスタジアム 座席ビューの3D（プロトタイプのみ。`public/` からは読まない） | `experiments/stadium-3d/prototype.html`、`THIRD_PARTY_NOTICES.md` |
-| データ保存 | 静的JSON（公開データの正本） | 日程53件、選手43件、ツール一覧、タイムライン用イベント | `public/data/matches.json`、`public/data/players.json`、`public/data/tools.json`、`public/data/calendar-events.json`（生成物） |
+| データ保存 | 静的JSON（公開データの正本） | 日程53件、選手43件、ツール一覧、タイムライン用イベント、キャリアサンガ（仮称）の選手データ297件 | `public/data/matches.json`、`public/data/players.json`、`public/data/tools.json`、`public/data/calendar-events.json`（生成物）、`public/data/career-quiz.json`（リポジトリ外のCSVから作る） |
 | データ保存 | CSV（運用データ・取り込み結果） | チケット販売、アウェイ席、ニュースの現在値と履歴スナップショット | `docs/sheets/*.csv` |
 | データ保存 | ブラウザLocalStorage | 参戦予定、表示設定、スカッド保存など個人状態 | `public/assets/app.js`、`public/assets/squad-builder.js`、`docs/personalization.md` |
 | 外部サービス | 京都サンガF.C.公式サイト（読み取りのみ） | チケット販売スケジュール、ニュース一覧・記事の取得。2026-10-27から一時停止し、2026-11-06に再開（`PAUSE_OFFICIAL_SANGA_FETCH=false`）。`true` で再び止められる | `tools/fetch-ticket-sales.js`、`tools/fetch-news-list.js`、`tools/fetch-news-articles.js`、`.github/workflows/ticket-sales-sync.yml` |
@@ -78,6 +78,7 @@ flowchart LR
 - **公式サイトのTLS検証は切らない**: `www.sanga-fc.jp` は葉だけを送る（2026-10-04から取得が `UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。中間証明書 Cybertrust Japan SureServer CA G4 を `tools/certs/cybertrust-japan-sureserver-ca-g4.pem` に置き、`ticket-sales-sync.yml` が `NODE_EXTRA_CA_CERTS` で読む。フィンガープリントは `tools/check-sanga-ca.js` が公開値と突き合わせる。
 - **失敗を沈黙させない**: アウェイとホーム戦（Jリーグチケット）の取り込みは `continue-on-error` で本流を止めない一方、最後のステップでジョブを失敗させます。2026-08-31から10日間の失敗に気付けなかった経緯が根拠です。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、サイトが壊れていた2026-10-27〜2026-11-06は取得自体を止めていました（`PAUSE_OFFICIAL_SANGA_FETCH=true`。現在は `false`）。これは失敗の握りつぶしではなく、壊れた取得先へ毎日取りに行かないための停止です。停止中はジョブを赤くせず、Issueの連続失敗にも足しません。`false` に戻したあとの解析失敗は、これまでどおりジョブの失敗になります。
 - **本番デプロイは手動のみ**: 自動デプロイは行わず、`main` かつ `DEPLOY` 入力を要求します。デプロイ前に暗号化バックアップを必須にします（公開リポジトリのアーティファクトは誰でも取得できるため）。
+- **キャリアサンガ（仮称）の選手データは、JSONだけをリポジトリに置く**: もとのCSVには確認状況や出典のメモが入っているので、CSVと生成スクリプトは置きません。出典のURLも公開しません。生成のときにCSV同士を突き合わせ、合わなければJSONを出さない作りにし、リポジトリ側では `tools/validate-career-quiz.js` が公開JSONだけを見て、出題できる条件を計算し直します（2026-12-05、`docs/career-quiz.md`）。予想スカッドの `players.json` や選手画像とは混ぜません。
 - **LocalStorageの互換性を守る**: 既存キー・保存形式を移行方針なしに変えません。スカッドは新 `squad` 形式を保存しつつ旧 `bench` 形式を読みます（`docs/project-structure.md`）。
 - **UIを伴う変更は `experiments/` で先に試す**: 公開物の正本は `public/` で、`experiments/` はGitHub Pagesでだけ参照できます（`docs/ui-prototype-workflow.md`）。
 - **サンガ色は公式の Primary `#72246C`**: 入口、年間スケジュール、タイムラインの試合と月の帯、観戦ガイド、過密日程のJ1で共有する紫です。出典はJリーグ公式ブランドガイド 2026/27（2026-11-13確認、`docs/source-and-license.md`）。背番号タイルの `#750069`、`--purple-deep` / `--purple-lit`、ネビュラ、ツールごとの別アクセントは別の色として残します。グラデーションの暗側 `#450041` は画面に使っていません。

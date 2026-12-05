@@ -33,6 +33,7 @@
 
 - 日程生成・検証: `generate-matches-from-csv.js`、`validate-matches.js`、`validate-generated-matches.js`、`validate-app-contract.js`
 - 選手生成・検証: `generate-players-from-csv.js`、`validate-players.js`
+- キャリアサンガ（仮称）のデータ: `validate-career-quiz.js`（公開データ `career-quiz.json` の形、出題できる条件、件数、URL や内部メモが混ざっていないことを確かめる。`check:data` から呼ぶ。生成スクリプトはリポジトリに置かない。`docs/career-quiz.md`）
 - スカッド: `check-squad-layout.mjs`、背番号画像加工ツール
 - 公開アセット: `check-static-assets.mjs`（CSS波括弧数、HTMLのCSS/JS参照、入口ページの事前出力カードと `tools.json` の突き合わせ、版数の突き合わせ）、`asset-versions.mjs`（CSS/JS/JSON/画像の `?v=` を内容ハッシュで生成・検証。`--check` で検出、引数なしで書き換え）、`build-seo.mjs`（入口ページのカード、`sitemap.xml`（`lastmod` 付き。記録は `tools/seo-lastmod.json`）/ `robots.txt`、各ページの OGP・canonical を生成。`--check` で検出）、`ogp/make-ogp.mjs`（ページ別OGP画像の生成。Playwright必須）
 - タイムライン: `generate-calendar-events.js`（チケット販売CSVと `matches.json` から `calendar-events` を生成）、`validate-calendar-events.js`
@@ -60,6 +61,7 @@
 | --- | --- | --- |
 | 日程 | `public/data/matches.json` | 53件。IDはLocalStorage状態と関係する |
 | 選手 | `public/data/players.json` | 43件（マスコット2件を含む。2026-12-04時点） |
+| キャリアサンガ（仮称）の選手データ | `public/data/career-quiz.json` | 297人（今のチーム42、OB255。データの基準日 2026-12-04）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むページはまだ無い（2026-12-05時点）。`docs/career-quiz.md` |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |

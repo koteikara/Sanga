@@ -50,6 +50,7 @@
 | タイムラインのデータ生成 | `docs/supporter-timeline-design.md` の「生成と検証の道具」、`docs/sheets/ticket-sales.2026-08-28.csv` |
 | チケット販売スケジュールの取得・解析 | `docs/supporter-timeline-design.md` の「販売スケジュールの取得と解析」「公式サイトの利用条件」 |
 | 公式サイトからの情報取得 | `docs/news-extraction-research.md`、`docs/supporter-timeline-design.md` の「公式サイトの利用条件」 |
+| キャリアサンガ（仮称。経歴クイズ） | `docs/career-quiz.md` |
 
 `docs/dom-inventory.md` は `tools/generate-dom-inventory.mjs` が実装から生成します。
 class名、id名、data属性の参照箇所は、文書を読むよりこの一覧と `grep` で確認するほうが確実です。
@@ -75,6 +76,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 
 - 日程: `public/data/matches.json`（53件）
 - 選手: `public/data/players.json`（43件。マスコット2件を含む）
+- キャリアサンガ（仮称）の選手データ: `public/data/career-quiz.json`（297件。予想スカッドの `players.json` とは別のデータ。もとのCSVと生成スクリプトはリポジトリに置かない。JSONを手で書き換えず、CSVから作り直す）
 - チケット販売スケジュール: `docs/sheets/ticket-sales.current.csv`（GitHub Actionsが1日1回、Jリーグチケット側を更新。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内も取得する。2026-10-27から一時停止し、2026-11-06に再開。スイッチは `.github/workflows/ticket-sales-sync.yml` の `PAUSE_OFFICIAL_SANGA_FETCH`（現在 `false`）。`true` で停止。停止中は既存CSVを空にしない）
 - ホーム戦の手入力販売: `docs/sheets/home-sales.manual.csv`（天皇杯など、Jリーグチケットに載らない案内。日次の取り込みは書き換えない）
 - `docs/sheets/schedule.initial.csv` は2026年6月22日時点の49件スナップショットであり、現在値ではない。

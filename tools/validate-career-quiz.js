@@ -1,0 +1,573 @@
+#!/usr/bin/env node
+
+// キャリアサンガ（仮称）の公開データ public/data/career-quiz.json の検証スクリプト。
+// 決まりは docs/career-quiz.md の「データ」「出題できる条件」「検査」に書いてある。
+//
+// ここで見るのは公開 JSON と、クイズの公開ファイルだけ。もとの CSV はリポジトリに無いので、
+// CSV との一致は生成のときに確かめる（docs/career-quiz.md の「データの作り方」）。
+
+const fs = require('fs');
+const path = require('path');
+
+const repoRoot = path.resolve(__dirname, '..');
+const publicDir = path.join(repoRoot, 'public');
+
+const QUIZ_ID = 'career-quiz';
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const TOP_KEYS = ['version', 'generated', 'quiz', 'players'];
+const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible'];
+const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible'];
+const SCHOOL_STAGE_KEYS = ['elementary', 'juniorHigh', 'high', 'university'];
+const STAGE_KEYS = [...SCHOOL_STAGE_KEYS, 'pro'];
+const ELIGIBLE_KEYS = ['school', 'pro', 'schoolStages'];
+const GROUPS = ['now', 'ob'];
+const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
+const PRO_SOURCES = ['official', 'official_and_wiki', 'wiki', 'wikidata'];
+
+// 公開 JSON に入れない文字列。出典の URL や、出典サイトの名前を持ち込まないための網。
+// proSource の値 "wikidata" は列挙値で、"wikidata.org" とは一致しない。
+const FORBIDDEN_TEXT = ['http', '://', 'www.', 'wikipedia', 'wikidata.org'];
+
+// 出題できるかどうかの規則で使う語（docs/career-quiz.md の「出題できる条件」）。
+const SANGA_MARKS = ['京都サンガ', '京都パープルサンガ', 'パープルサンガ', 'サンガF.C', 'サンガFC', 'サンガユース', 'サンガU-'];
+const HOME_CLUB = '京都';
+const LOAN_SUFFIX = '（期限付き）';
+
+// クイズの公開ファイルから参照してはいけないもの。スカッド用の選手データと画像を、
+// クイズに混ぜないための検査。
+const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/', 'assets/thumbs/', 'assets/squad/'];
+// クイズは利用者の端末に何も保存しない。
+const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'];
+
+// 件数（データの基準日 2026-12-04）。データを差し替えたら、数を確かめてからここを書き換え、
+// docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
+// --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
+const EXPECTED = {
+  groups: { now: 42, ob: 255 },
+  distinctNames: 296,
+  positions: { GK: 31, DF: 97, MF: 100, FW: 69 },
+  eligible: {
+    school: {
+      now: { easy: 28, normal: 4 },
+      ob: { easy: 84, normal: 78 },
+    },
+    pro: {
+      now: { easy: 21, normal: 5, hard: 8 },
+      ob: { easy: 80, normal: 124, hard: 19 },
+    },
+  },
+  overlap: { both: 175, schoolOnly: 19, proOnly: 82, neither: 21 },
+  proSource: { official: 46, official_and_wiki: 64, wiki: 162, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 64, wiki: 162, wikidata: 2 },
+};
+
+function usage() {
+  console.error('使い方: node tools/validate-career-quiz.js <career-quiz.json> [--expected-count 件数]');
+}
+
+function parseArgs(argv) {
+  const args = argv.slice(2);
+  const options = { filePath: '', expectedCount: null };
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+
+    if (arg === '--expected-count') {
+      const value = args[index + 1];
+      if (!value || !/^\d+$/.test(value)) {
+        throw new Error('--expected-count には正の整数を指定してください。');
+      }
+      options.expectedCount = Number(value);
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--')) {
+      throw new Error(`未対応のオプションです: ${arg}`);
+    }
+
+    if (options.filePath) {
+      throw new Error(`入力ファイルは1つだけ指定してください: ${arg}`);
+    }
+    options.filePath = arg;
+  }
+
+  if (!options.filePath) {
+    throw new Error('検証対象のJSONファイルを指定してください。');
+  }
+
+  return options;
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isRealDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function unknownKeys(object, allowed) {
+  return Object.keys(object).filter((key) => !allowed.includes(key));
+}
+
+// ── 出題できるかどうか（生成スクリプトとは別に書いた計算）──────────────
+
+// 「チーム名（学校名）」の末尾の全角括弧を外す。括弧が無ければ学校名は空。
+function splitTrailingParens(element) {
+  if (!element.endsWith('）')) return { team: element, school: '' };
+  let depth = 0;
+  for (let index = element.length - 1; index >= 0; index -= 1) {
+    const char = element[index];
+    if (char === '）') depth += 1;
+    if (char === '（') {
+      depth -= 1;
+      if (depth === 0) {
+        return { team: element.slice(0, index), school: element.slice(index + 1, -1) };
+      }
+    }
+  }
+  return { team: element, school: '' };
+}
+
+function isSangaTeamName(team) {
+  for (const mark of SANGA_MARKS) {
+    if (team.indexOf(mark) !== -1) return true;
+  }
+  return false;
+}
+
+// その段だけで出身が見分けられるか。サンガの下部組織の名前だけで、学校名も無い段は見分けられない。
+function stageIsIdentifiable(value) {
+  for (const raw of value.split('→')) {
+    const { team, school } = splitTrailingParens(raw.trim());
+    if (!isSangaTeamName(team)) return true;
+    if (school.trim() !== '') return true;
+  }
+  return false;
+}
+
+function splitProClubs(value) {
+  return typeof value === 'string' ? value.split('→').map((club) => club.trim()) : [];
+}
+
+function isHomeClub(club) {
+  const name = club.endsWith(LOAN_SUFFIX) ? club.slice(0, -LOAN_SUFFIX.length) : club;
+  return name.trim() === HOME_CLUB;
+}
+
+function recomputeEligible(stages) {
+  let schoolStages = 0;
+  let identifiable = 0;
+  for (const key of SCHOOL_STAGE_KEYS) {
+    if (typeof stages[key] !== 'string') continue;
+    schoolStages += 1;
+    if (stageIsIdentifiable(stages[key])) identifiable += 1;
+  }
+
+  let otherClubs = 0;
+  for (const club of splitProClubs(stages.pro)) {
+    if (club !== '' && !isHomeClub(club)) otherClubs += 1;
+  }
+
+  return {
+    school: schoolStages >= 2 && identifiable >= 1,
+    pro: otherClubs >= 1,
+    schoolStages,
+  };
+}
+
+function schoolTier(schoolStages) {
+  return schoolStages >= 3 ? 'easy' : 'normal';
+}
+
+function proTier(schoolStages) {
+  if (schoolStages >= 3) return 'easy';
+  return schoolStages >= 1 ? 'normal' : 'hard';
+}
+
+// ── 選手 1 人の検査 ───────────────────────────────────────
+
+function findForbiddenText(value, trail, errors) {
+  if (typeof value === 'string') {
+    const lowered = value.toLowerCase();
+    const hit = FORBIDDEN_TEXT.find((text) => lowered.includes(text));
+    if (hit) errors.push(`${trail}: URL や出典サイトを思わせる文字列（${hit}）が入っています。出典は公開 JSON に入れません。`);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => findForbiddenText(item, `${trail}[${index}]`, errors));
+    return;
+  }
+  if (isPlainObject(value)) {
+    for (const [key, inner] of Object.entries(value)) findForbiddenText(inner, `${trail}.${key}`, errors);
+  }
+}
+
+function validateProWikiOnly(player, where, errors) {
+  const hasPro = typeof player.stages.pro === 'string';
+  const boxCount = hasPro ? splitProClubs(player.stages.pro).length : 0;
+  const positions = player.proWikiOnly;
+  const source = player.proSource;
+  let wellFormed = false;
+
+  if (positions !== undefined) {
+    if (!Array.isArray(positions) || positions.length === 0) {
+      errors.push(`${where}: proWikiOnly は 1 つ以上の位置を持つ配列にしてください（該当が無いときはキーごと省きます）。`);
+    } else {
+      wellFormed = true;
+      positions.forEach((position, index) => {
+        if (!Number.isInteger(position)) {
+          errors.push(`${where}: proWikiOnly の ${JSON.stringify(position)} は整数ではありません。`);
+          wellFormed = false;
+          return;
+        }
+        if (position < 0 || position >= boxCount) {
+          errors.push(`${where}: proWikiOnly の ${position} は範囲外です（プロの枠は ${boxCount} 個で、位置は 0〜${boxCount - 1}）。`);
+          wellFormed = false;
+        }
+        if (index > 0 && Number.isInteger(positions[index - 1])) {
+          if (position === positions[index - 1]) {
+            errors.push(`${where}: proWikiOnly に同じ位置（${position}）が 2 度あります。`);
+            wellFormed = false;
+          } else if (position < positions[index - 1]) {
+            errors.push(`${where}: proWikiOnly が昇順ではありません（${positions[index - 1]} のあとに ${position}）。`);
+            wellFormed = false;
+          }
+        }
+      });
+    }
+  }
+
+  if (!hasPro) {
+    if (positions !== undefined) errors.push(`${where}: プロ経歴（stages.pro）が無いのに proWikiOnly があります。`);
+    return;
+  }
+  if (source === undefined || source === 'official') {
+    if (positions !== undefined) {
+      errors.push(`${where}: proSource が ${source === undefined ? '無い' : 'official な'}のに proWikiOnly があります。`);
+    }
+    return;
+  }
+  if (source === 'wiki' || source === 'wikidata') {
+    if (positions === undefined) {
+      errors.push(`${where}: proSource が ${source} なのに proWikiOnly がありません（全部の枠を指すはずです）。`);
+    } else if (wellFormed && positions.length !== boxCount) {
+      errors.push(`${where}: proSource が ${source} なのに、proWikiOnly が全部の枠を指していません（${boxCount} 枠中 ${positions.length}）。`);
+    }
+    return;
+  }
+  if (source === 'official_and_wiki') {
+    if (positions === undefined) {
+      errors.push(`${where}: proSource が official_and_wiki なのに proWikiOnly がありません（公式の枠とウィキの枠が両方あるはずです）。`);
+    } else if (wellFormed && positions.length === boxCount) {
+      errors.push(`${where}: proSource が official_and_wiki なのに、proWikiOnly が全部の枠（${boxCount} 個）を指しています（公式の枠が 1 つも無い）。`);
+    }
+  }
+}
+
+function validatePlayer(player, index, seenIds, errors) {
+  if (!isPlainObject(player)) {
+    errors.push(`players[${index}]: オブジェクトではありません。`);
+    return false;
+  }
+  const where = `players[${index}] ${typeof player.id === 'string' ? player.id : '(idなし)'} ${typeof player.name === 'string' ? player.name : ''}`.trim();
+  const before = errors.length;
+
+  for (const key of unknownKeys(player, PLAYER_KEYS)) {
+    errors.push(`${where}: 仕様に無いキー「${key}」があります。`);
+  }
+  for (const key of REQUIRED_PLAYER_KEYS) {
+    if (!(key in player)) errors.push(`${where}: ${key} がありません。`);
+  }
+
+  if (typeof player.id !== 'string' || player.id.trim() === '') {
+    errors.push(`${where}: id は空でない文字列にしてください。`);
+  } else if (seenIds.has(player.id)) {
+    errors.push(`${where}: id「${player.id}」が重複しています。`);
+  } else {
+    seenIds.add(player.id);
+  }
+
+  if (typeof player.name !== 'string' || player.name.trim() === '') {
+    errors.push(`${where}: name は空でない文字列にしてください。`);
+  } else if (player.name !== player.name.trim()) {
+    errors.push(`${where}: name の前後に空白があります。`);
+  }
+  if (!GROUPS.includes(player.group)) {
+    errors.push(`${where}: group は ${GROUPS.join(' / ')} のどれかにしてください（${JSON.stringify(player.group)}）。`);
+  }
+  if (!POSITIONS.includes(player.position)) {
+    errors.push(`${where}: position は ${POSITIONS.join(' / ')} のどれかにしてください（${JSON.stringify(player.position)}）。`);
+  }
+  if (player.proSource !== undefined && !PRO_SOURCES.includes(player.proSource)) {
+    errors.push(`${where}: proSource は ${PRO_SOURCES.join(' / ')} のどれかにしてください（${JSON.stringify(player.proSource)}）。`);
+  }
+
+  if (!isPlainObject(player.stages)) {
+    errors.push(`${where}: stages はオブジェクトにしてください（経歴が無い選手は {}）。`);
+    return false;
+  }
+  for (const key of unknownKeys(player.stages, STAGE_KEYS)) {
+    errors.push(`${where}: stages に仕様に無いキー「${key}」があります。`);
+  }
+  for (const key of STAGE_KEYS) {
+    if (!(key in player.stages)) continue;
+    const value = player.stages[key];
+    if (typeof value !== 'string' || value.trim() === '') {
+      errors.push(`${where}: stages.${key} は空でない文字列にしてください（空の段はキーごと省きます）。`);
+    }
+  }
+  if (errors.length > before) return false;
+
+  // ここから先は、形が正しいことを前提にした検査。
+  if (player.proSource !== undefined && !('pro' in player.stages)) {
+    errors.push(`${where}: プロ経歴（stages.pro）が無いのに proSource があります。`);
+  }
+  if ('pro' in player.stages && splitProClubs(player.stages.pro).some((club) => club === '')) {
+    errors.push(`${where}: stages.pro を「→」で分けると空の要素があります（proWikiOnly の位置がずれます）。`);
+  }
+
+  if (player.wikiOnly !== undefined) {
+    if (!Array.isArray(player.wikiOnly) || player.wikiOnly.length === 0) {
+      errors.push(`${where}: wikiOnly は 1 つ以上の段を持つ配列にしてください（該当が無いときはキーごと省きます）。`);
+    } else {
+      player.wikiOnly.forEach((key, position) => {
+        if (!SCHOOL_STAGE_KEYS.includes(key)) {
+          errors.push(`${where}: wikiOnly の ${JSON.stringify(key)} は学校段のキー（${SCHOOL_STAGE_KEYS.join(' / ')}）ではありません。`);
+        } else if (!(key in player.stages)) {
+          errors.push(`${where}: wikiOnly の ${key} は、stages に無い段です。`);
+        } else if (player.wikiOnly.indexOf(key) !== position) {
+          errors.push(`${where}: wikiOnly に ${key} が 2 度あります。`);
+        }
+      });
+    }
+  }
+
+  validateProWikiOnly(player, where, errors);
+
+  // ヒントに答えが入っていないこと。中点を抜いた名前でも確かめる。
+  const plainName = player.name.split('・').join('');
+  for (const key of STAGE_KEYS) {
+    const value = player.stages[key];
+    if (typeof value !== 'string') continue;
+    if (value.includes(player.name)) {
+      errors.push(`${where}: stages.${key} に、答えの名前「${player.name}」が入っています。`);
+    } else if (plainName !== '' && value.includes(plainName)) {
+      errors.push(`${where}: stages.${key} に、答えの名前から中点を抜いた「${plainName}」が入っています。`);
+    }
+  }
+
+  // eligible は、stages から計算し直した値と一致すること。
+  const eligible = player.eligible;
+  if (!isPlainObject(eligible)) {
+    errors.push(`${where}: eligible はオブジェクトにしてください。`);
+    return false;
+  }
+  for (const key of unknownKeys(eligible, ELIGIBLE_KEYS)) {
+    errors.push(`${where}: eligible に仕様に無いキー「${key}」があります。`);
+  }
+  if (typeof eligible.school !== 'boolean' || typeof eligible.pro !== 'boolean' || !Number.isInteger(eligible.schoolStages)) {
+    errors.push(`${where}: eligible は { school: 真偽, pro: 真偽, schoolStages: 整数 } の形にしてください。`);
+    return false;
+  }
+  const computed = recomputeEligible(player.stages);
+  for (const key of ELIGIBLE_KEYS) {
+    if (eligible[key] !== computed[key]) {
+      errors.push(`${where}: eligible.${key} が ${eligible[key]} ですが、stages から計算し直すと ${computed[key]} です。`);
+    }
+  }
+
+  return errors.length === before;
+}
+
+// ── 件数 ───────────────────────────────────────────────
+
+function countPlayers(players) {
+  const counts = {
+    total: players.length,
+    groups: { now: 0, ob: 0 },
+    distinctNames: new Set(players.map((player) => player.name)).size,
+    positions: { GK: 0, DF: 0, MF: 0, FW: 0 },
+    eligible: {
+      school: { now: { easy: 0, normal: 0 }, ob: { easy: 0, normal: 0 } },
+      pro: { now: { easy: 0, normal: 0, hard: 0 }, ob: { easy: 0, normal: 0, hard: 0 } },
+    },
+    overlap: { both: 0, schoolOnly: 0, proOnly: 0, neither: 0 },
+    proSource: { official: 0, official_and_wiki: 0, wiki: 0, wikidata: 0 },
+    proWikiOnly: { official_and_wiki: 0, wiki: 0, wikidata: 0 },
+  };
+
+  for (const player of players) {
+    const { school, pro, schoolStages } = player.eligible;
+    counts.groups[player.group] += 1;
+    counts.positions[player.position] += 1;
+    if (school) counts.eligible.school[player.group][schoolTier(schoolStages)] += 1;
+    if (pro) counts.eligible.pro[player.group][proTier(schoolStages)] += 1;
+    if (school && pro) counts.overlap.both += 1;
+    else if (school) counts.overlap.schoolOnly += 1;
+    else if (pro) counts.overlap.proOnly += 1;
+    else counts.overlap.neither += 1;
+    if (player.proSource !== undefined) counts.proSource[player.proSource] += 1;
+    if (player.proWikiOnly !== undefined && player.proSource in counts.proWikiOnly) {
+      counts.proWikiOnly[player.proSource] += 1;
+    }
+  }
+  return counts;
+}
+
+function compareCounts(expected, actual, trail, errors) {
+  for (const key of Object.keys(expected)) {
+    const label = trail ? `${trail}.${key}` : key;
+    if (isPlainObject(expected[key])) {
+      compareCounts(expected[key], actual[key], label, errors);
+    } else if (expected[key] !== actual[key]) {
+      errors.push(`件数: ${label} が ${actual[key]} です（想定は ${expected[key]}）。`);
+    }
+  }
+}
+
+function sum(object) {
+  return Object.values(object).reduce((total, value) => total + value, 0);
+}
+
+function summarize(counts) {
+  const school = counts.eligible.school;
+  const pro = counts.eligible.pro;
+  const schoolEasy = school.now.easy + school.ob.easy;
+  const schoolNormal = school.now.normal + school.ob.normal;
+  const proEasy = pro.now.easy + pro.ob.easy;
+  const proNormal = pro.now.normal + pro.ob.normal;
+  const proHard = pro.now.hard + pro.ob.hard;
+  return [
+    `選手 ${counts.total}`,
+    `今 ${counts.groups.now}`,
+    `OB ${counts.groups.ob}`,
+    `学校出題可 ${schoolEasy + schoolNormal}（易しい ${schoolEasy}・ふつう ${schoolNormal}）`,
+    `プロ出題可 ${proEasy + proNormal + proHard}（易しい ${proEasy}・ふつう ${proNormal}・むずかしい ${proHard}）`,
+    `どちらにも出ない ${counts.overlap.neither}`,
+    `proWikiOnly あり ${sum(counts.proWikiOnly)}（official_and_wiki ${counts.proWikiOnly.official_and_wiki}・wiki ${counts.proWikiOnly.wiki}・wikidata ${counts.proWikiOnly.wikidata}）`,
+  ].join(' / ');
+}
+
+// ── データ全体 ───────────────────────────────────────────
+
+function validateData(data, options = {}) {
+  const errors = [];
+
+  if (!isPlainObject(data)) {
+    return { errors: ['career-quiz.json のいちばん外側がオブジェクトではありません。'], counts: null };
+  }
+  for (const key of unknownKeys(data, TOP_KEYS)) {
+    errors.push(`仕様に無いキー「${key}」がいちばん外側にあります。`);
+  }
+  if (data.version !== 1) errors.push(`version は 1 にしてください（${JSON.stringify(data.version)}）。`);
+  if (data.quiz !== QUIZ_ID) errors.push(`quiz は "${QUIZ_ID}" にしてください（${JSON.stringify(data.quiz)}）。`);
+  if (typeof data.generated !== 'string' || !DATE_PATTERN.test(data.generated) || !isRealDate(data.generated)) {
+    errors.push(`generated は実在する日付を YYYY-MM-DD で書いてください（${JSON.stringify(data.generated)}）。データの基準日です。`);
+  }
+  findForbiddenText(data, 'career-quiz.json', errors);
+
+  if (!Array.isArray(data.players)) {
+    errors.push('players は配列にしてください。');
+    return { errors, counts: null };
+  }
+
+  const seenIds = new Set();
+  let allValid = true;
+  data.players.forEach((player, index) => {
+    if (!validatePlayer(player, index, seenIds, errors)) allValid = false;
+  });
+
+  if (options.expectedCount !== null && options.expectedCount !== undefined && data.players.length !== options.expectedCount) {
+    errors.push(`件数: 選手が ${data.players.length} 人です（--expected-count は ${options.expectedCount}）。`);
+  }
+
+  // 形が崩れた選手がいるあいだは、内訳を数えない（数えられないため）。
+  if (!allValid) return { errors, counts: null };
+
+  const counts = countPlayers(data.players);
+  const beforeCounts = errors.length;
+  compareCounts(EXPECTED, counts, '', errors);
+  if (errors.length > beforeCounts) {
+    errors.push('件数: データを直したのなら、数を確かめてから tools/validate-career-quiz.js の EXPECTED と docs/career-quiz.md の表を直してください。');
+  }
+  return { errors, counts };
+}
+
+// ── クイズの公開ファイル ─────────────────────────────────────
+
+function findQuizFiles() {
+  const files = [];
+  const page = path.join(publicDir, 'career-quiz.html');
+  if (fs.existsSync(page)) files.push(page);
+
+  const assetsDir = path.join(publicDir, 'assets');
+  if (fs.existsSync(assetsDir)) {
+    for (const name of fs.readdirSync(assetsDir).sort()) {
+      if (/^career-quiz.*\.js$/.test(name) || name === 'career-quiz.css') {
+        files.push(path.join(assetsDir, name));
+      }
+    }
+  }
+  return files;
+}
+
+function validateQuizFiles() {
+  const errors = [];
+  for (const filePath of findQuizFiles()) {
+    const label = path.relative(repoRoot, filePath);
+    const text = fs.readFileSync(filePath, 'utf8');
+    for (const reference of FORBIDDEN_REFERENCES) {
+      if (text.includes(reference)) {
+        errors.push(`${label}: 「${reference}」を参照しています。クイズは、スカッド用の選手データ・画像・ロゴを使いません。`);
+      }
+    }
+    if (!label.endsWith('.css')) {
+      for (const word of FORBIDDEN_STORAGE_WORDS) {
+        if (text.includes(word)) {
+          errors.push(`${label}: 「${word}」があります。クイズは端末に何も保存しません（コメントにも書かないでください）。`);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+function main() {
+  let options;
+  try {
+    options = parseArgs(process.argv);
+  } catch (error) {
+    console.error(error.message);
+    usage();
+    process.exit(2);
+  }
+
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(options.filePath, 'utf8'));
+  } catch (error) {
+    console.error(`${options.filePath} を JSON として読めません: ${error.message}`);
+    process.exit(1);
+  }
+
+  const result = validateData(data, options);
+  const errors = result.errors.concat(validateQuizFiles());
+
+  if (errors.length > 0) {
+    console.error(`キャリアサンガの選手データに問題があります（${errors.length} 件）:`);
+    errors.forEach((message) => console.error(`- ${message}`));
+    process.exit(1);
+  }
+
+  console.log(`キャリアサンガの選手データを検証しました: ${summarize(result.counts)}`);
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { EXPECTED, validateData, recomputeEligible, schoolTier, proTier };
