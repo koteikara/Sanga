@@ -13,7 +13,7 @@
   "use strict";
 
   const Core = window.CareerQuizCore;
-  const DATA_URL = "data/career-quiz.json?v=30e5b01c";
+  const DATA_URL = "data/career-quiz.json?v=ad0d7087";
 
   // runId はページを開いてからの回の番号。メモリ上の変数だけで持ち、保存しない。
   // 最初は 1。最初の「はじめる」では増やさず、「もう一度遊ぶ」を押すたびに 1 増やす。

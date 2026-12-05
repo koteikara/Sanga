@@ -16,7 +16,7 @@ const QUIZ_ID = 'career-quiz';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const TOP_KEYS = ['version', 'generated', 'quiz', 'players'];
-// nationality は任意（2026-12-06 時点の公開データには無い）。入れるなら全員に入れる（validateData で見る）。
+// nationality は形の上では任意。入れるなら全員に入れる（validateData で見る）。2026-12-06 からの公開データは全員にある（件数は EXPECTED.nationality）。
 const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible', 'nationality'];
 const NATIONALITY_PATTERN = /^[a-z]{2}$/;
 const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible'];
@@ -52,26 +52,31 @@ const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/'
 // クイズは利用者の端末に何も保存しない。
 const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'];
 
-// 件数（データの基準日 2026-12-04）。データを差し替えたら、数を確かめてからここを書き換え、
-// docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
+// 件数（データの基準日 2026-12-06。OB 18 人と国籍を足した）。データを差し替えたら、数を確かめてから
+// ここを書き換え、docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
 // --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
+// 国籍は四択の区分（groupOf: jp / foreign）と同じ分け方で数える。
 const EXPECTED = {
-  groups: { now: 42, ob: 255 },
-  distinctNames: 296,
-  positions: { GK: 31, DF: 97, MF: 100, FW: 69 },
+  groups: { now: 42, ob: 273 },
+  distinctNames: 314,
+  positions: { GK: 31, DF: 101, MF: 111, FW: 72 },
   eligible: {
     school: {
       now: { easy: 28, normal: 4 },
-      ob: { easy: 84, normal: 78 },
+      ob: { easy: 94, normal: 83 },
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
-      ob: { easy: 80, normal: 124, hard: 19 },
+      ob: { easy: 90, normal: 131, hard: 20 },
     },
   },
-  overlap: { both: 175, schoolOnly: 19, proOnly: 82, neither: 21 },
-  proSource: { official: 46, official_and_wiki: 64, wiki: 162, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 64, wiki: 162, wikidata: 2 },
+  overlap: { both: 190, schoolOnly: 19, proOnly: 85, neither: 21 },
+  proSource: { official: 46, official_and_wiki: 64, wiki: 180, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 64, wiki: 180, wikidata: 2 },
+  nationality: {
+    now: { jp: 31, foreign: 11 },
+    ob: { jp: 236, foreign: 37 },
+  },
 };
 
 function usage() {
@@ -489,6 +494,7 @@ function countPlayers(players) {
     overlap: { both: 0, schoolOnly: 0, proOnly: 0, neither: 0 },
     proSource: { official: 0, official_and_wiki: 0, wiki: 0, wikidata: 0 },
     proWikiOnly: { official_and_wiki: 0, wiki: 0, wikidata: 0 },
+    nationality: { now: { jp: 0, foreign: 0 }, ob: { jp: 0, foreign: 0 } },
   };
 
   for (const player of players) {
@@ -504,6 +510,9 @@ function countPlayers(players) {
     if (player.proSource !== undefined) counts.proSource[player.proSource] += 1;
     if (player.proWikiOnly !== undefined && player.proSource in counts.proWikiOnly) {
       counts.proWikiOnly[player.proSource] += 1;
+    }
+    if (player.nationality !== undefined) {
+      counts.nationality[player.group][player.nationality === 'jp' ? 'jp' : 'foreign'] += 1;
     }
   }
   return counts;
@@ -540,6 +549,7 @@ function summarize(counts) {
     `プロ出題可 ${proEasy + proNormal + proHard}（やさしい ${proEasy}・ふつう ${proNormal}・むずかしい ${proHard}）`,
     `どちらにも出ない ${counts.overlap.neither}`,
     `proWikiOnly あり ${sum(counts.proWikiOnly)}（official_and_wiki ${counts.proWikiOnly.official_and_wiki}・wiki ${counts.proWikiOnly.wiki}・wikidata ${counts.proWikiOnly.wikidata}）`,
+    `国籍 日本 ${counts.nationality.now.jp + counts.nationality.ob.jp}・外国 ${counts.nationality.now.foreign + counts.nationality.ob.foreign}`,
   ].join(' / ');
 }
 

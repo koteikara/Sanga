@@ -644,7 +644,7 @@ test("国籍の区分が無く、経歴がみな違うデータでは、前の�
   }
 });
 
-// ── 国籍の区分（受け口。実データにはまだ無い） ─────────────────────────
+// ── 国籍の区分（2026-12-06 から実データにもある） ─────────────────────────
 
 // 区分があるデータで、1 回ぶんが決まりを守っているか。段（stage）の数を返す。
 function assertGroupedRun(players, setting, state, label) {
@@ -1200,9 +1200,10 @@ test("実データ: 公開データと検査がある（ページが読むので
 test("データの検査（validate-career-quiz.js）も、国籍は全員か無しかで、形は小文字 2 文字", () => {
   const { validateData } = createRequire(import.meta.url)(validatorPath);
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
-  const withAll = { ...data, players: data.players.map((player) => ({ ...player, nationality: "jp" })) };
-  assert.deepEqual(validateData(withAll).errors, []);
-  const partial = { ...data, players: data.players.map((player, index) => (index < 5 ? { ...player, nationality: "jp" } : player)) };
+  // 2026-12-06 からの公開データは全員に国籍がある
+  assert.ok(data.players.every((player) => typeof player.nationality === "string"), "公開データに国籍が無い選手がいる");
+  assert.deepEqual(validateData(data).errors, []);
+  const partial = { ...data, players: data.players.map(({ nationality, ...rest }, index) => (index < 5 ? { ...rest, nationality } : rest)) };
   assert.ok(validateData(partial).errors.some((error) => error.startsWith("nationality:")), "途中まで入ったデータ");
   const bad = { ...data, players: data.players.map((player, index) => ({ ...player, nationality: index === 0 ? "JPN" : "jp" })) };
   assert.ok(validateData(bad).errors.some((error) => error.includes("nationality は")), "形の違う値");
@@ -1255,10 +1256,10 @@ test("掲載選手の一覧: 出題できる選手（学生時代のみ・プロ
   const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
-  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06）。データを差し替えたら両方を直す
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、OB 18 人を足したデータ）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 297, listed: 276, now: 41, ob: 235, neither: 21 }
+    { all: 315, listed: 294, now: 41, ob: 253, neither: 21 }
   );
   // 同じ名前の 2 人は両方載る
   assert.deepEqual(listed.filter((player) => player.name === "パウリーニョ").map((player) => player.id), ["M201", "M398"]);
@@ -1340,7 +1341,7 @@ test("実データ: 16 通りの設定 × 乱数 200 通りを最後まで遊べ
       const state = core.start(data.players, setting, seeded(seed * 104729));
       const label = `${settingKey(setting)} seed ${seed}`;
       if (grouped) {
-        // 国籍が入ったら（別の PR）、区分の決まりも実データで確かめる
+        // 実データに国籍がある（2026-12-06〜）ので、区分の決まりも実データで確かめる
         assertGroupedRun(data.players, setting, state, label).forEach((count, stage) => (stages[stage] += count));
       } else {
         assertRunIsSound(data.players, setting, state, label);
