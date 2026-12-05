@@ -223,12 +223,12 @@ test("難易度の選択肢: 今のチームは無し、学生時代のみに「
   assert.deepEqual(core.difficultyOptions("pro", "current"), []);
   for (const target of ["ob", "all"]) {
     assert.deepEqual(core.difficultyOptions("school", target), [
-      { value: "easy", label: "易しい" },
+      { value: "easy", label: "やさしい" },
       { value: "normal", label: "ふつう" },
       { value: "mixed", label: "指定なし（混ぜる）" },
     ]);
     assert.deepEqual(core.difficultyOptions("pro", target), [
-      { value: "easy", label: "易しい" },
+      { value: "easy", label: "やさしい" },
       { value: "normal", label: "ふつう" },
       { value: "hard", label: "むずかしい" },
       { value: "mixed", label: "指定なし（混ぜる）" },
@@ -275,7 +275,7 @@ test("16 通りの設定の人数（作り物）", () => {
   }
 });
 
-test("「指定なし（混ぜる）」の人数は、易しい・ふつう（・むずかしい）の合計", () => {
+test("「指定なし（混ぜる）」の人数は、やさしい・ふつう（・むずかしい）の合計", () => {
   for (const target of ["ob", "all"]) {
     for (const mode of ["school", "pro"]) {
       const sizes = Object.fromEntries(
@@ -788,7 +788,7 @@ test("シェア文: 問数が 10 未満ならその数。スキップは 🔴。
   assert.equal(lines({ mode: "school", target: "ob", difficulty: "normal" })[2], "学生時代のみ・OB・ふつう");
   assert.equal(lines({ mode: "pro", target: "current", difficulty: null })[2], "プロも含む・今のチーム");
   assert.equal(lines({ mode: "pro", target: "ob", difficulty: "hard" })[2], "プロも含む・OB・むずかしい");
-  assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[2], "学生時代のみ・全員・易しい");
+  assert.equal(lines({ mode: "school", target: "all", difficulty: "easy" })[2], "学生時代のみ・全員・やさしい");
   assert.equal(lines({ mode: "school", target: "current" })[2], "学生時代のみ・今のチーム");
 });
 
