@@ -13,7 +13,7 @@
 | アウェイ遠征ガイド | `public/away.html` | `public/assets/away.css`、`public/assets/topbar.css`、`public/assets/away-guide.js` | `public/data/away-guide.json`、`public/data/hotels/*.json`、`public/data/affiliates.json` |
 | ホーム観戦ガイド | `public/home.html`（英語版 `public/home-en.html`、韓国語版 `public/home-ko.html`） | `public/assets/away.css`（共有）、`public/assets/home.css`、`public/assets/topbar.css`、`public/assets/home-guide.js` | `public/data/home-guide.json`（手入力の案内）、`home-guide.{en,ko}.json`（訳の重ね書き）、`matches.json`、`hotel-index.json`、`public/data/hotels/*.json`、`affiliates.json` |
 | 入口ページ | `public/index.html` | `public/assets/index.css`、`index-page.js`、`index-nebula.js`、`index-motion.js` | `public/data/tools.json`（11件。現役7、サポーター仲間のツール＝外部サイト2、過去2。2026-12-03時点） |
-| Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`public/assets/fonts/`（自己ホストのフォント） | `public/data/career-quiz.json`（297人）。入口・sitemap には載せず `noindex`（2026-12-05作成。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
+| Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`dm-serif-display-latin.woff2`（題。Timeline と共有）、`index-nebula.js`（背景） | `public/data/career-quiz.json`（297人）。入口・sitemap には載せず `noindex`（2026-12-05作成。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
 | プライバシーポリシー | `public/privacy.html` | `public/assets/privacy.css`、`public/assets/topbar.css` | なし（文面はHTMLに直接書く。お問い合わせ（Google フォーム）のリンク先は `tools/site-links.json` から生成。入口ページの ABOUT とフッターからリンクし、カードにはしない。2026-12-05作成。`docs/site-index.md`「お問い合わせとプライバシーポリシー」） |
 
 ## ディレクトリ
@@ -117,7 +117,7 @@ npm run check
 
 個別に実行する場合は `npm run check:static`（日程ページ）、`npm run check:squad`（予想スカッド）、
 `npm run check:timeline`（SUPPORTER TIMELINEの生成物と内容。チケット販売スケジュールの解析 `check:ticket-sales` を含む）、
-`npm run check:career-quiz`（Career Path SANGA（経歴クイズ）の規則と、見出しの明朝の字。`check:static` からも呼ぶ）、
+`npm run check:career-quiz`（Career Path SANGA（経歴クイズ）の規則と、書体の決まり。`check:static` からも呼ぶ）、
 `npm run check:workers`（クイズの計測の受け口 `workers/quiz-events/` と送信ヘルパー。`check:static` からも呼ぶ。`wrangler` は要らない）を使います。
 実体は `tools/` 配下の検証スクリプトで、追加の依存はありません。
 

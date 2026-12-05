@@ -35,9 +35,11 @@
   // 結果の画像のファイル名
   const IMAGE_FILE_NAME = "career-path-sanga-result.png";
 
-  // 動きを減らす設定。CSS は media query で止め、JS（カルーセルのスクロール、紫の板）はこれで見る
+  // 動きを減らす設定。CSS は media query と <html data-motion="off"> で止め、JS（カルーセルのスクロール、紫の板）はこれで見る。
+  // data-motion は背景のネビュラが読む index-motion.js が入れる（入口で選んだ動きの設定。このページは書かない）
   const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const motionAllowed = () => !(reducedMotion && reducedMotion.matches);
+  const motionAllowed = () =>
+    !(reducedMotion && reducedMotion.matches) && document.documentElement.getAttribute("data-motion") !== "off";
   const pcHintMedia = window.matchMedia ? window.matchMedia(PC_HINT_QUERY) : null;
   const hintOneStep = () => Boolean(pcHintMedia && pcHintMedia.matches);
 

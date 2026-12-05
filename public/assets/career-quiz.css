@@ -194,6 +194,19 @@ body {
   animation: drift-c 51s ease-in-out infinite;
 }
 
+/* WebGL のネビュラ。出たら CSS のぼかしは引っ込める。出典: public/assets/timeline.css の .bg-nebula と .has-nebula（そのまま写した） */
+.bg-nebula {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+}
+.has-nebula .bg-nebula { display: block; opacity: 1; }
+.has-nebula .bg-blob { opacity: 0; transition: opacity 900ms ease-out; }
+
 @keyframes drift-a {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50%      { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); }
@@ -1396,8 +1409,21 @@ body {
 
 /* ---------------- 動きを減らす設定 ---------------- */
 
-/* OS の設定を CSS で見る。入口の動きオフのトグル（index-motion.js）は置かない。
-   カルーセルのスムーズなスクロールと紫の板は career-quiz.js が matchMedia で止める */
+/* OS の設定を CSS で見る。入口の動きオフのトグルのボタンは置かない。
+   ネビュラが読む index-motion.js が、入口で選んだ動きの設定を <html data-motion> に入れるので、
+   data-motion="off" でも同じものを止める（Timeline と同じ）。このページは設定を書かない。
+   カルーセルのスムーズなスクロールと紫の板は career-quiz.js が見る */
+:root[data-motion="off"] .bg-blob,
+:root[data-motion="off"] .is-entering,
+:root[data-motion="off"] .card.is-new .card-text,
+:root[data-motion="off"] .ring-now.is-in { animation: none; }
+:root[data-motion="off"] .ring-old { display: none; }
+:root[data-motion="off"] .ring-arc,
+:root[data-motion="off"] .hint-button,
+:root[data-motion="off"] .btn,
+:root[data-motion="off"] .choice,
+:root[data-motion="off"] .curtain-half { transition: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .bg-blob,
   .mate-eye { animation: none; }

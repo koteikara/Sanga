@@ -357,7 +357,7 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 ### 画面
 
-3 つの画面を 1 ページの中で `hidden` で切り替えます。URL のクエリやハッシュは使いません。リロードすると設定の画面に戻ります。見出しの下の表示名・副題と非公式の一文（「京都サンガF.C. の非公式ファン向けクイズです。クラブの公式サイトではありません。」）は、どの画面でも出ます。
+3 つの画面を 1 ページの中で `hidden` で切り替えます。URL のクエリやハッシュは使いません（例外は背景の確かめ用の `?nebula=off` だけで、背景のスクリプトが読みます。クイズの画面は読みません）。リロードすると設定の画面に戻ります。見出しの下の表示名・副題と非公式の一文（「京都サンガF.C. の非公式ファン向けクイズです。クラブの公式サイトではありません。」）は、どの画面でも出ます。
 
 | 画面 | 出すもの |
 | --- | --- |
@@ -410,7 +410,7 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 - 進行のリングは `role="progressbar"`（`aria-valuetext` は「10問中3問目」）。固定バーの「開いた枠」の写しは `aria-hidden="true"` で、読み上げは見出しの下の行だけです。
 - タブの読み上げの名前は「高校、開いています」「プロ3、まだ見えません」（答えたあとの、開く前に答えた枠は「開く前に答えた枠」）。閉じた枠のクラブ名・学校名は、タブにも DOM にも出しません。
 
-端末には何も保存しません。Cookie、localStorage、sessionStorage、IndexedDB を使わず、URL のクエリやハッシュも読み書きしません。結果の画像は Blob の URL（`URL.createObjectURL`）としてメモリに置くだけで、「もう一度遊ぶ」で `URL.revokeObjectURL` します。
+端末には何も保存しません。Cookie、localStorage、sessionStorage、IndexedDB に書かず、URL のクエリやハッシュも書きません。読むのは、背景のネビュラ（`index-nebula.js` → `index-motion.js`）が入口と共有する動きの設定（`site-index:motion`）と `?nebula=off` だけです。クイズの JS（`career-quiz*.js`）はどれも読みません。結果の画像は Blob の URL（`URL.createObjectURL`）としてメモリに置くだけで、「もう一度遊ぶ」で `URL.revokeObjectURL` します。
 
 ### 結果の画像
 
@@ -439,10 +439,10 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。Kou が 2026-12-05 22:51 JST に決めた）です。紫の地の上に、ほぼ白のカード（設定、経歴の枠、答え合わせ、結果、下の固定バー、モーダル）を置きます。字の大きさ・角・影は 2026-12-06 に SUPPORTER TIMELINE にそろえました（白いカードは角 12px・影 `0 6px 20px rgba(20, 0, 18, 0.28)`、ボタンと四択は角 4px、選択肢は丸薬。値の一覧は DESIGN.md §3・§4）。罫線や飾りは引きません。それまでの方向 B「スカウティングファイル」（マニラ紙のカード、13:08 JST）と、閉じた枠を 3 列の小さい札にする案（旧 S1）はやめました。
 
-- ページ地は入口と同じ CSS の背景です（2026-12-05 21:00 JST の決定。今も有効）。値は `public/assets/index.css` の `.bg` / `.bg-blob-*` / `drift-*` からコピーし、`career-quiz.css` に出典を書いています。値を変えるときは両方を揃えます。WebGL の星雲（`index-nebula.js`）と動きのトグル（`index-motion.js`）は入れません。
+- ページ地は入口と同じ CSS の背景です（2026-12-05 21:00 JST の決定。今も有効）。値は `public/assets/index.css` の `.bg` / `.bg-blob-*` / `drift-*` からコピーし、`career-quiz.css` に出典を書いています。値を変えるときは両方を揃えます。その上に、入口・SUPPORTER TIMELINE と同じ WebGL のネビュラ（`index-nebula.js`）を進行的強化として足します（2026-12-06）。読み込みは `timeline.html` と同じ最後の module スクリプトで、`?nebula=off` のときと、WebGL が使えない・失敗したときは CSS の地のままです。`index-nebula.js` が読む `index-motion.js` は、入口で選んだ動きの設定を `<html data-motion>` に入れるだけで、このページは設定を書きません。動きのトグルのボタンは置きません。
 - 題の左に、Timeline と同じ紫の丸いキャラ（`.mate-round`、目がまばたく。動きを減らす設定と `data-motion="off"` では止まる）を置きます。
 - 色とフォントは `career-quiz.css` の `:root` のトークンだけで書きます（色の値は 2026-12-06 も変えていない。罫の `--line` は `--track` と同じ値）。カードの面は `--card`（`#FFFFFF`）と `--tile`（`#EEF0F8`）、文字は `--ink`（`#1B1F3B`）と `--muted`（`#565B75`）、アクセントは `--accent`（`#0E7490`、青緑）の 1 色だけです。正誤は `--correct` / `--wrong` と文字か形（色だけにしない）。紫の地の上の文字は白（`--ink-on-backdrop`）と白 72%（`--ink-dim-on-backdrop`）、フォーカスは `--focus-on-backdrop`。クラブの紫 `#72246C` と金は使いません。
-- 動きは `opacity` と `transform` だけ、入場は ease-out です（例外: リングの `stroke-dasharray` と、ページ地のブロブ）。リングの弧は 400ms で伸び、数字は同じ時間で入れ替わります。「次のヒント」の出入りは 200ms、紫の板は閉じる 600ms・開く 500ms。OS の「視差効果を減らす」（`prefers-reduced-motion: reduce`）では、背景のブロブ、画面とカードの入場、カルーセルのスムーズなスクロール（`behavior: "auto"` にする）、リングの伸びと数字の入れ替え、「次のヒント」の出入り、紫の板（出さずにすぐ結果）を止めます。3 秒で引っ込めるタイマーは残します。
+- 動きは `opacity` と `transform` だけ、入場は ease-out です（例外: リングの `stroke-dasharray` と、ページ地のブロブ）。リングの弧は 400ms で伸び、数字は同じ時間で入れ替わります。「次のヒント」の出入りは 200ms、紫の板は閉じる 600ms・開く 500ms。OS の「視差効果を減らす」（`prefers-reduced-motion: reduce`）と、入口で動きをオフにしたとき（`<html data-motion="off">`）は、背景のブロブ、画面とカードの入場、カルーセルのスムーズなスクロール（`behavior: "auto"` にする）、リングの伸びと数字の入れ替え、「次のヒント」の出入り、紫の板（出さずにすぐ結果）を止めます。3 秒で引っ込めるタイマーは残します。
 - DESIGN.md は、Kou から受け取った原稿を、中身を変えずに置いています。受け取った原稿は Markdown の記号（見出し・表・箇条書き・コード）が落ちていたので、それ以前の版の書き方に合わせて記号だけを戻しました（2026-12-05）。
 
 ### フォント
@@ -545,9 +545,9 @@ npm run check:career-quiz
 
 - 公開 JSON に、出典の URL、確認状況のメモ、Wikipedia や公式ページへのリンクを入れない。
 - 選手写真、エンブレム、ロゴ、公式の文章や表を使わない。`players.json` と `assets/players/`・`assets/logos/`・`assets/thumbs/`・`assets/squad/` をクイズから参照しない。
-- クイズは利用者の端末に何も保存しない（Cookie、LocalStorage などを使わない）。URL のクエリやハッシュも読まない。
+- クイズは利用者の端末に何も保存しない（Cookie、LocalStorage などに書かない）。URL のクエリやハッシュも書かない。読んでよいのは、背景のネビュラが入口と共有する動きの設定と `?nebula=off` だけ（2026-12-06）。
 - 結果の画像はブラウザの中で作り、どこへも送らない。画像を作るために外部のライブラリ（html2canvas など）・CDN・外部の画像を使わない。
-- ページに入口の WebGL の星雲や動きのトグルを入れない。背景のために新しい JavaScript を書かない。
+- 背景のネビュラは入口の `index-nebula.js` をそのまま読む（変えない）。動きのトグルのボタンは置かない。背景のために新しい JavaScript を書かない。
 - `career-quiz-core.js` は、画面（DOM）、通信、時計に触れない。乱数は引数で受け取る。
 - もとの CSV、生成スクリプト、出典のログをリポジトリに入れない。
 

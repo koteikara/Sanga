@@ -66,9 +66,15 @@ Q3 の起点は main `438ed20`（#437 マージ後、2026-12-05 21:17 JST。サ�
 - `body` の地: `--purple-deep: #2a0a2b`
 - 固定の `.bg`（`aria-hidden`）: `radial-gradient(120% 90% at 50% 0%, #4a1150 0%, var(--purple-deep) 62%)`
 - `.bg-blob.bg-blob-1`〜`3`: 漂う radial のブロブ（blob-1 `rgba(168, 36, 140, 0.55)`、blob-2 `rgba(255, 143, 208, 0.34)`、blob-3 `rgba(111, 214, 232, 0.20)`。不透明度 0.55。アニメは `drift-a` / `drift-b` / `drift-c`、34 / 43 / 51 秒。動かすのは `transform` と `opacity` だけ。`filter: blur` は使わない）
-- 入口には加えて `<canvas id="nebula" class="bg-nebula">` と `public/assets/index-nebula.js`（生の WebGL）がある。クイズには入れない。
+- 入口には加えて `<canvas id="nebula" class="bg-nebula">` と `public/assets/index-nebula.js`（生の WebGL）がある。
 
-WebGL の星雲と新しいライブラリはクイズに入れない。 入口の JS を再利用すると `index-motion.js` と動きオフのトグルまで引き込む。入口の `--ink` と名前も衝突する。CSS の地と 3 ブロブだけで、入口と同じ系統の地になる。背景用の新しい JS は書かない。
+WebGL のネビュラ（2026-12-06、Kou の指示書の項目 8。それまでの「WebGL を入れない」を置き換えた）: クイズにも入口・SUPPORTER TIMELINE と同じネビュラを、進行的強化として足す。
+
+- `.bg` の 3 ブロブのあとに `<canvas id="nebula" class="bg-nebula">` を置く。
+- CSS は `public/assets/timeline.css` からそのまま写す: `.bg-nebula`（`position: absolute; inset: 0; width: 100%; height: 100%; display: none; opacity: 0; transition: opacity 900ms ease-out`）、`.has-nebula .bg-nebula { display: block; opacity: 1 }`、`.has-nebula .bg-blob { opacity: 0; transition: opacity 900ms ease-out }`。
+- 読み込みは `timeline.html` の最後の `<script type="module">` をそのまま写す（ラベルだけ `[career-quiz]`）。`?nebula=off` なら読まない。`import("./assets/index-nebula.js?v=…")` のあと、先に `body` に `has-nebula` を付けてから `startNebula(canvas)`。失敗したらクラスを外して `console.info` を 1 行出し、CSS の地と 3 ブロブに戻る。
+- `index-nebula.js` と `index-motion.js` は変えない。`index-motion.js` は入口で選んだ動きの設定（端末に入口が保存したもの）を読んで `<html data-motion>` に入れるだけで、クイズのページは何も書かない（動きオフのトグルのボタンは置かない）。`public/privacy.html` の 4. に、このページも読むだけで書かないと書いた。
+- ライブラリは足さない。背景用の新しい JS も書かない（入口のファイルを読むだけ）。
 
 CSS の共有の仕方: 共有ファイルに切り出さない。入口の `index.html` / `index.css` を触らず、クイズの CSS（`public/assets/career-quiz.css`）へ同じ値をコピーし、先頭に「出典: `public/assets/index.css` の背景（`.bg` / `.bg-blob-*` / `drift-*`）。値を変えるときは両方を揃える」とコメントする（現状の PR #438 のとおり。変えない）。
 
@@ -82,7 +88,7 @@ CSS の共有の仕方: 共有ファイルに切り出さない。入口の `ind
 | `--ink-dim-on-backdrop` | `rgba(255, 255, 255, 0.72)` | 地の上の補助テキスト | 地の上の注記・リンクの補助。`#2a0a2b` に合成したとき約 9.5:1 | カードの面の上の補助（そこは `--muted`） |
 | `--focus-on-backdrop` | `#ffffff` | 地の上のフォーカスリング | カードの外にあるコントロール（タブ、リンク）の `:focus-visible`。17.85:1 | カードの面のフォーカス（そこは `--accent`） |
 
-`prefers-reduced-motion: reduce` ではブロブのアニメを止める（`animation: none`）。クイズのために動きオフのトグルや `index-motion.js` は置かない。
+`prefers-reduced-motion: reduce` と `:root[data-motion="off"]`（入口で動きをオフにした人）では、ブロブのアニメを止める（`animation: none`）。ネビュラは `index-nebula.js` が同じ設定を見て 1 枚の静止画にする。クイズのために動きオフのトグルのボタンは置かない。
 
 ### 2.2 カードの面
 
@@ -372,7 +378,7 @@ break-ui（本番に出るデータ、または開発用トグル。トグルは
 ## 9. 実装ファイルの目安
 
 - `public/career-quiz.html`
-- `public/assets/career-quiz.css`（色とフォントは `:root` のトークンだけ。以降に生の HEX や `font-family` を散らさない。ページ地は §2.1 のとおり。`index.css` / `index-nebula.js` / `index-motion.js` は読み込まない。背景用の新しい JS も書かない）
+- `public/assets/career-quiz.css`（色とフォントは `:root` のトークンだけ。以降に生の HEX や `font-family` を散らさない。ページ地は §2.1 のとおり。`index.css` は読み込まない。ネビュラは `career-quiz.html` の最後の module スクリプトが `index-nebula.js` を読む（`index-motion.js` はそこから読まれる）。背景用の新しい JS は書かない）
 - `public/assets/career-quiz.js`（画面の切り替え。カルーセル、タブ、「次のヒント」の 2 回の操作、リング、板の動き、モーダル）
 - `public/assets/career-quiz-share-image.js`（新規。`<canvas>` に描いて Blob を返す関数だけ。画面に触れない。`career-quiz.html` だけが読む。`tools/check-static-assets.mjs` の期待のリストと、docs への記載に足す）
 - 既存 `public/assets/topbar.css` を読む
@@ -388,7 +394,7 @@ break-ui（本番に出るデータ、または開発用トグル。トグルは
 
 - [ ] 公式紫 `#72246C`・金が主役・アクセントになっていない。選手写真・ロゴが無い。ページ地の紫は 21:00 の例外として使っている。ボタンやタブには使っていない
 - [ ] マニラ紙の色と `#7A2E0E` が CSS・HTML・画像に残っていない
-- [ ] ページ地は CSS だけ（グラデーションと 3 ブロブ）。WebGL / `index-nebula.js` を入れていない。出典コメントがある
+- [ ] ページ地は CSS のグラデーションと 3 ブロブの上に、入口と同じ WebGL のネビュラ（§2.1）。`?nebula=off` と WebGL の無い端末では CSS の地に戻る。出典コメントがある
 - [ ] カードは白（`--card`）、浅い影（`0 6px 20px rgba(20, 0, 18, 0.28)`）、角 12px、広い余白、飾りなし（見出しの下の 1px の罫は Timeline と同じで、飾りではない）。出題の面が白いカードで包まれていない（カードの中のカードが無い）
 - [ ] 経歴は横 1 列のカルーセル。`scroll-snap` で 1 枚ずつ止まり、中央に 1 枚、両隣がのぞく（390 で約 40px、320 で 30px 以上）。まっすぐのスライド
 - [ ] 上のタブの行に全部の枠のラベルだけが出る（クラブ名・学校名は出ない）。開いた枠と閉じた枠が形で区別できる。タップで中央へ動く。枠 1 つのときは出ない
