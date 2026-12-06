@@ -25,8 +25,8 @@
   var RESULTS = ["correct", "incorrect", "skip"];
   var DIFFICULTIES = ["easy", "normal", "hard", "mixed"];
   var SHARE_TARGETS = ["x", "line", "copy", "native"];
-  var MODES = ["school", "pro"];
-  var AUDIENCES = ["current", "ob", "all"];
+  var MODES = ["school", "pro", "proOnly"];
+  var AUDIENCES = ["current", "ob", "all", "era1994", "era1995", "era2000", "era2005", "era2010", "era2015", "era2020", "era2025"];
 
   // このページ表示の中だけで覚える（保存しない）。
   var sentAnswers = new Set(); // quiz + runId + q
