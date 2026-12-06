@@ -1280,7 +1280,7 @@ test("掲載選手の一覧: 出題できる選手（学生時代のみ・プロ
   // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、OB 18 人を足したデータ）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 315, listed: 294, now: 41, ob: 253, neither: 21 }
+    { all: 313, listed: 292, now: 41, ob: 251, neither: 21 }
   );
   // 同じ名前の 2 人は両方載る
   assert.deepEqual(listed.filter((player) => player.name === "パウリーニョ").map((player) => player.id), ["M201", "M398"]);

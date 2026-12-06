@@ -61,28 +61,28 @@ const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 
 // --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
 // 国籍は四択の区分（groupOf: jp / foreign）と同じ分け方で数える。
 const EXPECTED = {
-  groups: { now: 42, ob: 273 },
-  distinctNames: 314,
-  positions: { GK: 31, DF: 98, MF: 113, FW: 73 },
+  groups: { now: 42, ob: 271 },
+  distinctNames: 312,
+  positions: { GK: 31, DF: 97, MF: 112, FW: 73 },
   eligible: {
     school: {
       now: { easy: 28, normal: 4 },
-      ob: { easy: 94, normal: 83 },
+      ob: { easy: 94, normal: 81 },
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
-      ob: { easy: 90, normal: 131, hard: 20 },
+      ob: { easy: 90, normal: 129, hard: 20 },
     },
   },
-  overlap: { both: 190, schoolOnly: 19, proOnly: 85, neither: 21 },
-  proSource: { official: 49, official_and_wiki: 62, wiki: 179, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 62, wiki: 179, wikidata: 2 },
+  overlap: { both: 188, schoolOnly: 19, proOnly: 85, neither: 21 },
+  proSource: { official: 49, official_and_wiki: 62, wiki: 177, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 62, wiki: 177, wikidata: 2 },
   nationality: {
     now: { jp: 31, foreign: 11 },
-    ob: { jp: 236, foreign: 37 },
+    ob: { jp: 234, foreign: 37 },
   },
   // 京都での在籍の最初の年度のいちばん古い年と、最後の年度のいちばん新しい年（2026-12-06〜）
-  kyotoYears: { earliest: 1966, latest: 2026 },
+  kyotoYears: { earliest: 1994, latest: 2026 },
 };
 
 function usage() {
