@@ -11,6 +11,7 @@
 | 全体の決まり（置き場所、secret、デプロイ） | 共通の決まり |
 | クイズの計測の受け口 | sanga-quiz-events |
 | 初回のデプロイで分かったこと（Analytics Engine の有効化など） | 初回のデプロイ（2026-12-05 に済み） |
+| GitHub Actions から初めて出したときの結果 | GitHub Actions からの最初のデプロイ（2026-12-06 に済み） |
 | 次にデプロイするとき（GitHub Actions。2026-12-06 から） | 次からのデプロイ |
 | デプロイに要る secret の作り方（最初の1回） | 最初の設定（Kou が1回だけ） |
 | 無料枠を超えたとき | 無料枠（アカウント全体） |
@@ -36,7 +37,7 @@
 | 置き場所 | `workers/quiz-events/`（`src/index.js`、`src/schema.js`、`test/`、`wrangler.jsonc`） |
 | Worker の名前 | `sanga-quiz-events` |
 | 公開 URL | `https://sanga-quiz-events.koteikara.workers.dev`（secret ではない。送信ヘルパー `public/assets/quiz-events.js` に書いてある） |
-| 状態（2026-12-06） | **デプロイ済み**（2026-12-05 20:45 JST、バージョン ID `36077059-6834-4b7b-8441-f906980319b9`）。2026-12-06 にリポジトリの `src/schema.js` へ値の候補（ヒント `proOnly`、対象の年代 `era1994`〜`era2025`）を足した。**本番に出るのは次のデプロイのあと**（Kou の OK は 2026-12-06 に出ている。GitHub Actions からの最初のデプロイで出る）。データセット `sanga_quiz_events` はあり、入っているのは確かめの1行だけ（本物の回答は0件）。送信ヘルパーを読むのはクイズのページ `career-quiz.html` だけ（2026-12-05。本番に出るのはサイトのデプロイのあと） |
+| 状態（2026-12-06） | **デプロイ済み**。いまのバージョン ID は `fee365fb-e64b-4591-967f-0c186841fcd7`（2026-12-06 11:47 JST、GitHub Actions から。下の「GitHub Actions からの最初のデプロイ」）。初回は 2026-12-05 20:45 JST（バージョン ID `36077059-6834-4b7b-8441-f906980319b9`）。2026-12-06 にリポジトリの `src/schema.js` へ足した値の候補（ヒント `proOnly`、対象の年代 `era1994`〜`era2025`）は、このデプロイで本番に出た。データセット `sanga_quiz_events` はあり、入っているのは確かめの1行だけ（本物の回答は0件）。送信ヘルパーを読むのはクイズのページ `career-quiz.html` だけ（2026-12-05。本番に出るのはサイトのデプロイのあと） |
 | バインディング | `EVENTS`（Analytics Engine、データセット `sanga_quiz_events`）、`EVENTS_LIMIT`（レート制限、`namespace_id` は `"1201"`、60秒に300回。2026-12-05 のデプロイでは Free でも付いた。無くても動く） |
 | workers.dev | 有効。初回のアップロードで、API の既定どおりプレビュー（`previews_enabled`）も有効になった（`wrangler.jsonc` に `preview_urls` が無いため）。本番の計測 URL とは別に、バージョンごとのプレビュー URL が付きうる |
 | vars | `ALLOWED_ORIGIN`（`https://sangasanga.stars.ne.jp`、完全一致）、`ALLOWED_QUIZZES`（`career-quiz`。クイズの名前が Career Path SANGA に決まった 2026-12-05 以降もこの識別子のまま）、`MAX_QUESTION`（`100`。仮） |
@@ -62,6 +63,13 @@ npx wrangler dev
 - **確かめの1行（Kou の OK のあと）。** 2026-12-05 20:47:27 JST に、本番のオリジンを名乗って1件だけ送った（`quiz_answered`、`quiz` `career-quiz`、`runId` 10000、`q` 100、`result` `skip`）。応答は 204。2回目は送っていない。SQL API では、直後は遅れ（約2分）で0件、20:49 ごろに1行見えた（`blob1` `quiz_answered`、`blob3` `skip`、`double1` 100、`double2` 10000、`_sample_interval` 1）。`SHOW TABLES` に `sanga_quiz_events` が出る。`docs/quiz-events.md` の集計の SQL 3本（`double2 < 10000` / `double4 < 10000`）は、この1行を除いて、本物の回答は0件。
 - **読み取り。** Cloudflare のコネクタ経由の SQL API でも読めた（トークンを別にチャットへ貼る必要はなかった）。トークンとアカウント ID をリポジトリ・PR・コミットに書かない決まりは変わらない。
 - 2026-12-05 21:03 JST、書き込みの起きない `OPTIONS`（許可オリジン）を1回送り、204 と `Access-Control-Allow-Origin` が返ることを確かめた（本番の URL で受け口が動いている）。
+
+### GitHub Actions からの最初のデプロイ（2026-12-06 に済み）
+
+- PR #447 のマージ（2026-12-06 11:46 JST）で、ワークフローが自動で動いた。すべてのステップが通った（`check:workers` は受け口 23 件・送信ヘルパー 17 件）。
+- 新しいバージョン ID は `fee365fb-e64b-4591-967f-0c186841fcd7`（「Cloudflare へデプロイ」の完了は 11:47 JST）。2026-12-06 に足した値の候補（`proOnly`、`era1994`〜`era2025`）は、ここで本番に出た。
+- 最後の `OPTIONS` は 1 回目で 204。確かめの書き込みは送っていない。
+- wrangler が「前回は script API で上げた Worker を上書きする」という警告を出した。初回を Cloudflare API の PUT で上げたためで、止まらずに上がった。次からは出ない見込み。
 
 ### 次からのデプロイ（GitHub Actions。2026-12-06 から）
 

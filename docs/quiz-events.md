@@ -9,11 +9,11 @@ Cloudflare Workers Analytics Engine に数える仕組みの現行仕様です�
 
 | 部分 | 状態 |
 | --- | --- |
-| 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」）。2026-12-06 にリポジトリの値の候補へヒント `proOnly` と対象の年代 `era1994`〜`era2025` を足した。**本番の Worker に出るのは次のデプロイのあと**（Kou の OK は 2026-12-06 に出ている。2026-12-06 からは GitHub Actions が出す。`docs/workers.md`「次からのデプロイ」） |
+| 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（初回は 2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」）。2026-12-06 に値の候補へヒント `proOnly` と対象の年代 `era1994`〜`era2025` を足し、同じ日の 11:47 JST に GitHub Actions から出した（`docs/workers.md`「GitHub Actions からの最初のデプロイ」）。2026-12-06 からは、`workers/quiz-events/` を変える PR のマージで出る |
 | データセット `sanga_quiz_events` | ある（Kou がダッシュボードで Analytics Engine を有効にし、「Create Dataset」で作った）。入っているのは確かめの1行だけ（2026-12-05 20:47:27 JST、`runId` 10000）。本物の回答は0件 |
 | 送信ヘルパー `public/assets/quiz-events.js` | ある。読むのはクイズのページ `career-quiz.html`（Career Path SANGA）だけ。本番に出るのはサイトのデプロイのあとで、それまで本物の送信は無い |
 | `quiz_answered` / `quiz_share_clicked`（v1） | クイズのページ（Q3）が呼ぶ。答えたとき・「わからない」を押したとき（`result` は `skip`）に `quiz_answered`（2026-12-06 にクイズの難易度をなくしたので、`difficulty` は送らない）、結果画面の X・LINE・端末の共有・コピーで `quiz_share_clicked`。結果の画像のモーダル（2026-12-05）は、新しい種類を足さずに `native`（`navigator.share` で画像を渡したとき）と `x`（PC で画像を保存して X を開いたとき）を送る。画像のダウンロードとモーダルを開くだけでは送らない |
-| `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から。2026-12-06 からのクイズの設定（ヒント `proOnly`、対象の年代）は、受け口とヘルパーの値の候補に足した（2026-12-06）。本番の Worker が受けるのは次のデプロイのあと（下の「v2」） |
+| `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から。2026-12-06 からのクイズの設定（ヒント `proOnly`、対象の年代）は、受け口とヘルパーの値の候補に足した（2026-12-06）。本番の Worker も受ける（2026-12-06 11:47 JST のデプロイから。下の「v2」） |
 | プライバシーポリシー | `public/privacy.html`「1-2. クイズの回答の集計」と、表の「Cloudflare（Workers Analytics Engine）」の行。クイズのページ（Q3）で「準備中」の一文を外し、クイズの名前（Career Path SANGA）とページ（`career-quiz.html`）を書いた。結果の画像はブラウザの中で作り、どこへも送らないことを「1-2」の最後の 1 文に書いた（2026-12-05。画像は計測でもない）。2026-12-06 に、送らなくなった「難易度」を記録する項目から外し、「スキップ」を「わからない」にした。最終更新日はデプロイする日に直す |
 | 集計（Cifra） | SQL の例だけ（下の「集計の読み方」）。集計を自動で回す仕組み、統計ファイルの更新は作っていない |
 
@@ -120,7 +120,7 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 - 対象（`target`）は `current` / `era1994` / `era1995` / `era2000` / `era2005` / `era2010` / `era2015` / `era2020` / `era2025` / `all`。`ob` は使わなくなった（受け口の候補からは消さない。古い行を読むため）。
 - `difficulty` は送らない。
 - 送信ヘルパー `public/assets/quiz-events.js` と Worker の `workers/quiz-events/src/schema.js` の値の候補に、`proOnly` と年代の値を足した（2026-12-06）。クイズの設定（`career-quiz-core.js` の `MODES`・`TARGETS`）がすべて受け口の候補にあることを、`tools/check-quiz-events-client.mjs` が確かめる。
-- **本番の Worker は、次のデプロイまで前の候補のまま**です（Kou の OK は 2026-12-06 に出ている。GitHub Actions からの最初のデプロイで出る。手順は `docs/workers.md`「次からのデプロイ」）。いまのクイズは `quiz_finished` をまだ送らないので、デプロイまでに欠ける行はありません。Q4 で送り始める前にデプロイを済ませます。
+- **本番の Worker にも出ました**（2026-12-06 11:47 JST、GitHub Actions から。`docs/workers.md`「GitHub Actions からの最初のデプロイ」）。いまのクイズは `quiz_finished` をまだ送らないので、デプロイまでに欠けた行はありません。Q4 で送り始めるときに、Worker のデプロイを待つ必要はありません。
 - 2030 年に年代 `era2030` を足すときは、クイズ・ヘルパー・受け口を同じ PR で直す（マージで Worker も出る。`docs/career-quiz.md`「設定」。直し忘れると上の検査が落ちる）。
 
 ## runId
