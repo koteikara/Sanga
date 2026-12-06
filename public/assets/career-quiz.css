@@ -811,6 +811,13 @@ body.is-playing .page-foot { display: none; }
 .row.is-open .row-label { color: var(--accent); }
 .row.is-new .row-text { animation: fade-in 200ms ease-out; }
 
+/* 新しい問を出すとき、経歴の行が学校からプロへ 1 行ずつ現れる（2026-12-06 Kou「3つとも入れて」）。
+   1 行は入場と同じ動き（240ms）。間は career-quiz.js が行の順（--i）と間（--row-step。150ms、行の多い問は詰める）で決める */
+.row.is-cascade {
+  animation: enter-in 240ms ease-out both;
+  animation-delay: calc(var(--i, 0) * var(--row-step, 150ms));
+}
+
 /* 答え合わせで見せる、開く前に答えた枠。薄い面にして、中身の下に注記 */
 .row.is-revealed { background: var(--tile); }
 .row.is-revealed .row-label { color: var(--muted); }
@@ -1223,6 +1230,43 @@ body.is-playing .page-foot { display: none; }
 }
 .choice.is-wrong-pick .choice-mark { color: var(--wrong); }
 
+/* 答えた直後、選んだボタンだけを動かす（2026-12-06 Kou「3つとも入れて」）。どれも 300ms 以内、transform と opacity だけ。
+   正解: 軽く弾み、結果の正解の印と同じ紫（--mark-correct）の輪が外へ広がって消える。
+   不正解: 小さく左右に揺れる */
+.choice.is-bounce {
+  position: relative;
+  animation: choice-bounce 300ms ease-out;
+}
+.choice.is-bounce::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--mark-correct);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: choice-ring 300ms ease-out;
+}
+.choice.is-shake { animation: choice-shake 280ms ease-out; }
+
+@keyframes choice-bounce {
+  0%   { transform: none; }
+  40%  { transform: scale(1.05); }
+  70%  { transform: scale(0.98); }
+  100% { transform: none; }
+}
+@keyframes choice-ring {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: scale(1.08); }
+}
+@keyframes choice-shake {
+  0%, 100% { transform: none; }
+  20%  { transform: translateX(-4px); }
+  40%  { transform: translateX(4px); }
+  60%  { transform: translateX(-3px); }
+  80%  { transform: translateX(2px); }
+}
+
 /* 数字キーの案内は、マウスの端末だけ（UX 改善リスト 15） */
 .key-hint { display: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -1322,6 +1366,8 @@ body.is-playing .page-foot { display: none; }
 
 .result-ring .ring-track,
 .result-ring .ring-arc { stroke-width: 12; }
+/* 結果の弧は、合計点の数え上げ（500ms）と一緒に伸ばす */
+.result-ring .ring-arc { transition-duration: 500ms; }
 
 .result-score {
   position: absolute;
@@ -1363,6 +1409,30 @@ body.is-playing .page-foot { display: none; }
   border: 1px solid var(--line);
   border-radius: var(--radius-row);
   background: var(--card);
+}
+
+/* 各問の行は、上から 1 行ずつ 60ms おきに左から流れ込み（220ms）、少し遅れて正誤の印がはじける（260ms）
+   （2026-12-06 Kou「結果の10人も上からシュパパパッと出したいね」）。
+   一覧が画面に入るまでは止めておく（.is-waiting。career-quiz.js が IntersectionObserver で外す） */
+.result-row.is-cascade {
+  animation: result-row-in 220ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.result-row.is-cascade .result-mark {
+  animation: result-mark-in 260ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+}
+.result-rows.is-waiting .result-row.is-cascade,
+.result-rows.is-waiting .result-row.is-cascade .result-mark { animation-play-state: paused; }
+
+@keyframes result-row-in {
+  from { opacity: 0; transform: translateX(-16px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes result-mark-in {
+  0%   { opacity: 0; transform: scale(0.4); }
+  70%  { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: none; }
 }
 
 /* 行は折りたたみ。開くと答えの選手の経歴（不正解なら選んだ選手も）が出る（UX 改善リスト 13） */
@@ -1541,12 +1611,18 @@ body.is-playing .page-foot { display: none; }
 /* OS の設定を CSS で見る。入口の動きオフのトグルのボタンは置かない。
    ネビュラが読む index-motion.js が、入口で選んだ動きの設定を <html data-motion> に入れるので、
    data-motion="off" でも同じものを止める（Timeline と同じ）。このページは設定を書かない。
-   経歴の行へのスクロールと点の数え上げ、紫の板は career-quiz.js が見る */
+   経歴の行へのスクロールと点の数え上げ、紫の板、経歴・答え・結果の行の動きのクラスを付けるかは career-quiz.js が見る */
 :root[data-motion="off"] .bg-blob,
 :root[data-motion="off"] .is-entering,
 :root[data-motion="off"] .row.is-new .row-text,
 :root[data-motion="off"] .bar-gain.is-pop,
-:root[data-motion="off"] .ring-now.is-in { animation: none; }
+:root[data-motion="off"] .ring-now.is-in,
+:root[data-motion="off"] .row.is-cascade,
+:root[data-motion="off"] .choice.is-bounce,
+:root[data-motion="off"] .choice.is-bounce::after,
+:root[data-motion="off"] .choice.is-shake,
+:root[data-motion="off"] .result-row.is-cascade,
+:root[data-motion="off"] .result-row.is-cascade .result-mark { animation: none; }
 :root[data-motion="off"] .ring-arc,
 :root[data-motion="off"] .row-open,
 :root[data-motion="off"] .bar-toggle-icon,
@@ -1560,7 +1636,13 @@ body.is-playing .page-foot { display: none; }
   .is-entering,
   .row.is-new .row-text,
   .bar-gain.is-pop,
-  .ring-now.is-in { animation: none; }
+  .ring-now.is-in,
+  .row.is-cascade,
+  .choice.is-bounce,
+  .choice.is-bounce::after,
+  .choice.is-shake,
+  .result-row.is-cascade,
+  .result-row.is-cascade .result-mark { animation: none; }
   .ring-arc,
   .row-open,
   .bar-toggle-icon,
