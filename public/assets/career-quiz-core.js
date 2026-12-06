@@ -83,14 +83,17 @@
     nz: "ニュージーランド",
   });
 
-  // 結果の称号（得点 ÷ 満点の割合で決める。上から順に見て、最初に満たしたもの）
+  // 結果の称号（得点 ÷ 満点の割合で決める。上から順に見て、最初に満たしたもの）。
+  // 2026-12-06 Kou: どの帯もサンガを応援する人として誇れる、前向きな名前にした（点の低い帯を「詳しくない人」扱いに
+  // 読める名前をやめた。スタジアム名は古くなるので入れない）。それまでは「サンガ博士」「サンガ通」「スタジアムの常連」
+  // 「ゴール裏の仲間」「観戦デビュー」「これから知っていこう」。帯の境目は変えていない
   const RANKS = Object.freeze([
-    Object.freeze({ min: 1, title: "サンガ博士" }),
-    Object.freeze({ min: 0.8, title: "サンガ通" }),
-    Object.freeze({ min: 0.6, title: "スタジアムの常連" }),
+    Object.freeze({ min: 1, title: "サンガの生き証人" }),
+    Object.freeze({ min: 0.8, title: "紫の生き字引" }),
+    Object.freeze({ min: 0.6, title: "紫の語り部" }),
     Object.freeze({ min: 0.4, title: "ゴール裏の仲間" }),
-    Object.freeze({ min: 0.2, title: "観戦デビュー" }),
-    Object.freeze({ min: 0, title: "これから知っていこう" }),
+    Object.freeze({ min: 0.2, title: "紫の新星" }),
+    Object.freeze({ min: 0, title: "伸びしろ無限大" }),
   ]);
 
   // 正解は 🟣、不正解と「わからない」は ❌（2026-12-06 Kou。緑と赤の丸は紛らわしいため）。どちらも 1 つのコードポイント。
@@ -641,12 +644,14 @@
   }
 
   // シェア文（2026-12-06 に組み直し）。1 行目はタイトル（＼ ／ で挟む。全角の記号）、2 行目は副題と問数、
-  // 3 行目は点（🏆 と満点）、4 行目は正誤の並びと正解数、5 行目は出題の設定（ヒント・対象）。
-  // 選手の名前、称号、偏差値は入れない。
+  // 3 行目は称号（「称号：紫の語り部」）、4 行目は点（🏆 と満点）、5 行目は正誤の並びと正解数、6 行目は出題の設定（ヒント・対象）。
+  // 称号は同じ日の Kou「画像シェアにも大きく表示したいね、普通のシェアにも」で足した（それまでは入れなかった）。
+  // 称号は点と問数から決め直す（rankOf。結果の画面と同じ）。選手の名前と偏差値は入れない。
   function shareText(result, setting) {
     return [
       "＼ " + NAME + " ／",
       SUBTITLE + " " + result.total + "問チャレンジ",
+      "称号：" + rankOf(result.score, result.total),
       "🏆 " + result.score + "点 / " + result.total * MAX_POINTS + "点",
       result.rows.map((row) => SHARE_MARKS[row.result]).join("") + "（" + result.correct + "/" + result.total + "）",
       "出題：" + settingLabel(setting),

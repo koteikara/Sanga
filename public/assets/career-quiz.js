@@ -1099,7 +1099,7 @@
   function showShareImage(image) {
     els.image.src = image.url;
     // 選手の名前は入れない（画像の中の名前は、画面の結果の行で読める）
-    els.image.alt = `結果の画像。${image.summary.score}点、${image.summary.correct}問正解 / ${image.summary.total}問`;
+    els.image.alt = `結果の画像。${image.summary.score}点、${image.summary.correct}問正解 / ${image.summary.total}問。称号は${image.summary.rank}`;
     els.image.hidden = false;
     const focusAt = document.activeElement;
     if (focusImageWhenReady && els.dialog.open && (focusAt === els.imageClose || !els.dialog.contains(focusAt))) {
