@@ -1,6 +1,7 @@
 // sanga-quiz-events（docs/workers.md、docs/quiz-events.md）。
-// デプロイは Kou の明示的な OK のあと、手元から npx wrangler deploy する。GitHub Actions からは出さない。
-// secret は持たない。アカウント ID やトークンをここに書かない。
+// デプロイは GitHub Actions（.github/workflows/deploy-quiz-events-worker.yml）から出す。
+// main への push でこのフォルダが変わると動く（PR のマージを含む）。2026-12-06 の決定。
+// Worker は secret を持たない。デプロイに使うアカウント ID やトークンは GitHub の secret に置き、ここに書かない。
 // workers.dev のサブドメインはアカウントに既にあるもの（koteikara）を使うので、ここには書かない。
 // デプロイ後の公開 URL: https://sanga-quiz-events.koteikara.workers.dev
 {

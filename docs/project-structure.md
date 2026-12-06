@@ -64,7 +64,7 @@
 
 Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worker 名 `sanga-quiz-events`。クイズの回答とシェアボタンの押下を Workers Analytics Engine に数える受け口）だけです。
 `public/` の外なので、本番サーバーにも GitHub Pages にも上がりません。依存（`wrangler`）は Worker ごとの `package.json` に置きます。
-デプロイは Kou の明示的な OK のあと手元から `wrangler deploy` で行い、GitHub Actions からは出しません（2026-12-05にデプロイ済み。初回は同じ本体を Cloudflare API で上げた）。
+デプロイは GitHub Actions の `deploy-quiz-events-worker.yml` が、main への push で `workers/quiz-events/` が変わったとき（PR のマージを含む）に行います（2026-12-06 の決定。それまでは手元から。2026-12-05にデプロイ済みで、初回は同じ本体を Cloudflare API で上げた）。
 置き場所と手順は `docs/workers.md`、受けるイベントと集計は `docs/quiz-events.md` です。
 
 ### ルート直下 `package.json`
@@ -102,6 +102,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | `static-checks.yml` | 日程、ホテル、選手、年間スケジュールJS等の静的検証 | PR、`main` push |
 | `pages.yml` | `public/` をGitHub Pagesへ配置 | `main` push、手動 |
 | `deploy-production.yml` | `public/` を本番へ配置 | `DEPLOY`確認付き手動 |
+| `deploy-quiz-events-worker.yml` | クイズの計測の受け口（Cloudflare Worker `sanga-quiz-events`）を `npm run check:workers` のあと `wrangler deploy` で出す。secret は環境 `cloudflare-workers` の `CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID`（`docs/workers.md`） | `main` push（`workers/quiz-events/` が変わったとき）、手動（`main` のみ） |
 | `hotels-sync.yml` | 国内アウェイ戦とサンガスタジアムのホーム戦の前泊・当日泊ホテル候補を楽天トラベルAPIから取り直し、差分があれば下書きPRを作る | 毎週月曜10:00 JST、手動 |
 | `ticket-sales-sync.yml` | Jリーグチケットのホーム掲載・販売日時とアウェイ席を取り込み、差分があれば下書きPRを作る。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内も取り込む（2026-11-06再開。`PAUSE_OFFICIAL_SANGA_FETCH` を `true` にすると停止し、失敗に数えない）。古い取り込みPRは閉じて1本にし、滞ればIssue（ラベル `sync-stall`）で知らせる | 毎日22:00 JST、手動 |
 

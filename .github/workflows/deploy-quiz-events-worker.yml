@@ -1,0 +1,98 @@
+name: クイズの計測 Worker のデプロイ
+
+# Cloudflare Worker `sanga-quiz-events`（workers/quiz-events/）を本番へ出す。
+# 2026-12-06 の決定で、手元からの wrangler deploy に代えて、ここから出す（docs/workers.md）。
+#
+# - main への push で workers/quiz-events/ が変わったとき（PR のマージを含む）に動く。
+#   PR や main 以外のブランチからは出さない。手動実行（workflow_dispatch）も main だけ。
+# - 要る secret は CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID の2つ。環境 cloudflare-workers の
+#   secret（デプロイできるブランチを main に絞る）に置く。リポジトリの secret に置いても動く。
+#   値はワークフローにもリポジトリにも書かない。
+# - サイトの本番反映（deploy-production.yml）とは別。こちらは public/ を上げない。
+# - 検査は package.json の check:workers を呼ぶ（AGENTS.md「基本検証」）。
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'workers/quiz-events/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quiz-events-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Worker をデプロイ
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: cloudflare-workers
+    steps:
+      - name: mainブランチからの実行かを確認
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_NAME" != "main" ]; then
+            echo "Worker のデプロイは main ブランチからのみ実行できます。"
+            exit 1
+          fi
+
+      - name: secret があることを確認
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "secret $name が未設定です（docs/workers.md「最初の設定（Kou が1回だけ）」）。"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v7
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: 受け口と送信ヘルパーを検査
+        run: npm run check:workers
+
+      - name: wrangler を入れる
+        working-directory: workers/quiz-events
+        run: npm ci
+
+      - name: Cloudflare へデプロイ
+        working-directory: workers/quiz-events
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx wrangler deploy
+
+      # 書き込みの起きない OPTIONS で、受け口が動いているかだけを見る（docs/workers.md）。
+      # 確かめの POST は送らない（集計の SQL が runId 10000 の1行だけを除く前提のため）。
+      - name: 受け口が応答するかを確認
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS \
+              -H 'Origin: https://sangasanga.stars.ne.jp' \
+              https://sanga-quiz-events.koteikara.workers.dev/ || true)"
+            echo "OPTIONS: $code（$i 回目）"
+            if [ "$code" = "204" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "受け口が 204 を返しませんでした。"
+          exit 1
