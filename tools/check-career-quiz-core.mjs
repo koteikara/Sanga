@@ -1302,10 +1302,10 @@ test("掲載選手の一覧: 出題できる選手（学生時代のみ・プロ
   const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
-  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、OB 18 人を足したデータ）。データを差し替えたら両方を直す
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、OB 18 人と加入内定の花城瑛汰を足したデータ）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 313, listed: 292, now: 41, ob: 251, neither: 21 }
+    { all: 314, listed: 293, now: 42, ob: 251, neither: 21 }
   );
   // 同じ名前の 2 人は両方載る
   assert.deepEqual(listed.filter((player) => player.name === "パウリーニョ").map((player) => player.id), ["M201", "M398"]);
