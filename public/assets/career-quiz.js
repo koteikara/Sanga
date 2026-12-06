@@ -14,7 +14,7 @@
   "use strict";
 
   const Core = window.CareerQuizCore;
-  const DATA_URL = "data/career-quiz.json?v=7b6bc336";
+  const DATA_URL = "data/career-quiz.json?v=99133ee0";
 
   // runId はページを開いてからの回の番号。メモリ上の変数だけで持ち、保存しない。
   // 最初は 1。最初の「はじめる」では増やさず、結果から「同じ設定でもう一度」「設定を変える」を押すたびに 1 増やす。
@@ -327,7 +327,7 @@
   // 掲載選手の一覧（設定の面にだけ置く。出題・結果の面では、面ごと隠れる）。
   // 載せるのは、どれかのヒントで出題できる選手（eligible.school || eligible.pro。プロのみで出せる人は pro に含まれる）。
   // 2026/2027シーズンのチーム → OB の順に、それぞれデータの並び（id の順）のまま名前だけを並べる。
-  // 同じ名前の 2 人（パウリーニョ）は両方載せる。名前は textContent で入れる（HTML として解釈させない）。
+  // 同じ名前の選手がいても両方載せる（いまのデータにはいない）。名前は textContent で入れる（HTML として解釈させない）。
   // 読みのデータは無いので、かなを推測して足さない。名前をコンソールに出さない。
   function renderPlayerList() {
     const listed = players.filter((player) => player.eligible.school || player.eligible.pro);

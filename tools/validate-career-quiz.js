@@ -62,13 +62,13 @@ const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/'
 // クイズは利用者の端末に何も保存しない。
 const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'];
 
-// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰を足した）。データを差し替えたら、数を確かめてから
+// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰を足し、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足した）。データを差し替えたら、数を確かめてから
 // ここを書き換え、docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
 // --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
 // 国籍は四択の区分（groupOf: jp / foreign）と同じ分け方で数える。
 const EXPECTED = {
   groups: { now: 43, ob: 271 },
-  distinctNames: 313,
+  distinctNames: 314,
   // 京都での登録が年で違う選手は併記（2026-12-06 の決定）。
   positions: { GK: 31, DF: 90, MF: 101, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
   eligible: {
@@ -78,12 +78,12 @@ const EXPECTED = {
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
-      ob: { easy: 90, normal: 129, hard: 20 },
+      ob: { easy: 90, normal: 132, hard: 29 },
     },
   },
-  overlap: { both: 188, schoolOnly: 20, proOnly: 85, neither: 21 },
-  proSource: { official: 50, official_and_wiki: 62, wiki: 177, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 62, wiki: 177, wikidata: 2 },
+  overlap: { both: 188, schoolOnly: 20, proOnly: 97, neither: 9 },
+  proSource: { official: 51, official_and_wiki: 73, wiki: 177, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 73, wiki: 177, wikidata: 2 },
   nationality: {
     now: { jp: 32, foreign: 11 },
     ob: { jp: 234, foreign: 37 },
