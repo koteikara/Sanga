@@ -33,6 +33,12 @@
   const RESULT_RING_LENGTH = 2 * Math.PI * 66;
   // 合計点を数え上げる時間（動きを減らす設定では数え上げない）
   const COUNT_UP_MS = 500;
+  // 新しい問の経歴の行を、学校からプロへ 1 行ずつ出す間（2026-12-06 Kou「3つとも入れて」）。
+  // 行の多い問は、最後の行が出はじめるまでをこの長さに収めるよう間を詰める
+  const ROW_STEP_MS = 150;
+  const ROW_STAGGER_MAX_MS = 1050;
+  // 結果の点の数え上げと弧、行の流れを始めるまでの間（紫の板が開きはじめてから）
+  const RESULT_MOTION_DELAY_MS = 200;
   // 結果の画像のファイル名
   const IMAGE_FILE_NAME = "career-path-sanga-result.png";
   // 初期の対象
@@ -431,7 +437,7 @@
     els.playLive.textContent = "";
     els.gain.hidden = true;
     setCollapsed(false);
-    renderPlay({ newlyOpened: -1, animateRing });
+    renderPlay({ newlyOpened: -1, animateRing, cascade: motionAllowed() });
     focusAt(els.questionTitle, els.play);
   }
 
@@ -532,8 +538,9 @@
 
   // 経歴の縦の一覧（古い順。1 枠 1 行）。UX 改善リスト 1。
   // 開いた行はラベルと中身。次に開く 1 行はボタン（押すと開く）。その先の閉じた行は伏せた棒だけ（中身は DOM に出さない）。
-  // 値のある学校段どうしの間の空いた段は、薄く「記録なし」（枠ではない。UX 改善リスト 20）
-  function renderCareer(view, newlyOpened) {
+  // 値のある学校段どうしの間の空いた段は、薄く「記録なし」（枠ではない。UX 改善リスト 20）。
+  // cascade のとき（新しい問を出すとき）は、行を上から 1 行ずつ出す。間は CSS の --i と --row-step
+  function renderCareer(view, newlyOpened, cascade) {
     const answered = view.phase !== "question";
     const nextIndex = view.canOpenNext ? view.opened : -1;
     const items = [];
@@ -572,10 +579,20 @@
       row.append(make("span", "row-label", box.label), bar, make("span", "visually-hidden", "まだ見えません"));
       items.push(row);
     });
+    if (cascade) {
+      const step =
+        items.length > 1 ? Math.min(ROW_STEP_MS, Math.floor(ROW_STAGGER_MAX_MS / (items.length - 1))) : ROW_STEP_MS;
+      els.career.style.setProperty("--row-step", step + "ms");
+      items.forEach((row, order) => {
+        row.classList.add("is-cascade");
+        row.style.setProperty("--i", String(order));
+      });
+    }
     els.career.replaceChildren(...items);
   }
 
-  function renderChoices(view) {
+  // justAnswered のとき（答えた直後の 1 回）は、選んだボタンだけを動かす。正解は紫の輪と一緒に軽く弾み、不正解は小さく左右に揺れる
+  function renderChoices(view, justAnswered) {
     const outcome = view.outcome;
     els.choices.replaceChildren(
       ...view.choices.map((choice, index) => {
@@ -590,9 +607,11 @@
           if (choice.name === outcome.name) {
             button.classList.add("is-answer");
             button.append(make("span", "choice-mark", outcome.chosenId === choice.id ? "正解（あなたの答え）" : "正解"));
+            if (justAnswered && outcome.chosenId === choice.id) button.classList.add("is-bounce");
           } else if (outcome.chosenId === choice.id) {
             button.classList.add("is-wrong-pick");
             button.append(make("span", "choice-mark", "あなたの答え"));
+            if (justAnswered) button.classList.add("is-shake");
           }
         }
         item.append(button);
@@ -657,10 +676,10 @@
     const answered = view.phase !== "question";
     renderRing(view, opts.animateRing);
     renderStatus(view);
-    renderCareer(view, opts.newlyOpened);
+    renderCareer(view, opts.newlyOpened, opts.cascade);
     renderAnswer(view);
     els.choicesTitle.textContent = answered ? "候補（答え合わせ）" : "候補";
-    renderChoices(view);
+    renderChoices(view, opts.justAnswered);
     els.skip.hidden = answered;
     updateFixedHeights();
     return view;
@@ -711,7 +730,7 @@
     state = next;
     const outcome = state.outcomes[state.outcomes.length - 1];
     sendAnswered(questionNumber, outcome.result);
-    const view = renderPlay();
+    const view = renderPlay({ justAnswered: motionAllowed() });
     setScore(view.score, view.score - before);
     const said = [`${view.outcome.label}。この問は${view.outcome.points}点。`, `答えは${view.outcome.name}（${view.outcome.position}）。`];
     if (view.outcome.chosen) said.push(`あなたの答えは${view.outcome.chosen.name}。`);
@@ -875,7 +894,53 @@
     return item;
   }
 
+  // 結果の面の動き（2026-12-06 Kou「3つとも入れて」「結果の10人も上からシュパパパッと出したいね」）。
+  // 合計点を 0 から数え上げ、弧を伸ばす。各問の行は上から順に流れ込み、正誤の印が 1 つずつ出る。
+  // 行は、一覧が画面に入ってから流す（スマホでは一覧が下にあり、結果を出した時点では見えないため）。
+  // 面を描き直すときと離れるときに止める。動きを減らす設定では何もしない（最後の形をすぐ出す）
+  let resultTimer = 0;
+  let resultFrame = 0;
+  let resultObserver = null;
+
+  function resultArcValue(ratio) {
+    return `${(RESULT_RING_LENGTH * ratio).toFixed(2)} ${RESULT_RING_LENGTH.toFixed(2)}`;
+  }
+
+  function stopResultMotion() {
+    window.clearTimeout(resultTimer);
+    if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(resultFrame);
+    if (resultObserver) resultObserver.disconnect();
+    resultObserver = null;
+    els.resultRows.classList.remove("is-waiting");
+  }
+
+  function playResultMotion(score, ratio) {
+    els.resultArc.setAttribute("stroke-dasharray", resultArcValue(ratio));
+    const startedAt = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - startedAt) / COUNT_UP_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+      els.resultScore.textContent = String(Math.round(score * eased));
+      if (t < 1) resultFrame = window.requestAnimationFrame(step);
+    };
+    resultFrame = window.requestAnimationFrame(step);
+    const list = els.resultRows;
+    if (typeof window.IntersectionObserver !== "function") {
+      list.classList.remove("is-waiting");
+      return;
+    }
+    resultObserver = new window.IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      list.classList.remove("is-waiting");
+      if (resultObserver) resultObserver.disconnect();
+      resultObserver = null;
+    });
+    resultObserver.observe(list);
+  }
+
   function renderResult() {
+    stopResultMotion();
+    const moving = motionAllowed() && typeof window.requestAnimationFrame === "function";
     const summary = Core.summary(state);
     const text = Core.shareText(summary, state.setting);
     const links = Core.shareLinks(text);
@@ -886,16 +951,22 @@
     resetShareImage();
 
     els.resultSetting.textContent = Core.settingLabel(state.setting);
-    els.resultScore.textContent = String(summary.score);
+    // 動かすときは 0 点・弧なしから始める（playResultMotion が最後の形まで動かす）
+    els.resultScore.textContent = moving ? "0" : String(summary.score);
     els.resultMax.textContent = String(max);
     const ratio = max > 0 ? summary.score / max : 0;
-    els.resultArc.setAttribute(
-      "stroke-dasharray",
-      `${(RESULT_RING_LENGTH * ratio).toFixed(2)} ${RESULT_RING_LENGTH.toFixed(2)}`
-    );
+    els.resultArc.setAttribute("stroke-dasharray", resultArcValue(moving ? 0 : ratio));
     els.resultCorrect.replaceChildren(num(summary.correct), "問正解 / ", num(summary.total), "問");
     els.resultRank.replaceChildren(make("span", "result-rank-label", "称号"), make("strong", null, summary.rank));
-    els.resultRows.replaceChildren(...summary.rows.map(resultRow));
+    const rows = summary.rows.map(resultRow);
+    if (moving) {
+      rows.forEach((row, order) => {
+        row.classList.add("is-cascade");
+        row.style.setProperty("--i", String(order));
+      });
+    }
+    els.resultRows.classList.toggle("is-waiting", moving);
+    els.resultRows.replaceChildren(...rows);
     els.wikiNote.hidden = !summary.wikiNote;
 
     els.shareText.value = text;
@@ -910,6 +981,10 @@
     els.shareText.style.height = els.shareText.scrollHeight + 2 + "px";
     announce(els.resultLive, `結果。${summary.score}点。${summary.total}問中${summary.correct}問正解。称号は${summary.rank}。`);
     focusAt(els.resultTitle, els.result);
+    if (moving) {
+      void els.resultArc.getBoundingClientRect(); // 0 の弧をいったん描いてから伸ばす（transition を効かせる）
+      resultTimer = window.setTimeout(() => playResultMotion(summary.score, ratio), RESULT_MOTION_DELAY_MS);
+    }
   }
 
   // コピー。使えないブラウザでは、文を選んだ状態にして手でコピーしてもらう
@@ -1133,6 +1208,7 @@
 
   // 結果の面を離れる。新しい回なので runId を 1 増やし、いまの結果の画像を捨てる
   function leaveResult() {
+    stopResultMotion();
     nextRunId();
     resetShareImage();
     shareText = "";
