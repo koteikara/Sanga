@@ -497,12 +497,12 @@
     }
   }
 
-  // Wikipedia のみの印（「＊」）。答えたあとの経歴にだけ付ける（UX 改善リスト 12）
+  // 公式で確かめていない経歴の印（「＊」。データのキーは wikiOnly / proWikiOnly）。答えたあとの経歴にだけ付ける（UX 改善リスト 12）
   function wikiMark() {
     const mark = make("span", "wiki-mark");
     mark.append(make("span", null, "＊"));
     mark.firstChild.setAttribute("aria-hidden", "true");
-    mark.append(make("span", "visually-hidden", "（Wikipedia のみ・未確認）"));
+    mark.append(make("span", "visually-hidden", "（公式で確かめていない経歴）"));
     return mark;
   }
 
