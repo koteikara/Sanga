@@ -20,9 +20,9 @@
 | ページ `public/career-quiz.html` | あり（2026-12-05。同じ日の 22:51 JST の決定で、白いカードの見た目に作り直した。2026-12-06 に、Kou の UX 改善リスト 24 項目を全部当てた。経歴は縦の一覧、ヒントは 3 つ、対象は年代、難易度はなくした。同じ日、経歴の閉じた行をどれからでも開ける形にし、称号の名前を前向きなものに替えて、結果の画像とシェア文にも出した）。画面のコード `public/assets/career-quiz.js`、結果の画像を描く部品 `public/assets/career-quiz-share-image.js`、見た目 `public/assets/career-quiz.css`、題の書体は Timeline と同じ `public/assets/dm-serif-display-latin.woff2`（2026-12-06 から。下の「フォント」）。下の「ページ」。2026-12-06 14:26 JST に Kou の OK で本番（`https://sangasanga.stars.ne.jp/career-quiz.html`）へデプロイした（main `0e69007`）。入口ページのカードと `sitemap.xml` にはまだ載せていない |
 | 偏差値 | 計算する関数だけある。統計のファイル、結果画面の表示、集計を更新する仕組みは無い（集計の自動化は Kou の OK 待ち） |
 | 計測（回答・シェアボタン・1回の結果） | 受け口の Worker `workers/quiz-events/` と送信ヘルパー `public/assets/quiz-events.js` がある。Worker は 2026-12-05 にデプロイ済み（`docs/workers.md`）。ヘルパーを読むのはクイズのページだけで、`quiz_answered` と `quiz_share_clicked` を送る（本番のホストのときだけ。下の「ページ」の「計測」）。2026-12-06 から `difficulty` は送らない。`quiz_finished` は Q4（ヒントの `proOnly` と年代の値を受け口に足してから）。core はイベントを送らない（`docs/quiz-events.md`） |
-| 入口ページ・sitemap・OGP への掲載 | しない。ページには `noindex` を付け、`tools/build-seo.mjs` の `PAGES` にも入れていない。名前は決まったが、掲載は別の指示が出てから |
+| 入口ページ・sitemap・OGP への掲載 | する（2026-12-06 の Kou「入り口ページも追加して用意しておこう」）。入口の現役のカード（`public/data/tools.json` の `career-quiz`。アウェイ遠征ガイドと求・譲 投稿フォーマットのあいだ）、`tools/build-seo.mjs` の `PAGES`（sitemap・canonical・OGP）、ページ別の OGP 画像 `public/assets/ogp/career-quiz.jpg` を足し、`noindex` を外した。本番に出るのは、この変更をマージして次に本番デプロイしたあと |
 
-`public/` に置いたファイルは、本番デプロイでサーバーへ上がります。2026-12-05 のデプロイで本番にあるのは `career-quiz-core.js` と `career-quiz.json` まで（高校の表記をそろえた版。どのページからも読まれない）です。ページと、そのあとの変更（中学・小学の略称、表示名「やさしい」、名前）は、次の本番デプロイで出ます。ページは入口にも sitemap にもつながず `noindex` を付けますが、URL を開けば本番で遊べて、計測も動きます。
+`public/` に置いたファイルは、本番デプロイでサーバーへ上がります。2026-12-06 14:26 JST の本番デプロイ（main `0e69007`）で、ページと規則・データ・画像の部品・計測がすべて本番に出ました。そのときのページはまだ入口にも sitemap にもつながず `noindex` でしたが、URL を開けば遊べて、計測も動いています。入口のカードと sitemap は、そのあとの変更（上の行）です。
 
 ## 正本
 
@@ -424,7 +424,7 @@ https://sangasanga.stars.ne.jp/career-quiz.html
 
 - 読み込むもの: `assets/topbar.css`（共通のトップバー）、`assets/analytics.js`（アクセス解析。本番のホストのときだけ）、`assets/quiz-events.js`（計測）、`assets/career-quiz-core.js` → `assets/career-quiz-share-image.js` → `assets/career-quiz.js`（この順。どれも `defer`）、`data/career-quiz.json`。`?v=` は `npm run fix:asset-versions` がそろえます。
 - `career-quiz-share-image.js` と `quiz-events.js` を読んでよいのは、このページだけです（`tools/check-static-assets.mjs` が確かめる）。
-- head には `<meta name="robots" content="noindex">` を置き、canonical・OGP・`twitter:card` は置きません。`tools/build-seo.mjs` の `PAGES` にも入れていません（入口に載せる PR で足す）。
+- head には canonical・OGP（`og:type`・`og:url`・`og:title`・`og:description`・`og:image` と大きさ・`og:image:alt`）・`twitter:card`（`summary_large_image`）を置きます。画像・`og:url`・canonical は、`tools/build-seo.mjs` の `PAGES` の値に書き換わります。画像は `public/assets/ogp/career-quiz.jpg`（`tools/ogp/make-ogp.mjs` の `career-quiz`。題「Career Path SANGA」、一言「経歴をたどって当てる、サンガ選手の四択クイズ。」、色 `#a8248c`）。`noindex` は 2026-12-06 に外しました（それまでは付けて、`PAGES` にも入れていなかった）。
 - JavaScript が動かない端末では「このクイズは JavaScript が必要です」と出し、「はじめる」は押せないままです。
 - お問い合わせのリンクは `data-site-link="contact-form"` で、href は `tools/build-seo.mjs` が書きます。
 
@@ -632,8 +632,7 @@ npm run check:career-quiz
 
 ## 保留事項
 
-- 名前は決まった（2026-12-05）。入口ページ・sitemap・OGP への掲載（`noindex` を外す、`PAGES` に入れる、シェア画像）は、別の指示で進める。
-- `public/privacy.html` の最終更新日（いまは 2026年12月5日）は、ページを本番に出す日（Asia/Tokyo）に合わせる。2026-12-06 以降にデプロイするなら、デプロイの直前に日付を直し、`node tools/build-seo.mjs` を実行してからコミットする（サイトの本番デプロイの OK のとき。この PR の実装のコミットでは動かさない）。
+- `public/privacy.html` の最終更新日は、ページを本番に出した 2026-12-06 に直した（入口に載せる変更と一緒に。2026-12-06 14:26 JST の本番デプロイでは 12月5日のまま出ていたので、本番に出るのは次のデプロイ）。
 - ブラジルなどの選手の U-20 の所属（CSV の「プロ前の経歴」）は JSON に写していない。学校段（小学〜大学）に当てはまらないため、どの枠に入れるかが決まってから写す。`M452` デイビッジ・シルバだけは、2026-12-06 の Kou の決定で高校段に入れた（上の「2026-12-06 の調べ直しの続き」）。
 - 学生時代＋プロの条件は 2026-12-06 に「枠が 2 つ以上」にゆるめた。学生時代のみとプロのみの条件を緩めるかどうかは未定。緩めるなら人数を取り直す。
 - 年代の区切りは 2029 年まで今のまま。2030 年になったら `LAST_ERA_START` を 2030 にして「2030年〜」を足す（上の「設定」）。
