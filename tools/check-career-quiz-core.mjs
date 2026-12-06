@@ -1497,6 +1497,14 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
     assert.ok(!js.includes(word), `career-quiz.js に ${word} がある`);
   }
   assert.match(js, /eligible\.school \|\| player\.eligible\.pro/, "一覧に載せる条件が変わった（ここと docs を直す）");
+  // いまの設定で出ない人は、薄い字だけでなく文字でも示す（2026-12-06 の案C。色だけに頼らない）
+  assert.match(js, /Core\.pool\(players, currentSetting\(\)\)/, "一覧の印は、いまの設定の出題の対象から付ける");
+  assert.ok(js.includes('"この設定では"') && js.includes('"出ません"'), "出ない人に「この設定では出ません」の文字を添える");
+  assert.match(js, /function renderPool\(\)[\s\S]*?updatePlayerList\(\);[\s\S]*?\n  \}/, "設定を変えるたびに一覧の印も付け直す");
+
+  // 案C の人数（2026-12-06 のデータ。21 人の調べ直しのあと）。学生時代のみ・全員では 97 人が出ない
+  const inSchoolAll = new Set(core.pool(data.players, { mode: "school", target: "all" }).map((player) => player.id));
+  assert.equal(listed.filter((player) => !inSchoolAll.has(player.id)).length, 97);
 });
 
 test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと合う。モーダルは見出しを持たず、画像にフォーカスできる", () => {

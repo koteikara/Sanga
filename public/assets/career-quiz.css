@@ -727,6 +727,15 @@ body.is-playing .quiz { padding-bottom: calc(var(--bar-h, 0px) + 24px); }
   overflow-wrap: anywhere;
 }
 .player-list ul.names li + li { margin-top: 0; }
+/* いまの設定で出ない人（2026-12-06 Kou の案C）。字を --muted にして、「出ません」の文字も添える（色だけに頼らない）。
+   --muted は白いカードの上で 6.7:1 なので、薄くしても読める */
+.list-legend { color: var(--muted); }
+.player-list ul.names li.is-out { color: var(--muted); }
+.list-out {
+  margin-left: 0.4em;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
 
 /* ---------------- 出題（紫の地の上に直接置く。大きな白いカードで包まない） ---------------- */
 
