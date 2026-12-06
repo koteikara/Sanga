@@ -124,6 +124,11 @@ function settingKey(setting) {
   return `${setting.mode}/${setting.target}/${setting.difficulty}`;
 }
 
+// ポジションが同じか。「DF/MF」のような併記は、登録が 1 つでも重なれば同じ（2026-12-06 の決定）。
+function sharesPosition(a, b) {
+  return a.split("/").some((position) => b.split("/").includes(position));
+}
+
 // 1 回ぶんが決まりを守っているか（実データでも使う）。
 function assertRunIsSound(players, setting, state, label) {
   const members = core.pool(players, setting);
@@ -160,7 +165,7 @@ function assertRunIsSound(players, setting, state, label) {
     const answerKey = core.careerKey(answer, setting.mode);
     const samePosition = members.filter(
       (player) =>
-        player.position === answer.position &&
+        sharesPosition(player.position, answer.position) &&
         player.name !== answer.name &&
         core.careerKey(player, setting.mode) !== answerKey
     );
@@ -169,7 +174,7 @@ function assertRunIsSound(players, setting, state, label) {
       new Set(samePosition.map((player) => core.careerKey(player, setting.mode))).size
     );
     const picked = question.choices.filter(
-      (choice) => choice.id !== answer.id && byId.get(choice.id).position === answer.position
+      (choice) => choice.id !== answer.id && sharesPosition(byId.get(choice.id).position, answer.position)
     ).length;
     assert.equal(picked, Math.min(core.CHOICE_COUNT - 1, reachable), `${label}: 同じポジションの優先`);
   }
@@ -449,6 +454,26 @@ test("四択: 同じポジションを先に引き、足りないぶんは対象
   for (const player of members) {
     const candidates = player.position === "FW" ? [] : members.filter((other) => other.position !== player.position);
     assert.deepEqual([...filled.get(player.id)].sort(), candidates.map((other) => other.id).sort(), `${player.position} ${player.id} に足された選手`);
+  }
+});
+
+test("四択: 併記のポジション（DF/MF）は、登録が 1 つでも重なる人を同じポジションとして先に引く", () => {
+  const setting = { mode: "school", target: "ob", difficulty: "normal" };
+  const members = ["DF/MF", "DF", "MF", "MF/FW", "GK", "GK", "GK", "FW", "FW"].map((position) => makePlayer({ stageCount: 2, position }));
+  const positionOf = new Map(members.map((player) => [player.id, player.position]));
+  // 重なる人（自分を除く）: DF/MF は DF・MF・MF/FW の 3 人、DF は DF/MF の 1 人、MF は DF/MF・MF/FW の 2 人、
+  // MF/FW は DF/MF・MF・FW・FW の 4 人、GK はほかの GK の 2 人、FW は MF/FW とほかの FW の 2 人。
+  const reachable = { "DF/MF": 3, DF: 1, MF: 2, "MF/FW": 4, GK: 2, FW: 2 };
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const state = core.start(members, setting, seeded(seed));
+    assert.equal(state.questions.length, 9);
+    for (const question of state.questions) {
+      const mine = question.player.position;
+      const others = question.choices.filter((choice) => choice.id !== question.player.id);
+      const same = others.filter((choice) => mine.split("/").some((position) => positionOf.get(choice.id).split("/").includes(position)));
+      assert.equal(same.length, Math.min(3, reachable[mine]), `seed ${seed} ${mine}`);
+    }
+    assertRunIsSound(members, setting, state, `seed ${seed}`);
   }
 });
 

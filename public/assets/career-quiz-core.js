@@ -246,6 +246,12 @@
 
   // ── 1 回ぶんを組み立てる ───────────────────────────────────
 
+  // ポジションは「MF」か、京都での登録が年で違う選手の「DF/MF」のような併記。
+  function sharesPosition(a, b) {
+    const mine = a.position.split("/");
+    return b.position.split("/").some((position) => mine.includes(position));
+  }
+
   function shuffle(list, rng) {
     const copy = list.slice();
     for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -285,9 +291,10 @@
         picked.push(player);
       }
     }
+    // 同じポジション = 登録が 1 つでも重なる（「DF/MF」の答えなら DF・MF・「MF/FW」の人も同じ）。
     function samePositionFirst(list) {
-      const samePosition = shuffle(list.filter((player) => player.position === answer.position), rng);
-      const rest = shuffle(list.filter((player) => player.position !== answer.position), rng);
+      const samePosition = shuffle(list.filter((player) => sharesPosition(player, answer)), rng);
+      const rest = shuffle(list.filter((player) => !sharesPosition(player, answer)), rng);
       return samePosition.concat(rest);
     }
     function step(number, list) {
