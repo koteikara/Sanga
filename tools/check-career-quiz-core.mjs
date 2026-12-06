@@ -1596,9 +1596,9 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
   assert.ok(js.includes('"この設定では"') && js.includes('"出ません"'), "出ない人に「この設定では出ません」の文字を添える");
   assert.match(js, /function renderPool\(\)[\s\S]*?updatePlayerList\(\);[\s\S]*?\n  \}/, "設定を変えるたびに一覧の印も付け直す");
 
-  // 案C の人数（2026-12-06 のデータ。学生時代＋プロの条件をゆるめ、プロ経歴が空だった 3 人を足したあと）。学生時代のみ・全員では 104 人が出ず、学生時代＋プロ・全員では全員が出る
+  // 案C の人数（2026-12-06 のデータ。学生時代＋プロの条件をゆるめ、プロ経歴が空だった 3 人を足したあと。中谷勇介の小学・中学を足したあと）。学生時代のみ・全員では 103 人が出ず、学生時代＋プロ・全員では全員が出る
   const inSchoolAll = new Set(core.pool(data.players, { mode: "school", target: "all" }).map((player) => player.id));
-  assert.equal(listed.filter((player) => !inSchoolAll.has(player.id)).length, 104);
+  assert.equal(listed.filter((player) => !inSchoolAll.has(player.id)).length, 103);
   const inProAll = new Set(core.pool(data.players, { mode: "pro", target: "all" }).map((player) => player.id));
   assert.equal(listed.filter((player) => !inProAll.has(player.id)).length, 0);
 });
@@ -1633,7 +1633,7 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
 // 在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
 // 2026/2027シーズンのチームと全員は、データの検査の件数（EXPECTED.eligible）からも数え直す。
 const REAL_POOLS = {
-  school: { current: 34, era1994: 12, era1995: 46, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 44, all: 211 },
+  school: { current: 34, era1994: 12, era1995: 46, era2000: 30, era2005: 39, era2010: 48, era2015: 53, era2020: 56, era2025: 44, all: 212 },
   proOnly: { current: 34, era1994: 19, era1995: 72, era2000: 53, era2005: 60, era2010: 59, era2015: 63, era2020: 74, era2025: 47, all: 294 },
   pro: { current: 44, era1994: 23, era1995: 81, era2000: 56, era2005: 61, era2010: 60, era2015: 65, era2020: 76, era2025: 57, all: 315 },
 };
