@@ -8,16 +8,16 @@
 <!-- 入口に載せるまでは検索に出さない。canonical・OGP も、入口に載せる PR で足す（docs/career-quiz.md） -->
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23EEF0F8' width='100' height='100' rx='22'/><rect fill='%23FFFFFF' x='14' y='20' width='72' height='60' rx='12'/><rect fill='%23a8248c' x='26' y='34' width='26' height='8' rx='4'/><rect fill='%231B1F3B' x='26' y='50' width='48' height='9' rx='4'/><rect fill='%23DDE1EE' x='26' y='65' width='34' height='6' rx='3'/></svg>">
-<link rel="stylesheet" href="assets/career-quiz.css?v=ced7ff8b">
+<link rel="stylesheet" href="assets/career-quiz.css?v=db8183e6">
 <link rel="stylesheet" href="assets/topbar.css?v=2875c312">
 <link rel="preload" href="data/career-quiz.json?v=f92937fc" as="fetch" crossorigin="anonymous">
 <script src="assets/analytics.js?v=1c3ec795" defer></script>
 <!-- クイズの計測（本番のホストのときだけ送る。privacy.html「1-2」）。読んでよいのはこのページだけ -->
 <script src="assets/quiz-events.js?v=d2ac5e62" defer></script>
-<script src="assets/career-quiz-core.js?v=ff82556d" defer></script>
+<script src="assets/career-quiz-core.js?v=c82c6cd2" defer></script>
 <!-- 結果の画像を描く（ブラウザの中だけ。どこへも送らない）。読んでよいのはこのページだけ -->
 <script src="assets/career-quiz-share-image.js?v=0f292e8d" defer></script>
-<script src="assets/career-quiz.js?v=7d7812a7" defer></script>
+<script src="assets/career-quiz.js?v=ef0690e5" defer></script>
 </head>
 <body>
 
@@ -58,7 +58,7 @@
   <h2 class="sheet-title" id="setup-title" tabindex="-1">遊び方</h2>
   <!-- 3 行の数（1問最大10点・1回10問）は CareerQuizCore の MAX_POINTS・MAX_QUESTIONS と合わせる（tools/check-career-quiz-core.mjs が確かめる） -->
   <ol class="how-to">
-    <li>選手の経歴が古い順に1枠ずつ開きます。開いた枠がヒントです</li>
+    <li>選手の経歴が古い順に並びます。好きな枠から1つずつ開けて、開いた枠がヒントです</li>
     <li>4人の候補から、京都サンガF.C.に在籍した選手を当てます</li>
     <li>少ない枠で当てるほど高得点（1問最大10点、1回10問）</li>
   </ol>
@@ -119,10 +119,10 @@
     <p class="setting-line" id="play-setting"></p>
   </div>
 
-  <!-- 「開いた枠2/14。いま当てると8点」。読み上げ用の 1 か所（見た目の点は固定バーだけに出す） -->
+  <!-- 「開いた枠2/14。いま当てると8点。1つ開くと−1点」。読み上げ用の 1 か所（見た目の点は固定バーだけに出す） -->
   <p class="visually-hidden" id="box-status"></p>
 
-  <!-- 経歴の縦の一覧。古い順に 1 枠 1 行。閉じた枠の中身は DOM に出さない -->
+  <!-- 経歴の縦の一覧。古い順に 1 枠 1 行。閉じた行はどれもボタンで、どれからでも開ける。閉じた枠の中身は DOM に出さない -->
   <ol class="career" id="career" aria-label="経歴（古い順）"></ol>
 
   <!-- 答え合わせ。答えるか「わからない」を押すまで隠す -->
