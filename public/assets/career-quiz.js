@@ -1,13 +1,14 @@
 // Career Path SANGA（サンガ選手の経歴クイズ）の画面（career-quiz.html）。
 //
-// 規則（出題、枠、四択、得点、シェア文）は career-quiz-core.js、計測の送信は quiz-events.js、
+// 規則（出題、枠、四択、得点、選手の情報、称号、シェア文）は career-quiz-core.js、計測の送信は quiz-events.js、
 // 結果の画像を描くのは career-quiz-share-image.js。
-// このファイルが持つのは、画面の切り替え、ボタンの操作、カルーセルとタブ、「次のヒント」の 2 回の操作、
-// 進行のリング、紫の板、結果の画像のモーダル、フォーカスと読み上げ、計測の呼び出しだけ。
+// このファイルが持つのは、画面の切り替え、ボタンの操作、経歴の縦の一覧（次に開く行がボタン）、固定バー
+// （進行のリング・合計点・四択の欄の開け閉め）、答え合わせと結果の経歴、紫の板、結果の画像のモーダル、
+// フォーカスと読み上げ、数字キー、計測の呼び出しだけ。
 //
 // ブラウザには何も保存しない（Cookie も、ブラウザの保存領域も使わない）。
 // URL のクエリやハッシュも読み書きしない。設定や途中経過は、リロードすれば最初に戻る。
-// 結果の画像は Blob の URL としてメモリに置くだけで、「もう一度遊ぶ」で捨てる。
+// 結果の画像は Blob の URL としてメモリに置くだけで、結果の面を離れるときに捨てる。
 // 見た目の決まりは docs/design/career-sanga-DESIGN.md、挙動は docs/career-quiz.md。
 (function () {
   "use strict";
@@ -16,41 +17,44 @@
   const DATA_URL = "data/career-quiz.json?v=7b6bc336";
 
   // runId はページを開いてからの回の番号。メモリ上の変数だけで持ち、保存しない。
-  // 最初は 1。最初の「はじめる」では増やさず、「もう一度遊ぶ」を押すたびに 1 増やす。
+  // 最初は 1。最初の「はじめる」では増やさず、結果から「同じ設定でもう一度」「設定を変える」を押すたびに 1 増やす。
   // 10000 は 2026-12-05 の確かめの1行に使った番号で、集計の SQL は 10000 未満だけを数える。
   // だから 10000 は付けない。9999 の次に行きそうなら、増やさずに、それからの回は送らない。
   const RUN_ID_RESERVED = 10000;
   let runId = 1;
   let runIdUsable = true;
 
-  // 「次のヒント」の 1 回目のあと、2 回目が無ければ閉じた形に戻すまでの時間
-  const HINT_TUCK_MS = 3000;
-  // 「次のヒント」を隠さず 1 回で開く端末（PC: 幅 640px 以上で、マウスなど細かく指せるポインタ）。
-  // この条件はここだけに書く。CSS はボタンの data-mode（pc / tap）を見る。
-  // タブレット（pointer: coarse）は幅があっても 2 回の操作のまま
-  const PC_HINT_QUERY = "(min-width: 640px) and (hover: hover) and (pointer: fine)";
-  // 進行のリング（半径 27）と結果のリング（半径 66）の円周。弧は stroke-dasharray で描く
-  const RING_LENGTH = 2 * Math.PI * 27;
+  // PC の 2 列（経歴を左、固定バーを右の列）。この条件は CSS の @media (min-width: 960px) と合わせる
+  const WIDE_QUERY = "(min-width: 960px)";
+  // マウスなど細かく指せる端末。次に開く行の文（クリック / タップ）だけに使う
+  const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
+  // 進行のリング（半径 17）と結果のリング（半径 66）の円周。弧は stroke-dasharray で描く
+  const RING_LENGTH = 2 * Math.PI * 17;
   const RESULT_RING_LENGTH = 2 * Math.PI * 66;
+  // 合計点を数え上げる時間（動きを減らす設定では数え上げない）
+  const COUNT_UP_MS = 500;
   // 結果の画像のファイル名
   const IMAGE_FILE_NAME = "career-path-sanga-result.png";
+  // 初期の対象
+  const DEFAULT_TARGET = "all";
 
-  // 動きを減らす設定。CSS は media query と <html data-motion="off"> で止め、JS（カルーセルのスクロール、紫の板）はこれで見る。
+  // 動きを減らす設定。CSS は media query と <html data-motion="off"> で止め、JS（スクロール、数え上げ、紫の板）はこれで見る。
   // data-motion は背景のネビュラが読む index-motion.js が入れる（入口で選んだ動きの設定。このページは書かない）
   const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   const motionAllowed = () =>
     !(reducedMotion && reducedMotion.matches) && document.documentElement.getAttribute("data-motion") !== "off";
-  const pcHintMedia = window.matchMedia ? window.matchMedia(PC_HINT_QUERY) : null;
-  const hintOneStep = () => Boolean(pcHintMedia && pcHintMedia.matches);
+  const wideMedia = window.matchMedia ? window.matchMedia(WIDE_QUERY) : null;
+  const isWide = () => Boolean(wideMedia && wideMedia.matches);
+  const finePointer = () => Boolean(window.matchMedia && window.matchMedia(FINE_POINTER_QUERY).matches);
 
   const $ = (id) => document.getElementById(id);
   const els = {
     setup: $("setup"),
     setupTitle: $("setup-title"),
     form: $("setup-form"),
-    difficultyField: $("difficulty-field"),
-    difficultyOptions: $("difficulty-options"),
-    difficultyNone: $("difficulty-none"),
+    targetOptions: $("target-options"),
+    quickSetting: $("quick-setting"),
+    quickStart: $("quick-start"),
     pool: $("pool-info"),
     status: $("setup-status"),
     start: $("start-button"),
@@ -62,29 +66,26 @@
     playSetting: $("play-setting"),
     questionTitle: $("question-title"),
     boxStatus: $("box-status"),
-    tabsWrap: $("tabs-wrap"),
-    tabs: $("tabs"),
-    cards: $("cards"),
-    hintsDone: $("hints-done"),
+    career: $("career"),
     answer: $("answer"),
     answerTitle: $("answer-title"),
     answerPoints: $("answer-points"),
-    answerName: $("answer-name"),
-    answerPosition: $("answer-position"),
-    wikiNote: $("wiki-note"),
+    answerPeople: $("answer-people"),
+    wikiMarkNote: $("wiki-mark-note"),
     nextQuestion: $("next-question"),
     playLive: $("play-live"),
 
-    hintDock: $("hint-dock"),
-    nextHint: $("next-hint"),
-
     playBar: $("play-bar"),
+    choicesToggle: $("choices-toggle"),
+    choicesToggleText: $("choices-toggle-text"),
+    choicesArea: $("choices-area"),
     ring: $("progress-ring"),
     ringArc: $("progress-arc"),
     number: $("progress-number"),
     total: $("progress-total"),
     score: $("progress-score"),
-    barStatus: $("bar-status"),
+    gain: $("progress-gain"),
+    barNow: $("bar-now"),
     skip: $("skip-button"),
     choicesTitle: $("choices-title"),
     choices: $("choices"),
@@ -98,7 +99,11 @@
     resultScore: $("result-score"),
     resultMax: $("result-max"),
     resultCorrect: $("result-correct"),
+    resultRank: $("result-rank"),
+    againSame: $("again-same"),
+    againSetup: $("again-setup"),
     resultRows: $("result-rows"),
+    wikiNote: $("wiki-note"),
     shareImageOpen: $("share-image-open"),
     shareText: $("share-text"),
     shareCopy: $("share-copy"),
@@ -106,7 +111,6 @@
     shareLine: $("share-line"),
     shareNative: $("share-native"),
     shareStatus: $("share-status"),
-    again: $("again-button"),
     resultLive: $("result-live"),
 
     dialog: $("share-dialog"),
@@ -121,12 +125,12 @@
 
   let players = null; // 読み込んだ選手（読めなければ null のまま）
   let state = null; // いまの 1 回（CareerQuizCore.start の戻り値）
-  let chosenDifficulty = Core ? Core.DEFAULT_DIFFICULTY : "normal";
+  let chosenTarget = DEFAULT_TARGET; // 選んでいる対象（ヒントを変えても持ち越す）
 
   // 出題の画面の状態（どれもメモリだけ）
-  let currentCard = 0; // カルーセルの中央にある枠（0 から）
-  let hintArmed = false; // 「次のヒント」の 1 回目を押して、全部出ているか
-  let hintTimer = null; // 3 秒で引っ込めるタイマー
+  let choicesCollapsed = false; // 四択の欄を畳んでいるか（次の問で開き直す）
+  let scoreShown = 0; // 固定バーに出している合計点（数え上げの途中の値）
+  let countUpFrame = 0; // 数え上げの requestAnimationFrame
   let finishing = false; // 紫の板を動かしている間
   let shareText = ""; // いまの結果のシェア文（Core.shareText と同じ）
   let shareImage = null; // いまの結果の画像 { blob, file, url }。1 回の結果に 1 つだけ
@@ -155,20 +159,29 @@
     }, 50);
   }
 
-  // 下の固定バーと「次のヒント」の高さを :root に入れる。本文の下の余白と scroll-padding が使う
+  // 下の固定バーの高さ（上に出ている「候補を隠す」のつまみを含む）を :root に入れる。
+  // フォーカスやスクロールの先がバーの下に隠れないよう、scroll-padding-bottom が使う。
+  // PC の 2 列では、バーは右の列にあって下を覆わないので 0
   function updateFixedHeights() {
     const root = document.documentElement.style;
-    root.setProperty("--bar-h", (els.playBar.hidden ? 0 : els.playBar.offsetHeight) + "px");
-    root.setProperty("--dock-h", (els.hintDock.hidden ? 0 : els.hintDock.offsetHeight) + "px");
+    let height = 0;
+    if (!els.playBar.hidden && !isWide()) {
+      height = els.playBar.offsetHeight + (els.choicesToggle.offsetParent ? els.choicesToggle.offsetHeight : 0);
+    }
+    root.setProperty("--bar-h", height + "px");
   }
 
   if (typeof window.ResizeObserver === "function") {
     new window.ResizeObserver(updateFixedHeights).observe(els.playBar);
   }
   window.addEventListener("resize", updateFixedHeights);
+  if (wideMedia) {
+    if (typeof wideMedia.addEventListener === "function") wideMedia.addEventListener("change", updateFixedHeights);
+    else if (typeof wideMedia.addListener === "function") wideMedia.addListener(updateFixedHeights);
+  }
 
   // 画面を切り替える。出す面に入場の動きを付ける（動きを減らす設定では CSS が止める）。
-  // 固定バーは出題の間だけ出す
+  // 固定バーは出題の間だけ出す。出題の間はフッターと非公式の一文を隠し、題を 1 行に縮める（CSS の body.is-playing）
   function show(section) {
     for (const node of [els.setup, els.play, els.result]) {
       const visible = node === section;
@@ -178,10 +191,6 @@
     const playing = section === els.play;
     els.playBar.hidden = !playing;
     document.body.classList.toggle("is-playing", playing);
-    if (!playing) {
-      tuckHint();
-      els.hintDock.hidden = true;
-    }
     updateFixedHeights();
   }
 
@@ -190,27 +199,25 @@
   function focusAt(node, scrollTarget) {
     let top = 0;
     for (let target = scrollTarget || node; target; target = target.offsetParent) top += target.offsetTop;
-    window.scrollTo(0, Math.max(0, top));
+    window.scrollTo(0, Math.max(0, top - 8));
     node.focus({ preventScroll: true });
   }
 
   // ── 計測 ────────────────────────────────────────────
   // ヘルパー（quiz-events.js）があるときだけ呼ぶ。本番のホスト以外ではヘルパーが何も送らない。
   // 失敗してもクイズを止めない。送るのは仕様の欄だけ（選手の名前・ID、枠の数、点数は送らない）。
+  // 難易度（difficulty）は 2026-12-06 になくしたので送らない（受け口では任意の欄のまま）
 
   function events() {
     const helper = window.SangaQuizEvents;
     return helper && typeof helper === "object" ? helper : null;
   }
 
-  function sendAnswered(questionNumber, result, setting) {
+  function sendAnswered(questionNumber, result) {
     const helper = events();
     if (!helper || typeof helper.answered !== "function" || !runIdUsable) return;
-    const payload = { quiz: Core.QUIZ_ID, runId, q: questionNumber, result };
-    // 難易度のある設定（OB・全員）だけ。2026/2027シーズンのチームでは送らない
-    if (setting.difficulty !== null) payload.difficulty = setting.difficulty;
     try {
-      helper.answered(payload);
+      helper.answered({ quiz: Core.QUIZ_ID, runId, q: questionNumber, result });
     } catch (error) {
       // 計測の失敗でクイズを止めない
     }
@@ -239,64 +246,49 @@
   }
 
   function currentSetting() {
-    const mode = checkedValue("mode");
-    const target = checkedValue("target");
-    const options = Core.difficultyOptions(mode, target);
-    return { mode, target, difficulty: options.length ? chosenDifficulty : null };
+    return { mode: checkedValue("mode"), target: chosenTarget };
   }
 
   function poolSentence(info) {
     const sentence = document.createDocumentFragment();
     if (info.size < Core.MAX_QUESTIONS) {
-      sentence.append("この設定は ", num(info.size), " 人。", num(info.questions), " 問で終わります。");
+      sentence.append("この設定は", num(info.size), "人。", num(info.questions), "問で終わります。");
     } else {
-      sentence.append("この設定で出る選手は ", num(info.size), " 人。1 回 ", num(info.questions), " 問です。");
+      sentence.append("この設定で出る選手は", num(info.size), "人。1回", num(info.questions), "問です。");
     }
     return sentence;
   }
 
-  // 難易度の選択肢を作り直す。2026/2027シーズンのチームでは出さない。学生時代のみでは「むずかしい」を置かない。
-  // 4 人に満たない（四択が作れない）難易度は、無効にして理由を書く。
-  function renderDifficulty() {
+  // 対象の選択肢（2026/2027シーズンのチーム・年代 8 つ・全員）。人数はいまのヒントで数える。
+  // 4 人に満たない（四択が作れない）対象は、無効にして理由を書く。選んでいた対象が選べなければ全員に戻す
+  function renderTargets() {
     const mode = checkedValue("mode");
-    const target = checkedValue("target");
-    const options = Core.difficultyOptions(mode, target);
-    els.difficultyField.hidden = options.length === 0;
-    els.difficultyNone.hidden = options.length !== 0;
-    if (options.length === 0) {
-      els.difficultyOptions.replaceChildren();
-      return;
-    }
-
-    const infos = options.map((option) => ({
+    const entries = Core.targetOptions().map((option) => ({
       option,
-      info: players ? Core.poolInfo(players, { mode, target, difficulty: option.value }) : null,
+      info: players ? Core.poolInfo(players, { mode, target: option.value }) : null,
     }));
     const playable = (entry) => !entry.info || entry.info.playable;
-    // 選んでいた難易度がこの組で選べなければ、既定（ふつう）に戻す。それも選べなければ選べる最初のもの
-    if (!infos.some((entry) => entry.option.value === chosenDifficulty && playable(entry))) {
-      const fallback =
-        infos.find((entry) => entry.option.value === Core.DEFAULT_DIFFICULTY && playable(entry)) || infos.find(playable);
-      chosenDifficulty = fallback ? fallback.option.value : Core.DEFAULT_DIFFICULTY;
+    if (!entries.some((entry) => entry.option.value === chosenTarget && playable(entry))) {
+      const fallback = entries.find((entry) => entry.option.value === DEFAULT_TARGET && playable(entry)) || entries.find(playable);
+      chosenTarget = fallback ? fallback.option.value : DEFAULT_TARGET;
     }
-
-    els.difficultyOptions.replaceChildren(
-      ...infos.map(({ option, info }) => {
-        const label = make("label", "option");
+    els.targetOptions.replaceChildren(
+      ...entries.map(({ option, info }) => {
+        const label = make("label", "option target-option" + (option.era ? "" : " is-wide"));
         const input = make("input");
         input.type = "radio";
-        input.name = "difficulty";
+        input.name = "target";
         input.value = option.value;
-        input.checked = option.value === chosenDifficulty;
+        input.checked = option.value === chosenTarget;
         const text = make("span", "option-label", option.label);
         label.append(input, text);
         if (info) {
           const count = make("span", "option-count");
-          count.append(num(info.size), " 人");
+          count.append(num(info.size), "人");
           label.append(count);
           if (!info.playable) {
             input.disabled = true;
-            text.append(make("span", "option-reason", "出題できる選手が 4 人に満たないため選べません"));
+            text.append(make("span", "option-reason", "4人に満たないため選べません"));
           }
         }
         return label;
@@ -307,35 +299,39 @@
   function renderPool() {
     if (!players) {
       els.pool.replaceChildren();
+      els.quickSetting.textContent = "";
       els.start.disabled = true;
+      els.quickStart.disabled = true;
       return;
     }
     const setting = currentSetting();
     const info = Core.poolInfo(players, setting);
+    const quick = make("span", "quick-label", "いまの設定: ");
+    els.quickSetting.replaceChildren(quick, Core.settingLabel(setting), "（", num(info.size), "人）");
     if (info.playable) {
       els.pool.replaceChildren(poolSentence(info));
-      els.start.disabled = false;
     } else {
-      els.pool.textContent = `この設定は出題できる選手が ${info.size} 人で、四択が作れないため遊べません。ヒントか対象を変えてください。`;
-      els.start.disabled = true;
+      els.pool.textContent = `この設定は出題できる選手が${info.size}人で、四択が作れないため遊べません。ヒントか対象を変えてください。`;
     }
+    els.start.disabled = !info.playable;
+    els.quickStart.disabled = !info.playable;
   }
 
   function renderSetup() {
-    renderDifficulty();
+    renderTargets();
     renderPool();
   }
 
   // 掲載選手の一覧（設定の面にだけ置く。出題・結果の面では、面ごと隠れる）。
-  // 載せるのは、学生時代のみ・プロも含むのどちらかで出題できる選手（eligible.school || eligible.pro）。
+  // 載せるのは、どれかのヒントで出題できる選手（eligible.school || eligible.pro。プロのみで出せる人は pro に含まれる）。
   // 2026/2027シーズンのチーム → OB の順に、それぞれデータの並び（id の順）のまま名前だけを並べる。
   // 同じ名前の 2 人（パウリーニョ）は両方載せる。名前は textContent で入れる（HTML として解釈させない）。
   // 読みのデータは無いので、かなを推測して足さない。名前をコンソールに出さない。
   function renderPlayerList() {
     const listed = players.filter((player) => player.eligible.school || player.eligible.pro);
     const groups = [
-      { group: "now", label: Core.LABELS.target.current },
-      { group: "ob", label: Core.LABELS.target.ob },
+      { group: "now", label: Core.LABELS.group.now },
+      { group: "ob", label: Core.LABELS.group.ob },
     ];
     const parts = [];
     for (const { group, label } of groups) {
@@ -354,8 +350,8 @@
 
   els.form.addEventListener("change", (event) => {
     if (!Core) return;
-    if (event.target.name === "difficulty") {
-      chosenDifficulty = event.target.value;
+    if (event.target.name === "target") {
+      chosenTarget = event.target.value;
       renderPool();
       return;
     }
@@ -364,53 +360,48 @@
 
   // ── 出題を始める ─────────────────────────────────────
 
-  els.form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!players || els.start.disabled) return;
-    const setting = currentSetting();
+  function startRun(setting) {
     const started = Core.start(players, setting);
     if (!started) {
+      show(els.setup);
       els.status.textContent = "この設定では問題を作れませんでした。設定を変えてください。";
       els.status.classList.add("is-error");
       return;
     }
     state = started;
     els.playSetting.textContent = Core.settingLabel(state.setting);
+    setScore(0, 0);
     show(els.play);
     beginQuestion(false);
+  }
+
+  // 上の「この設定ではじめる」も、下の「はじめる」も、このフォームを送る
+  els.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!players || els.start.disabled) return;
+    startRun(currentSetting());
   });
 
-  // 新しい問を出す。カルーセルとタブの行は先頭へすぐ戻す（アニメ無し）。フォーカスは問の見出し
+  // 新しい問を出す。四択の欄は開いた状態に戻す。フォーカスは問の見出し
   function beginQuestion(animateRing) {
-    currentCard = 0;
     // 前の問の読み上げ（答えの結果、開いた枠）を残さない（N1、2026-12-06）
     els.playLive.textContent = "";
-    renderPlay({ newlyOpened: 0, animateRing });
-    els.cards.scrollLeft = 0;
-    els.tabsWrap.scrollLeft = 0;
+    els.gain.hidden = true;
+    setCollapsed(false);
+    renderPlay({ newlyOpened: -1, animateRing });
     focusAt(els.questionTitle, els.play);
   }
 
   // ── 出題の描画 ──────────────────────────────────────
 
-  // 進行のリング。弧は「いまの問の番号 ÷ 問数」。次の問へ進むときだけ伸ばして数字を入れ替える
+  // 進行のリング。弧は「答えた問の数 ÷ 問数」（UX 改善リスト 19。10 問目の出題中に一周しない）。
+  // 真ん中の数字はいまの問の番号。次の問へ進むときだけ伸ばして数字を入れ替える
   function renderRing(view, animate) {
     const changed = els.number.textContent !== String(view.number) || els.total.textContent !== String(view.total);
     const moving = Boolean(animate) && changed && motionAllowed();
-    const ratio = view.total > 0 ? view.number / view.total : 0;
+    const ratio = view.total > 0 ? view.answered / view.total : 0;
     els.ring.classList.toggle("is-still", !moving);
     els.ringArc.setAttribute("stroke-dasharray", `${(RING_LENGTH * ratio).toFixed(2)} ${RING_LENGTH.toFixed(2)}`);
-
-    if (moving) {
-      // 古い数字の写しを重ねて消す（id は写さない）
-      const text = els.number.parentElement;
-      for (const old of els.ring.querySelectorAll(".ring-old")) old.remove();
-      const old = text.cloneNode(true);
-      old.classList.add("ring-old");
-      for (const node of old.querySelectorAll("[id]")) node.removeAttribute("id");
-      text.after(old);
-      window.setTimeout(() => old.remove(), 450);
-    }
     els.number.textContent = String(view.number);
     els.total.textContent = String(view.total);
     if (moving) {
@@ -418,57 +409,61 @@
       void els.number.offsetWidth; // 同じクラスでもう一度動かすため、いったん描く
       els.number.classList.add("is-in");
     }
-
     els.ring.setAttribute("aria-valuemax", String(view.total));
-    els.ring.setAttribute("aria-valuenow", String(view.number));
+    els.ring.setAttribute("aria-valuenow", String(view.answered));
     els.ring.setAttribute("aria-valuetext", `${view.total}問中${view.number}問目`);
   }
 
-  // 「開いた枠 2/14　いま当てると 8 点」。見出しの下と、固定バーの 2 か所に同じ文を出す。
-  // バーでは幅が狭いので、2 つを 1 行ずつに分ける（inBar）
-  function boxStatus(view, inBar) {
-    const opened = view.boxes.filter((box) => box.open).length;
-    const status = document.createDocumentFragment();
-    const first = inBar ? make("span", "bar-line") : status;
-    first.append("開いた枠 ", num(opened), "/", num(view.boxes.length));
-    if (inBar) status.append(first);
-    if (view.phase === "question") {
-      const second = inBar ? make("span", "bar-line") : status;
-      second.append(inBar ? "" : "　", "いま当てると ", num(Core.score(view.boxes.length, opened)), " 点");
-      if (inBar) status.append(second);
+  // 合計点。正解で増えたときは、横に「+8」を出して数字を数え上げる（動きを減らす設定では、すぐ最後の数）。
+  // UX 改善リスト 22
+  function setScore(value, gained) {
+    window.cancelAnimationFrame(countUpFrame);
+    const from = scoreShown;
+    scoreShown = value;
+    if (gained > 0) {
+      els.gain.textContent = "+" + gained;
+      els.gain.hidden = false;
+      els.gain.classList.remove("is-pop");
+      void els.gain.offsetWidth;
+      els.gain.classList.add("is-pop");
     }
-    return status;
+    if (!(gained > 0) || !motionAllowed() || typeof window.requestAnimationFrame !== "function") {
+      els.score.textContent = String(value);
+      return;
+    }
+    const startedAt = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - startedAt) / COUNT_UP_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+      els.score.textContent = String(Math.round(from + (value - from) * eased));
+      if (t < 1) countUpFrame = window.requestAnimationFrame(step);
+    };
+    countUpFrame = window.requestAnimationFrame(step);
   }
 
-  // 読み上げで足す、枠の状態
-  function boxStateText(box, answered) {
-    if (box.open) return "、開いています";
-    if (answered) return "、開く前に答えた枠";
-    return "、まだ見えません";
+  // 読み上げ用の「開いた枠 2/14。いま当てると 8 点」と、固定バーの「いま当てると 8 点」
+  function renderStatus(view) {
+    const count = view.boxes.length;
+    let said = `開いた枠${view.opened}/${count}`;
+    if (view.phase === "question") said += `。いま当てると${view.points}点`;
+    els.boxStatus.textContent = said;
+    if (view.phase === "question") {
+      els.barNow.replaceChildren(make("span", "bar-now-label", "いま当てると"), num(view.points), "点");
+    } else {
+      els.barNow.replaceChildren(make("span", "bar-now-label", view.outcome.label), num(view.outcome.points), "点");
+    }
   }
 
-  // タブの 1 行。書くのは枠のラベルだけ（閉じた枠のクラブ名・学校名は出さない）。枠が 1 つなら出さない
-  function renderTabs(view) {
-    const answered = view.phase !== "question";
-    els.tabsWrap.hidden = view.boxes.length <= 1;
-    els.tabs.replaceChildren(
-      ...view.boxes.map((box, index) => {
-        const item = make("li");
-        const button = make("button", "tab " + (box.open ? "is-open" : "is-closed"));
-        button.type = "button";
-        button.dataset.index = String(index);
-        const pill = make("span", "tab-pill", box.label);
-        pill.append(make("span", "visually-hidden", boxStateText(box, answered)));
-        button.append(pill);
-        if (index === currentCard) button.setAttribute("aria-current", "true");
-        item.append(button);
-        return item;
-      })
-    );
+  // Wikipedia のみの印（「＊」）。答えたあとの経歴にだけ付ける（UX 改善リスト 12）
+  function wikiMark() {
+    const mark = make("span", "wiki-mark");
+    mark.append(make("span", null, "＊"));
+    mark.firstChild.setAttribute("aria-hidden", "true");
+    mark.append(make("span", "visually-hidden", "（Wikipedia のみ・未確認）"));
+    return mark;
   }
 
-  // 長い経歴の文（クラブ→クラブ（学校）など。いまのデータで最長 43 字）は字を小さくして、
-  // 320px の画面でもカードが「次のヒント」の位置まで伸びないようにする
+  // 長い経歴の文（クラブ→クラブ（学校）など。いまのデータで最長 43 字）は字を小さくする
   function textSizeClass(text) {
     const length = Array.from(text).length;
     if (length >= 34) return " is-longer";
@@ -476,29 +471,65 @@
     return "";
   }
 
-  // 経歴のカルーセル（古い順）。閉じた枠の中身は DOM に出さない（view の text が null）
-  function renderCards(view, newlyOpened) {
-    const answered = view.phase !== "question";
-    const count = view.boxes.length;
-    els.cards.replaceChildren(
-      ...view.boxes.map((box, index) => {
-        const card = make("li", "card " + (box.open ? "is-open" : "is-closed"));
-        const head = make("div", "card-head");
-        head.append(make("span", "card-label", box.label), make("span", "card-count num", `${index + 1}/${count}`));
-        card.append(head);
-        if (box.text !== null) {
-          card.append(make("p", "card-text" + textSizeClass(box.text), box.text));
-          // 答え合わせで見せる、開く前に答えた枠。注記（Wikipedia のみ）はこの枠では出さない
-          if (answered && !box.open) card.append(make("span", "card-note", "開く前に答えた枠"));
-        } else {
-          const bar = make("span", "card-bar");
-          bar.setAttribute("aria-hidden", "true");
-          card.append(make("span", "card-closed", "まだ見えません"), bar);
-        }
-        if (index === newlyOpened && !answered) card.classList.add("is-new");
-        return card;
-      })
+  // 次に開く行の文。「タップで開く　当てると 8→7 点」（UX 改善リスト 3）
+  function openRowText(view) {
+    const text = make("span", "row-open-text");
+    text.append(
+      make("span", "row-open-verb", finePointer() ? "クリックで開く" : "タップで開く"),
+      make("span", "row-open-cost")
     );
+    // 枠が多い選手は、開いても点が下がらない枠がある（そのときは「→」で同じ数を並べない）
+    if (view.nextPoints === view.points) {
+      text.lastChild.append("開いても", num(view.points), "点のまま");
+    } else {
+      text.lastChild.append("当てると", num(view.points), "→", num(view.nextPoints), "点");
+    }
+    return text;
+  }
+
+  // 経歴の縦の一覧（古い順。1 枠 1 行）。UX 改善リスト 1。
+  // 開いた行はラベルと中身。次に開く 1 行はボタン（押すと開く）。その先の閉じた行は伏せた棒だけ（中身は DOM に出さない）。
+  // 値のある学校段どうしの間の空いた段は、薄く「記録なし」（枠ではない。UX 改善リスト 20）
+  function renderCareer(view, newlyOpened) {
+    const answered = view.phase !== "question";
+    const nextIndex = view.canOpenNext ? view.opened : -1;
+    const items = [];
+    view.boxes.forEach((box, index) => {
+      for (const gap of box.gapsBefore) {
+        const row = make("li", "row is-gap");
+        row.append(make("span", "row-label", gap), make("span", "row-text", "記録なし"));
+        items.push(row);
+      }
+      if (box.text !== null) {
+        const row = make("li", "row is-open" + (answered && !box.open ? " is-revealed" : ""));
+        row.dataset.index = String(index);
+        row.tabIndex = -1;
+        const text = make("span", "row-text" + textSizeClass(box.text), box.text);
+        if (answered && box.wikiOnly) text.append(wikiMark());
+        row.append(make("span", "row-label", box.label), text);
+        // 答え合わせで見せる、開く前に答えた枠
+        if (answered && !box.open) row.append(make("span", "row-note", "開く前に答えた枠"));
+        if (index === newlyOpened && !answered) row.classList.add("is-new");
+        items.push(row);
+        return;
+      }
+      if (index === nextIndex) {
+        const row = make("li", "row is-next");
+        const button = make("button", "row-open");
+        button.type = "button";
+        button.id = "open-next";
+        button.append(make("span", "row-label", box.label), openRowText(view));
+        row.append(button);
+        items.push(row);
+        return;
+      }
+      const row = make("li", "row is-closed");
+      const bar = make("span", "row-bar");
+      bar.setAttribute("aria-hidden", "true");
+      row.append(make("span", "row-label", box.label), bar, make("span", "visually-hidden", "まだ見えません"));
+      items.push(row);
+    });
+    els.career.replaceChildren(...items);
   }
 
   function renderChoices(view) {
@@ -527,6 +558,38 @@
     );
   }
 
+  // 選手の情報（答え合わせと結果の行で使う）。名前・ポジション・国籍・京都の在籍年と、学校段とプロの全部の経歴。
+  // 京都（サンガ）の枠を強調し、Wikipedia のみの枠に「＊」を付ける。UX 改善リスト 4
+  function personCard(profile, role, kind) {
+    const card = make("div", "person is-" + kind);
+    card.append(make("p", "person-role", role));
+    const name = make("p", "person-name");
+    name.append(make("strong", null, profile.name), `（${profile.position}）`);
+    card.append(name);
+    const meta = [];
+    if (profile.nationality) meta.push("国籍 " + profile.nationality);
+    if (profile.kyotoYears) meta.push("京都 " + Core.yearsText(profile.kyotoYears));
+    if (meta.length) card.append(make("p", "person-meta", meta.join("　")));
+    if (profile.career.length) {
+      const list = make("ol", "person-career");
+      for (const box of profile.career) {
+        const item = make("li", box.home ? "is-home" : null);
+        const text = make("span", "person-text", box.text);
+        if (box.wikiOnly) text.append(wikiMark());
+        item.append(make("span", "person-label", box.label), text);
+        list.append(item);
+      }
+      card.append(list);
+    } else {
+      card.append(make("p", "person-meta", "経歴の記録はありません"));
+    }
+    return card;
+  }
+
+  function hasWikiMark(profile) {
+    return Boolean(profile && profile.career.some((box) => box.wikiOnly));
+  }
+
   function renderAnswer(view) {
     const outcome = view.outcome;
     els.answer.hidden = !outcome;
@@ -535,19 +598,14 @@
     els.answer.classList.add("is-" + outcome.result);
     els.answerTitle.textContent = outcome.label;
     els.answerPoints.textContent = String(outcome.points);
-    els.answerName.textContent = outcome.name;
-    els.answerPosition.textContent = `（${outcome.position}）`;
-    els.wikiNote.hidden = !outcome.wikiNote;
+    const people = [];
+    if (outcome.profile) people.push(personCard(outcome.profile, "答え", "answer"));
+    if (outcome.chosen) people.push(personCard(outcome.chosen, "あなたの答え", "chosen"));
+    els.answerPeople.replaceChildren(...people);
+    els.answerPeople.classList.toggle("is-pair", people.length > 1);
+    const marked = view.boxes.some((box) => box.wikiOnly) || hasWikiMark(outcome.profile) || hasWikiMark(outcome.chosen);
+    els.wikiMarkNote.hidden = !marked;
     els.nextQuestion.textContent = view.isLast ? "結果を見る" : "次の問題へ";
-  }
-
-  // 「次のヒント」は、出題中で、まだ開ける枠があるときだけ出す。全部開いたら「ヒントはすべて開きました」
-  function renderHint(view) {
-    const question = view.phase === "question";
-    const dock = question && view.canOpenNext && view.boxes.length > 1;
-    if (!dock) tuckHint();
-    els.hintDock.hidden = !dock;
-    els.hintsDone.hidden = !(question && !view.canOpenNext && view.boxes.length > 1);
   }
 
   function renderPlay(options) {
@@ -555,13 +613,9 @@
     const view = Core.view(state);
     const answered = view.phase !== "question";
     renderRing(view, opts.animateRing);
-    els.score.textContent = String(view.score);
-    els.boxStatus.replaceChildren(boxStatus(view));
-    els.barStatus.replaceChildren(boxStatus(view, true));
-    renderTabs(view);
-    renderCards(view, opts.newlyOpened);
+    renderStatus(view);
+    renderCareer(view, opts.newlyOpened);
     renderAnswer(view);
-    renderHint(view);
     els.choicesTitle.textContent = answered ? "候補（答え合わせ）" : "候補";
     renderChoices(view);
     els.skip.hidden = answered;
@@ -569,204 +623,89 @@
     return view;
   }
 
-  // ── カルーセルとタブ ─────────────────────────────────
+  // ── 四択の欄の開け閉め（スマホ。初期は開いたまま。UX 改善リスト 9） ─────────
 
-  // いま中央にある枠を変える。タブの aria-current と、タブの行の位置を合わせる
-  function setCurrent(index) {
-    currentCard = index;
-    for (const button of els.tabs.querySelectorAll(".tab")) {
-      if (Number(button.dataset.index) === index) button.setAttribute("aria-current", "true");
-      else button.removeAttribute("aria-current");
-    }
-    keepTabVisible(index);
+  function setCollapsed(collapsed) {
+    choicesCollapsed = collapsed;
+    els.playBar.classList.toggle("is-collapsed", collapsed);
+    els.choicesArea.hidden = collapsed;
+    els.choicesToggle.setAttribute("aria-expanded", String(!collapsed));
+    els.choicesToggleText.textContent = collapsed ? "候補を出す" : "候補を隠す";
+    updateFixedHeights();
   }
 
-  // いまの枠のタブが見えるよう、タブの行だけを横に動かす（scrollIntoView はページも縦に動くので使わない）
-  function keepTabVisible(index) {
-    if (els.tabsWrap.hidden) return;
-    const button = els.tabs.querySelector(`.tab[data-index="${index}"]`);
-    if (!button) return;
-    const wrap = els.tabsWrap.getBoundingClientRect();
-    const box = button.getBoundingClientRect();
-    const margin = 16;
-    if (box.left < wrap.left + margin) els.tabsWrap.scrollLeft += box.left - wrap.left - margin;
-    else if (box.right > wrap.right - margin) els.tabsWrap.scrollLeft += box.right - wrap.right + margin;
-  }
+  // 押したあともフォーカスはこのボタンに残す（描き直さない）
+  els.choicesToggle.addEventListener("click", () => setCollapsed(!choicesCollapsed));
 
-  // その枠のカードを中央へ動かす。入れ物の scrollTo で計算する（.cards は position: relative）
-  function scrollCardsTo(index, smooth) {
-    const card = els.cards.children[index];
-    if (!card) return;
-    setCurrent(index);
-    const left = card.offsetLeft - (els.cards.clientWidth - card.offsetWidth) / 2;
-    els.cards.scrollTo({ left: Math.max(0, left), behavior: smooth && motionAllowed() ? "smooth" : "auto" });
-  }
+  // ── 次の枠を開く（一覧の中の、次に開く行のボタン） ────────────
 
-  // スクロールが止まったら、中心に最も近いカードを現在にする
-  function settleCards() {
-    const cards = els.cards.children;
-    if (!cards.length) return;
-    const center = els.cards.scrollLeft + els.cards.clientWidth / 2;
-    let nearest = 0;
-    let distance = Infinity;
-    for (let index = 0; index < cards.length; index += 1) {
-      const card = cards[index];
-      const gap = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
-      if (gap < distance) {
-        nearest = index;
-        distance = gap;
-      }
-    }
-    if (nearest !== currentCard) setCurrent(nearest);
-  }
-
-  if ("onscrollend" in window) {
-    els.cards.addEventListener("scrollend", settleCards);
-  } else {
-    // scrollend の無い端末は 100ms の間引き
-    let settleTimer = null;
-    els.cards.addEventListener(
-      "scroll",
-      () => {
-        window.clearTimeout(settleTimer);
-        settleTimer = window.setTimeout(settleCards, 100);
-      },
-      { passive: true }
-    );
-  }
-
-  // フォーカスがあるとき ← → で 1 枚ずつ動く
-  els.cards.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const last = els.cards.children.length - 1;
-    const next = Math.min(last, Math.max(0, currentCard + (event.key === "ArrowRight" ? 1 : -1)));
-    if (next !== currentCard) scrollCardsTo(next, true);
-  });
-
-  // タブを押すと、その枠のカードが中央へ動く（開く操作ではない。フォーカスは動かさない）
-  els.tabs.addEventListener("click", (event) => {
-    const button = event.target.closest("button.tab");
-    if (!button) return;
-    scrollCardsTo(Number(button.dataset.index), true);
-  });
-
-  // ── 「次のヒント」（1 回目で全部出る、2 回目で開く） ─────────
-
-  function hintFocusVisible() {
-    try {
-      return els.nextHint.matches(":focus-visible");
-    } catch (error) {
-      return false;
-    }
-  }
-
-  // 端末に合わせて「次のヒント」の形を決め直す（最初と、matchMedia が変わったとき）。
-  // PC: 隠さない・1 回で開く・aria-expanded なし・タイマーなし。そのほか: 半分隠した形から 2 回の操作
-  function applyHintMode() {
-    window.clearTimeout(hintTimer);
-    hintTimer = null;
-    hintArmed = false;
-    if (hintOneStep()) {
-      els.nextHint.dataset.mode = "pc";
-      els.nextHint.dataset.state = "open";
-      els.nextHint.removeAttribute("aria-expanded");
-    } else {
-      els.nextHint.dataset.mode = "tap";
-      els.nextHint.dataset.state = "tucked";
-      els.nextHint.setAttribute("aria-expanded", "false");
-    }
-  }
-
-  function armHint() {
-    hintArmed = true;
-    els.nextHint.dataset.state = "armed";
-    els.nextHint.setAttribute("aria-expanded", "true");
-    announce(els.playLive, "次のヒントを開くと点が下がります。もう一度押すと開きます。");
-    window.clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => {
-      hintTimer = null;
-      // キーボードで触っているあいだは引っ込めない（フォーカスが外れたとき、または Esc で戻す）
-      if (hintFocusVisible()) return;
-      tuckHint();
-    }, HINT_TUCK_MS);
-  }
-
-  // 閉じた形に戻す。問が変わる、答える、スキップする、結果へ進むときは必ず呼ぶ（PC の形はそのまま）
-  function tuckHint() {
-    window.clearTimeout(hintTimer);
-    hintTimer = null;
-    hintArmed = false;
-    if (hintOneStep()) return;
-    els.nextHint.dataset.state = "tucked";
-    els.nextHint.setAttribute("aria-expanded", "false");
-  }
-
-  applyHintMode();
-  if (pcHintMedia) {
-    if (typeof pcHintMedia.addEventListener === "function") pcHintMedia.addEventListener("change", applyHintMode);
-    else if (typeof pcHintMedia.addListener === "function") pcHintMedia.addListener(applyHintMode);
-  }
-
-  els.nextHint.addEventListener("click", () => {
-    if (!state || state.phase !== "question") return;
-    // PC 以外: 1 回目は出すだけ。state は変えない（点は下がらない）
-    if (!hintOneStep() && !hintArmed) {
-      armHint();
-      return;
-    }
-    tuckHint();
+  els.career.addEventListener("click", (event) => {
+    const button = event.target.closest("button.row-open");
+    if (!button || !state || state.phase !== "question") return;
     const before = state.opened;
     state = Core.openNext(state);
     if (state.opened === before) return;
     const index = state.opened - 1;
     const view = renderPlay({ newlyOpened: index });
-    scrollCardsTo(index, true);
     const box = view.boxes[index];
-    announce(els.playLive, `${box.label}を開きました。${box.text}`);
-    // 全部開いてボタンが消えたら、フォーカスを「ヒントはすべて開きました」へ移す（行き場をなくさない）
-    if (!view.canOpenNext) els.hintsDone.focus();
-  });
-
-  els.nextHint.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && hintArmed) {
-      event.preventDefault();
-      tuckHint();
+    announce(els.playLive, `${box.label}を開きました。${box.text}。いま当てると${view.points}点`);
+    // 続けて開けるよう、フォーカスは次の行のボタンへ。全部開いたら、開いた行へ（行き場をなくさない）
+    const next = document.getElementById("open-next");
+    const opened = els.career.querySelector(`.row[data-index="${index}"]`);
+    const target = next || opened;
+    if (target) {
+      target.focus({ preventScroll: true });
+      // 開いた行（と次のボタン）が、固定バーのすぐ上に見えるようにする（scroll-padding-bottom がバーの高さを持つ）
+      target.scrollIntoView({ block: "nearest", behavior: motionAllowed() ? "smooth" : "auto" });
     }
-  });
-
-  els.nextHint.addEventListener("blur", () => {
-    if (hintArmed) tuckHint();
   });
 
   // ── 答える ──────────────────────────────────────────
 
   function finishQuestion(next) {
-    tuckHint();
     const questionNumber = state.index + 1;
+    const before = state.outcomes.reduce((total, outcome) => total + outcome.points, 0);
     state = next;
     const outcome = state.outcomes[state.outcomes.length - 1];
-    sendAnswered(questionNumber, outcome.result, state.setting);
+    sendAnswered(questionNumber, outcome.result);
     const view = renderPlay();
-    const said = [
-      `${view.outcome.label}。この問は ${view.outcome.points} 点。`,
-      `答えは ${view.outcome.name}（${view.outcome.position}）。`,
-    ];
-    if (view.outcome.wikiNote) said.push("一部の経歴は Wikipedia のみ（未確認）です。");
+    setScore(view.score, view.score - before);
+    const said = [`${view.outcome.label}。この問は${view.outcome.points}点。`, `答えは${view.outcome.name}（${view.outcome.position}）。`];
+    if (view.outcome.chosen) said.push(`あなたの答えは${view.outcome.chosen.name}。`);
     announce(els.playLive, said.join(""));
     focusAt(els.answerTitle, els.answer);
   }
 
+  function answerWith(id) {
+    if (!state || state.phase !== "question") return;
+    const next = Core.answer(state, id);
+    if (next !== state) finishQuestion(next);
+  }
+
   els.choices.addEventListener("click", (event) => {
     const button = event.target.closest("button.choice");
-    if (!button || button.disabled || !state || state.phase !== "question") return;
-    const next = Core.answer(state, button.dataset.id);
-    if (next !== state) finishQuestion(next);
+    if (!button || button.disabled) return;
+    answerWith(button.dataset.id);
   });
 
   els.skip.addEventListener("click", () => {
     if (!state || state.phase !== "question") return;
     finishQuestion(Core.skip(state));
+  });
+
+  // 数字キー 1〜4 で答える（PC。UX 改善リスト 15）。文字を打つ所やモーダルの中、修飾キー付きでは使わない
+  document.addEventListener("keydown", (event) => {
+    if (!state || state.phase !== "question" || els.play.hidden) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (els.dialog.open) return;
+    const target = event.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const number = Number(event.key);
+    if (!Number.isInteger(number) || number < 1 || number > Core.CHOICE_COUNT) return;
+    const choice = Core.view(state).choices[number - 1];
+    if (!choice) return;
+    event.preventDefault();
+    answerWith(choice.id);
   });
 
   els.nextQuestion.addEventListener("click", () => {
@@ -784,7 +723,6 @@
   // 板が閉じきったら結果に切り替え、板を開いて外す。動きを減らす設定では板を出さない。
   // 例外が出ても板は必ず外す。計測はここでは送らない（答えた時点で送っている）
   function goToResult() {
-    tuckHint();
     if (!motionAllowed()) {
       renderResult();
       return;
@@ -846,7 +784,7 @@
 
   // ── 結果 ────────────────────────────────────────────
 
-  // 正誤の印（2026-12-06）。字ではなく SVG の形で描く: 正解は塗りの丸、不正解とスキップは ×。色だけにしない
+  // 正誤の印（2026-12-06）。字ではなく SVG の形で描く: 正解は塗りの丸、不正解と「わからない」は ×。色だけにしない
   const SVG_NS = "http://www.w3.org/2000/svg";
   function resultMark(result) {
     const svg = document.createElementNS(SVG_NS, "svg");
@@ -871,6 +809,29 @@
   }
   let xPostLink = ""; // いまの結果の X の投稿画面（Core.shareLinks と同じ）
 
+  // 結果の 1 行。開くと、その問の答えの選手の経歴（不正解なら選んだ人も）が見られる（UX 改善リスト 13）。
+  // 問の番号は画像と同じ「Q1」（UX 改善リスト 18）
+  function resultRow(row) {
+    const item = make("li", "result-row is-" + row.result);
+    const details = make("details", "result-fold");
+    const summary = make("summary", "result-summary");
+    const points = make("span", "result-points");
+    points.append(num(row.points), "点");
+    summary.append(
+      make("span", "result-no num", "Q" + row.number),
+      resultMark(row.result),
+      make("span", "result-name", row.name),
+      make("span", "result-text", row.text),
+      points
+    );
+    const detail = make("div", "result-detail");
+    if (row.profile) detail.append(personCard(row.profile, "答え", "answer"));
+    if (row.chosen) detail.append(personCard(row.chosen, "あなたの答え", "chosen"));
+    details.append(summary, detail);
+    item.append(details);
+    return item;
+  }
+
   function renderResult() {
     const summary = Core.summary(state);
     const text = Core.shareText(summary, state.setting);
@@ -889,19 +850,10 @@
       "stroke-dasharray",
       `${(RESULT_RING_LENGTH * ratio).toFixed(2)} ${RESULT_RING_LENGTH.toFixed(2)}`
     );
-    els.resultCorrect.replaceChildren(num(summary.correct), " 問正解 / ", num(summary.total), " 問");
-    els.resultRows.replaceChildren(
-      ...summary.rows.map((row) => {
-        const item = make("li", "result-row is-" + row.result);
-        const no = make("span", "result-no");
-        no.append(num(row.number), " 問");
-        const mark = resultMark(row.result);
-        const points = make("span", "result-points");
-        points.append(num(row.points), " 点");
-        item.append(no, mark, make("span", "result-name", row.name), make("span", "result-text", row.text), points);
-        return item;
-      })
-    );
+    els.resultCorrect.replaceChildren(num(summary.correct), "問正解 / ", num(summary.total), "問");
+    els.resultRank.replaceChildren(make("span", "result-rank-label", "称号"), make("strong", null, summary.rank));
+    els.resultRows.replaceChildren(...summary.rows.map(resultRow));
+    els.wikiNote.hidden = !summary.wikiNote;
 
     els.shareText.value = text;
     els.shareX.href = links.x;
@@ -913,7 +865,7 @@
     // 文の長さに合わせて高さを広げ、スクロールせずに全文が読めるようにする（出したあとでないと測れない）
     els.shareText.style.height = "auto";
     els.shareText.style.height = els.shareText.scrollHeight + 2 + "px";
-    announce(els.resultLive, `結果。${summary.score} 点。${summary.total} 問中 ${summary.correct} 問正解。`);
+    announce(els.resultLive, `結果。${summary.score}点。${summary.total}問中${summary.correct}問正解。称号は${summary.rank}。`);
     focusAt(els.resultTitle, els.result);
   }
 
@@ -1026,7 +978,7 @@
   function showShareImage(image) {
     els.image.src = image.url;
     // 選手の名前は入れない（画像の中の名前は、画面の結果の行で読める）
-    els.image.alt = `結果の画像。${image.summary.score} 点、${image.summary.correct} 問正解 / ${image.summary.total} 問`;
+    els.image.alt = `結果の画像。${image.summary.score}点、${image.summary.correct}問正解 / ${image.summary.total}問`;
     els.image.hidden = false;
     const focusAt = document.activeElement;
     if (focusImageWhenReady && els.dialog.open && (focusAt === els.imageClose || !els.dialog.contains(focusAt))) {
@@ -1136,12 +1088,26 @@
     if (!els.result.hidden) els.shareImageOpen.focus();
   });
 
-  // もう一度遊ぶ。設定の面に戻る（選んでいた設定はそのまま）。新しい回なので runId を 1 増やす
-  els.again.addEventListener("click", () => {
+  // 結果の面を離れる。新しい回なので runId を 1 増やし、いまの結果の画像を捨てる
+  function leaveResult() {
     nextRunId();
     resetShareImage();
     shareText = "";
     xPostLink = "";
+  }
+
+  // 同じ設定でもう一度（UX 改善リスト 8）。すぐ 1 問目へ
+  els.againSame.addEventListener("click", () => {
+    if (!state) return;
+    const setting = state.setting;
+    leaveResult();
+    state = null;
+    startRun(setting);
+  });
+
+  // 設定を変える。設定の面に戻る（選んでいた設定はそのまま）
+  els.againSetup.addEventListener("click", () => {
+    leaveResult();
     state = null;
     show(els.setup);
     renderSetup();
@@ -1156,6 +1122,7 @@
     els.status.classList.add("is-error");
     els.start.disabled = true;
     els.pool.replaceChildren();
+    els.quickStart.disabled = true;
   }
 
   if (!Core) {

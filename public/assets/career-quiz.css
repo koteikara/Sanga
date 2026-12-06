@@ -46,7 +46,7 @@
   --ink-on-backdrop: #ffffff;
   --ink-dim-on-backdrop: rgba(255, 255, 255, 0.72);
   --focus-on-backdrop: #ffffff;
-  /* 地の上の閉じた枠のタブの枠線（白 55%）と、紫の板の合わせ目 */
+  /* 地の上の「記録なし」の行の点線（白 55%）と、紫の板の合わせ目 */
   --edge-on-backdrop: rgba(255, 255, 255, 0.55);
   --seam-on-backdrop: rgba(255, 255, 255, 0.18);
 
@@ -79,7 +79,6 @@
   --shadow-card: 0 6px 20px rgba(20, 0, 18, 0.28);
   --shadow-closed: 0 4px 16px rgba(12, 4, 24, 0.18);
   --shadow-bar: 0 -12px 40px rgba(12, 4, 24, 0.35);
-  --shadow-float: 0 8px 24px rgba(12, 4, 24, 0.35);
   /* モーダルの後ろ（::backdrop はこのブロックで値を受け取る） */
   --scrim: rgba(12, 4, 24, 0.72);
 
@@ -103,9 +102,9 @@
 * { box-sizing: border-box; }
 
 html {
-  /* フォーカスやスクロールの先が、下の固定バーと「次のヒント」の下に隠れないようにする。
-     --bar-h と --dock-h は career-quiz.js が実際の高さを入れる（出していないときは 0） */
-  scroll-padding-bottom: calc(var(--bar-h, 0px) + var(--dock-h, 0px) + 16px);
+  /* フォーカスやスクロールの先が、下の固定バー（上に出ているつまみを含む）の下に隠れないようにする。
+     --bar-h は career-quiz.js が実際の高さを入れる（出していないとき、PC の 2 列のときは 0） */
+  scroll-padding-bottom: calc(var(--bar-h, 0px) + 12px);
 }
 
 /* 縦の flex にして、本文（main）が残りの高さを取る。中身が短い画面でも、フッターは画面の下に来る */
@@ -236,7 +235,8 @@ body {
   padding-right: max(16px, env(safe-area-inset-right));
 }
 
-/* 出題の間の下の余白は、フッター（main の外）が固定バーの高さぶん持つ（.page-foot） */
+/* 出題の間は、固定バーの高さぶん下を空ける（経歴の最後の行と答え合わせがバーに隠れないように） */
+body.is-playing .quiz { padding-bottom: calc(var(--bar-h, 0px) + 24px); }
 
 /* 紫の地の上に直接置く文字（タイトル、非公式の一文、出題の見出し、フッター） */
 .page-head {
@@ -321,20 +321,18 @@ body {
   color: var(--ink-on-backdrop);
 }
 
-/* フッターは main の外（2026-12-06）。出典: timeline.css の .foot（0.8rem、上 20px、左右 16px）。
-   下は固定バーの高さ + 12px + ホームバーの分。出題中もスクロールの最後で、3 つのリンクがバーの上に見える */
+/* フッターは main の外。出典: timeline.css の .foot（0.8rem、上 20px、左右 16px）。
+   出題の間は出さない（body.is-playing。UX 改善リスト 2） */
 .page-foot {
   flex: none;
   width: min(100%, 40rem);
   margin-inline: auto;
-  padding: 20px 16px calc(var(--bar-h, 0px) + 12px + env(safe-area-inset-bottom));
+  padding: 20px 16px calc(12px + env(safe-area-inset-bottom));
   padding-left: max(16px, env(safe-area-inset-left));
   font-size: 0.8rem;
   color: var(--ink-dim-on-backdrop);
 }
 .page-foot p { margin: 0; }
-/* 右端の「次のヒント」（半分隠した形は幅 52px）にリンクが重ならないよう、右を空ける */
-.foot-links { padding-right: 64px; }
 .page-foot a {
   /* 地の上のリンクも押せる高さを取る（文中ではなく並べたリンクなので） */
   display: inline-flex;
@@ -483,7 +481,97 @@ body {
   gap: 8px;
 }
 
-.options-stack { flex-direction: column; }
+/* 対象（10 個）は 2 列。2026/2027シーズンのチームと全員は 1 行ぶん（UX 改善リスト 24） */
+.targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+/* 幅 360px 未満では 2 列に入らない（「1995〜1999年」と人数）ので 1 列 */
+@media (max-width: 359px) {
+  .targets { grid-template-columns: minmax(0, 1fr); }
+}
+/* .option（丸薬）より後に効くよう、2 つのクラスで指す。2 行になる年代があるので角 4px */
+.option.target-option { border-radius: var(--radius-btn); padding: 0 10px; gap: 8px; }
+.target-option.is-wide { grid-column: 1 / -1; }
+/* 年代は「1995〜1999年」を 1 行で見せ、人数を下の行に回す（2 列で幅 140px ほどに収める） */
+.option.target-option:not(.is-wide) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-content: center;
+  padding: 4px 10px;
+}
+.target-option:not(.is-wide) input { grid-row: 1 / span 2; }
+.target-option:not(.is-wide) .option-label { white-space: nowrap; }
+.target-option:not(.is-wide) .option-reason { white-space: normal; }
+.target-option:not(.is-wide) .option-count {
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+/* ヒントの 3 つ。名前の下に、何が枠になるかの一言（UX 改善リスト 6・23） */
+.mode-set {
+  display: grid;
+  gap: 8px;
+}
+.mode-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.mode-card input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.mode-card input:focus-visible { outline: none; }
+.mode-card:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.mode-card:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.mode-text { display: grid; min-width: 0; line-height: 1.4; }
+.mode-title { font-size: 0.94rem; font-weight: 700; }
+.mode-note { font-size: 0.8rem; color: var(--muted); }
+
+/* 遊び方の 3 行（UX 改善リスト 23） */
+.how-to {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+  font-size: 0.92rem;
+}
+.how-to li + li { margin-top: 4px; }
+.how-to li::marker { font-weight: 700; color: var(--accent); }
+
+/* いまの設定ではじめる（UX 改善リスト 7。下の「はじめる」と同じフォームを送る） */
+.quick-start {
+  margin: 0 0 24px;
+  padding: 12px;
+  border-radius: var(--radius-row);
+  background: var(--tile);
+}
+.quick-setting {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+}
+.quick-setting:empty { display: none; }
+.quick-label { color: var(--muted); }
 
 /* 選択肢の丸薬。出典: timeline.css の .chip（0.88rem、高さ 44px、padding 0 14px、999px、1px の罫） */
 .option {
@@ -544,8 +632,8 @@ body {
 }
 
 .field-note {
-  margin: -8px 0 20px;
-  font-size: 0.84rem;
+  margin: 8px 0 0;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -567,17 +655,12 @@ body {
   font-weight: 700;
 }
 
-/* 導入文の下の案内。出典: timeline.css の .section-note（0.84rem、--muted） */
-.setup-notes {
-  margin: 0 0 20px;
-  font-size: 0.84rem;
-  color: var(--muted);
-}
-
-.setup-notes p { margin: 0 0 4px; }
+/* データについて（折りたたみ）。出典: timeline.css の .section-note（0.84rem、--muted） */
+.setup-notes { margin-top: 20px; color: var(--muted); }
+.setup-notes > summary { color: var(--ink); }
 .setup-notes a { color: var(--muted); }
 
-/* 折りたたみ（難易度の決め方、掲載選手の一覧）。出典: timeline.css の .fold
+/* 折りたたみ（データについて、掲載選手の一覧、結果の行）。出典: timeline.css の .fold
    （1px の罫、角 4px、padding 0 14px 14px、見出し 0.9rem の 700・高さ 44px、中身 0.84rem） */
 .fold {
   border: 1px solid var(--line);
@@ -611,8 +694,6 @@ body {
 .fold ul { margin: 0; padding-left: 1.2em; }
 .fold li + li { margin-top: 4px; }
 
-.difficulty-help { margin-top: 10px; }
-
 /* 掲載選手の一覧。名前だけを段に流す（リンクやボタンにしない） */
 .player-list { margin-top: 16px; }
 .player-list .num { font-variant-numeric: tabular-nums; }
@@ -638,8 +719,18 @@ body {
 
 /* ---------------- 出題（紫の地の上に直接置く。大きな白いカードで包まない） ---------------- */
 
+/* 出題の間は、題を 1 行に縮め、副題と非公式の一文を隠す（UX 改善リスト 9。どちらも設定と結果の面には出る） */
+body.is-playing .page-head { padding: 12px 0 8px; }
+body.is-playing .page-subtitle,
+body.is-playing .unofficial { display: none; }
+body.is-playing .page-title-name { font-size: 1.2rem; }
+body.is-playing .mate-round { width: 24px; }
+
+/* 出題の間はフッターを出さない（UX 改善リスト 2。お問い合わせとプライバシーポリシーは設定の面にもある） */
+body.is-playing .page-foot { display: none; }
+
 .play-head {
-  margin: 0 0 4px;
+  margin: 0 0 8px;
 }
 
 .screen-title {
@@ -653,200 +744,132 @@ body {
   color: var(--ink-dim-on-backdrop);
 }
 
-.box-status {
-  margin: 8px 0 4px;
-  font-size: 0.84rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-dim-on-backdrop);
-}
-
-/* タブの 1 行。枠が多ければ横にスクロールする（スクロールバーは出さない。snap は使わない）。
-   position: relative で、タブの中の読み上げ用の文（.visually-hidden、absolute）もこの入れ物の中に閉じ込める。
-   無いと、右端の先のタブの読み上げ用の文がページの幅を広げ、ページが横に動く */
-.tabs-wrap {
-  position: relative;
-  margin: 0 -16px;
-  padding: 0 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs-wrap::-webkit-scrollbar { display: none; }
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin: 0;
+/* 経歴の縦の一覧（UX 改善リスト 1）。1 枠 1 行、左にラベル、右に中身。行は約 44px */
+.career {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
-  width: max-content;
 }
 
-/* 押せる範囲は高さ 44px、見た目の丸薬は約 32px */
-.tab {
-  display: flex;
+.row {
+  display: grid;
+  grid-template-columns: 3.6em 1fr;
+  column-gap: 12px;
   align-items: center;
   min-height: var(--tap);
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: var(--ink-on-backdrop);
-  font: inherit;
-  cursor: pointer;
+  padding: 8px 14px;
+  border-radius: var(--radius-row);
+  color: var(--ink);
 }
 
-.tab-pill {
-  display: block;
-  padding: 3px 12px;
-  border: 1.5px solid var(--edge-on-backdrop);
-  border-radius: var(--radius-pill);
-  font-size: 0.88rem;
-  font-weight: 400;
-  line-height: 1.5;
+.row-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
   white-space: nowrap;
 }
 
-.tab[aria-current="true"] .tab-pill { font-weight: 700; }
-
-/* 開いた枠は白の塗り、閉じた枠は塗りなし（形で分ける） */
-.tab.is-open .tab-pill {
-  border-color: var(--card);
-  background: var(--card);
-  color: var(--ink);
-}
-
-/* いま中央にある枠。下に 3px の線（開いた枠は --accent、閉じた枠は白） */
-.tab[aria-current="true"] .tab-pill { box-shadow: inset 0 -3px 0 var(--ink-on-backdrop); }
-.tab.is-open[aria-current="true"] .tab-pill { box-shadow: inset 0 -3px 0 var(--accent); }
-
-/* 経歴のカルーセル。中央に 1 枚、両隣が端からのぞく。まっすぐのスライドだけ */
-.cards-wrap {
-  margin: 4px -16px 0;
-  container-type: inline-size;
-}
-
-.cards {
-  /* カードの幅と、最初と最後のカードも中央に来る左右の余白。幅は入れ物（.cards-wrap）の幅で決める */
-  --card-w: min(78vw, 20rem);
-  --side: calc((100% - var(--card-w)) / 2);
-  position: relative;
-  display: flex;
-  gap: 12px;
-  margin: 0;
-  padding: 12px var(--side) 32px;
-  scroll-padding-inline: var(--side);
-  list-style: none;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.cards::-webkit-scrollbar { display: none; }
-
-@supports (width: 1cqi) {
-  .cards {
-    --card-w: min(78cqi, 20rem);
-    --side: calc((100cqi - var(--card-w)) / 2);
-  }
-}
-
-/* マウスの端末では細いスクロールバーを見せる */
-@media (hover: hover) and (pointer: fine) {
-  .cards { scrollbar-width: thin; scrollbar-color: var(--edge-on-backdrop) transparent; }
-  .cards::-webkit-scrollbar { display: block; height: 6px; }
-  .cards::-webkit-scrollbar-thumb { background: var(--edge-on-backdrop); border-radius: var(--radius-pill); }
-}
-
-.card {
-  flex: 0 0 var(--card-w);
-  min-width: 0;
-  min-height: 9.5rem;
-  display: flex;
-  flex-direction: column;
-  padding: 20px;
-  border-radius: var(--radius-card);
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-}
-
-.card.is-open {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: var(--shadow-card);
-}
-
-.card.is-closed {
-  background: var(--tile);
-  color: var(--ink);
-  box-shadow: var(--shadow-closed);
-}
-
-.card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.card.is-open .card-label { color: var(--accent); }
-
-.card-count {
-  color: var(--muted);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-/* クラブ名（学校名）。本文の書体の太字。0.96rem が上限（2026-12-06、Timeline の本文の大きさにそろえる） */
-.card-text {
-  margin: 0;
+/* クラブ名（学校名）。本文の書体の太字。0.96rem が上限（Timeline の本文の大きさにそろえる） */
+.row-text {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.96rem;
   font-weight: 700;
   line-height: 1.5;
 }
-
 /* 長い経歴の文は字を小さくする（career-quiz.js が字数で付ける。25 字以上 / 34 字以上） */
-.card-text.is-long { font-size: 0.9rem; }
-.card-text.is-longer { font-size: 0.84rem; }
+.row-text.is-long { font-size: 0.9rem; }
+.row-text.is-longer { font-size: 0.84rem; }
 
-.card-closed {
-  margin: auto 0 0;
-  font-size: 0.78rem;
+.row.is-open {
+  background: var(--card);
+  box-shadow: var(--shadow-closed);
+}
+.row.is-open .row-label { color: var(--accent); }
+.row.is-new .row-text { animation: fade-in 200ms ease-out; }
+
+/* 答え合わせで見せる、開く前に答えた枠。薄い面にして、中身の下に注記 */
+.row.is-revealed { background: var(--tile); }
+.row.is-revealed .row-label { color: var(--muted); }
+.row-note {
+  grid-column: 2;
+  font-size: 0.74rem;
   color: var(--muted);
 }
 
-/* 伏せ線の代わりの、淡い丸い棒 1 本 */
-.card-bar {
+/* その先の閉じた行。伏せた棒だけ（中身は DOM に無い） */
+.row.is-closed {
+  background: var(--tile);
+  opacity: 0.88;
+}
+.row-bar {
   display: block;
-  height: 12px;
-  margin: 10px 0 auto;
-  width: 70%;
+  height: 10px;
+  width: 60%;
   border-radius: var(--radius-pill);
   background: var(--track);
 }
 
-/* 答え合わせで見せる、開く前に答えた枠 */
-.card-note {
-  margin-top: auto;
-  padding-top: 8px;
-  font-size: 0.78rem;
-  color: var(--muted);
+/* 値のある段どうしの間の空いた段（枠ではない）。地の上に薄く「記録なし」（UX 改善リスト 20） */
+.row.is-gap {
+  min-height: 32px;
+  padding-block: 2px;
+  border: 1px dashed var(--edge-on-backdrop);
+  color: var(--ink-dim-on-backdrop);
 }
+.row.is-gap .row-label { color: var(--ink-dim-on-backdrop); }
+.row.is-gap .row-text { font-size: 0.78rem; font-weight: 400; }
 
-.card.is-new .card-text { animation: fade-in 200ms ease-out; }
+/* 次に開く行。行そのものがボタン（UX 改善リスト 3）。押すと開き、点は 1 段下がる */
+/* 行の 2 列の並びは中のボタンが持つ（li は箱だけ） */
+.row.is-next { display: block; padding: 0; }
+.row-open {
+  display: grid;
+  grid-template-columns: 3.6em 1fr;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-row);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 100ms ease-out;
+}
+.row-open:active { transform: translateY(1px); }
+.row-open .row-label { color: var(--accent); }
+.row-open:focus-visible {
+  outline: 3px solid var(--focus-on-backdrop);
+  outline-offset: 2px;
+}
+.row-open-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.row-open-verb { font-weight: 700; color: var(--accent); }
+.row-open-cost { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Wikipedia のみの印（答えたあとの経歴だけ）。読み上げでは「（Wikipedia のみ・未確認）」 */
+.wiki-mark {
+  margin-left: 2px;
+  color: var(--check);
+  font-weight: 700;
+}
 
 @keyframes fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
-}
-
-.hints-done {
-  margin: 0 0 16px;
-  font-size: 0.84rem;
-  color: var(--ink-dim-on-backdrop);
 }
 
 /* 答え合わせ。白い 1 枚のカード */
@@ -868,10 +891,75 @@ body {
 .answer.is-incorrect .answer-title { color: var(--wrong); background: var(--wrong-soft); }
 .answer.is-skip .answer-title { color: var(--muted); background: var(--tile); }
 
-.answer-points,
-.answer-name { margin: 0 0 4px; }
+.answer-points { margin: 0 0 12px; }
 
-.answer-name strong { font-size: 0.96rem; }
+/* 答えの選手（と、不正解のときは選んだ選手）。幅があれば左右に並べる */
+.answer-people {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 560px) {
+  .answer-people.is-pair { grid-template-columns: 1fr 1fr; }
+}
+
+/* 選手の情報（答え合わせと結果の行）。UX 改善リスト 4 */
+.person {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-row);
+}
+.person.is-answer { border-color: var(--correct); }
+.person.is-chosen { border-color: var(--wrong); }
+.person-role {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.person.is-answer .person-role { color: var(--correct); }
+.person.is-chosen .person-role { color: var(--wrong); }
+.person-name { margin: 0; }
+.person-name strong { font-size: 1rem; }
+.person-meta {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.person-career {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+.person-career li {
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  column-gap: 8px;
+  padding: 2px 6px;
+  border-radius: var(--radius-tag);
+}
+.person-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.9;
+}
+.person-text { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+/* 京都（サンガ）の枠。面の色と太字（文字の「京都」「サンガ」でも分かる） */
+.person-career li.is-home {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.person-career li.is-home .person-label { color: var(--accent); }
+
+.wiki-mark-note {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
 
 .wiki-note {
   margin: 12px 0 0;
@@ -885,110 +973,7 @@ body {
 
 .answer .btn-primary { margin-top: 16px; }
 
-/* ---------------- 「次のヒント」 ---------------- */
-
-/* 入れ物は本体の幅（40rem）の右端に合わせ、はみ出した分を切る。押せるのは中のボタンだけ。
-   上下に余白を取り（ボタンの上 8px、下 12px）、フォーカスのリングと影の上側が切れないようにする（2026-12-06、N2）。
-   ボタンの下端は、前と同じく固定バーの 16px 上 */
-.hint-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--bar-h, 0px) + 4px);
-  z-index: 25;
-  width: min(100%, 40rem);
-  height: 76px;
-  margin: 0 auto;
-  overflow: clip;
-  pointer-events: none;
-}
-
-/* スマートフォン・タブレット（data-mode="tap"）: 右端に半分隠す。見えるのは右端から 52px（電球と「ヒント」の字）。
-   1 回目で左へ全部出て（電球と「次のヒント」）、2 回目で開く */
-.hint-button {
-  position: absolute;
-  top: 8px;
-  right: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 11rem;
-  height: 56px;
-  padding: 0 20px 0 0;
-  border: 0;
-  /* 左だけ丸薬。右は画面の端に付く */
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--shadow-float);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  pointer-events: auto;
-  /* タップしたときの端末のハイライト（四角い半透明の面）を消す。ボタンが動く途中で、丸い角の後ろに
-     明るい四角が残って見えていた（N3。2026-12-06 に 390 幅のタッチの再現で、押して約 100ms の画面に出た）。
-     押したことは、ボタンが左へ出る動きでわかる。キーボードのフォーカスは :focus-visible のリングで出す */
-  -webkit-tap-highlight-color: transparent;
-  transform: translateX(calc(100% - 52px));
-  transition: transform 200ms ease-out;
-}
-
-.hint-button[data-state="armed"] { transform: translateX(0); }
-
-/* 電球と、その下の小さい「ヒント」。半分隠した形で見える 52px の中に収める */
-.hint-icon-wrap {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  width: 52px;
-}
-
-.hint-icon {
-  display: block;
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.hint-short {
-  font-size: 0.74rem;
-  font-weight: 700;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.hint-main { font-size: 0.94rem; font-weight: 700; white-space: nowrap; }
-
-/* 全部出した形では、小さい「ヒント」を消して「次のヒント」だけにする */
-.hint-button[data-state="armed"] .hint-short,
-.hint-button[data-mode="pc"] .hint-short { display: none; }
-
-/* PC（data-mode="pc"。条件は career-quiz.js の PC_HINT_QUERY）: 隠さず、全部の形の丸薬。1 回で開く。
-   リングと影が入れ物の右端で切れないよう、右に 8px 空ける */
-.hint-button[data-mode="pc"] {
-  right: 8px;
-  width: auto;
-  gap: 8px;
-  padding: 0 20px 0 16px;
-  border-radius: var(--radius-pill);
-  transform: none;
-  transition: none;
-}
-.hint-button[data-mode="pc"] .hint-icon-wrap { width: auto; }
-
-.hint-button:focus-visible {
-  outline: 3px solid var(--focus-on-backdrop);
-  outline-offset: 2px;
-}
-
-/* ---------------- 下の固定バー（リング・点数・スキップ・四択） ---------------- */
+/* ---------------- 固定バー（リング・合計点・いま当てると何点・わからない・四択） ---------------- */
 
 .play-bar {
   position: fixed;
@@ -998,7 +983,7 @@ body {
   z-index: 30;
   width: min(100%, 40rem);
   margin: 0 auto;
-  padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 8px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   /* 上の 2 つの角だけ。出典: timeline.css の .drawer（599px 以下 18px、600px 以上 8px） */
   border-radius: 18px 18px 0 0;
   background: var(--card);
@@ -1009,18 +994,50 @@ body {
   .play-bar { border-radius: 8px 8px 0 0; }
 }
 
+/* 四択の欄を畳むつまみ。バーの上の辺から右上に出す（バーの高さを増やさない。UX 改善リスト 9） */
+.bar-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bar-toggle-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease-out;
+}
+.is-collapsed .bar-toggle-icon { transform: rotate(180deg); }
+
+/* 上の段は 1 行（UX 改善リスト 9・22）。リング 40px、合計点は太字の大きな数、いま当てると何点、わからない */
 .bar-top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-height: var(--tap);
 }
 
 /* 進行のリング。SVG のドーナツ、真ん中に「3/10」 */
 .ring {
   position: relative;
   flex: none;
-  width: 60px;
-  height: 60px;
+  width: 40px;
+  height: 40px;
 }
 
 .ring svg {
@@ -1033,7 +1050,7 @@ body {
 .ring-track,
 .ring-arc {
   fill: none;
-  stroke-width: 6;
+  stroke-width: 4;
 }
 
 .ring-track { stroke: var(--track); }
@@ -1057,67 +1074,70 @@ body {
 }
 
 .ring-now {
-  font-size: 1rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
 .ring-now.is-in { animation: num-in 400ms ease-out; }
-
-.ring-old {
-  position: absolute;
-  animation: num-out 400ms ease-out forwards;
-}
 
 @keyframes num-in {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: none; }
 }
 
-@keyframes num-out {
-  from { opacity: 1; }
-  to   { opacity: 0; }
-}
-
 .ring-total {
-  font-size: 0.78rem;
+  font-size: 0.62rem;
   font-weight: 700;
   color: var(--muted);
 }
 
-.bar-score {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.35;
-}
-
+/* 合計点。数字は 1.6rem の太字。正解のときは横に「+8」を短く出す */
 .bar-total {
+  position: relative;
+  flex: none;
   margin: 0;
   font-weight: 700;
-}
-
-.bar-total .num { font-weight: 700; }
-
-.bar-status {
-  margin: 2px 0 0;
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-
-/* 「開いた枠 2/14」と「いま当てると 8 点」を 1 行ずつ。途中で折り返さない */
-.bar-line {
-  display: block;
+  line-height: 1;
   white-space: nowrap;
 }
+.bar-total-num { font-size: 1.6rem; }
+.bar-total-unit { margin-left: 2px; font-size: 0.9rem; }
+.bar-gain {
+  margin-left: 4px;
+  font-size: 0.84rem;
+  color: var(--correct);
+}
+.bar-gain.is-pop { animation: gain-pop 600ms ease-out; }
+@keyframes gain-pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
 
-.skip-button { flex: none; }
+/* いま当てると何点。濃い字（--ink）。狭い画面では 2 行に折り返してよい */
+.bar-now {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.bar-now-label { font-weight: 400; margin-right: 4px; }
+.bar-now .num { font-size: 1.05rem; }
+
+.skip-button { flex: none; padding: 0 12px; }
+
+/* 畳んだ形: リングと点と「候補を出す」だけの細い帯（「わからない」も隠す） */
+.play-bar.is-collapsed .skip-button { display: none; }
 
 /* 四択。2×2 の格子。色は付けず、面は薄い */
 .choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1182,34 +1202,53 @@ body {
 }
 .choice.is-wrong-pick .choice-mark { color: var(--wrong); }
 
-/* 狭い画面では字とリングを小さくして、バーを画面の 40% 以内に収める（四択の高さ 52px は保つ） */
+/* 数字キーの案内は、マウスの端末だけ（UX 改善リスト 15） */
+.key-hint { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .key-hint {
+    display: block;
+    margin: 6px 0 0;
+    font-size: 0.74rem;
+    color: var(--muted);
+    text-align: right;
+  }
+}
+
+/* 狭い画面では字を小さくして、バーを画面の 40% 以内に収める（四択の高さ 52px は保つ） */
 @media (max-width: 360px), (max-height: 600px) {
-  .ring { width: 52px; height: 52px; }
-  .ring-now { font-size: 0.94rem; }
+  .bar-total-num { font-size: 1.4rem; }
+  .bar-now { font-size: 0.78rem; }
   .choice-name { font-size: 0.88rem; }
 }
 
-/* 背の低い画面では、見出しの下の「開いた枠」の行を見た目から外す（同じ文が下の固定バーにある）。
-   読み上げには残す（バーの写しは aria-hidden）。経歴のカードが「次のヒント」の上に収まるようにするため */
-@media (max-height: 640px) {
-  .box-status {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-  .cards { padding-top: 6px; }
+/* 横向きのスマートフォンなど、背が低くて幅のある画面では、四択を 1 行に並べてバーを低くする */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 959px) {
+  .choices { grid-template-columns: repeat(4, 1fr); }
 }
 
-/* 横向きのスマートフォンなど、背が低くて幅のある画面では、四択を 1 行に並べてバーを低くする */
-@media (max-height: 500px) and (min-width: 560px) {
-  .choices { grid-template-columns: repeat(4, 1fr); }
+/* PC（幅 960px 以上）: 経歴を左、固定バーを右の列に置く（UX 改善リスト 1・14）。
+   条件は career-quiz.js の WIDE_QUERY と合わせる。つまみは出さない（四択はいつも見える） */
+@media (min-width: 960px) {
+  body.is-playing .quiz {
+    max-width: 1000px;
+    padding-right: calc(16px + 360px + 24px);
+  }
+  .play-bar {
+    top: 96px;
+    bottom: auto;
+    left: auto;
+    right: max(16px, calc((100vw - 1000px) / 2 + 16px));
+    width: 360px;
+    max-height: calc(100vh - 112px);
+    margin: 0;
+    padding: 16px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    overflow-y: auto;
+  }
+  .bar-toggle { display: none; }
+  .play-bar .choices-area[hidden] { display: block; }
+  .choices { grid-template-columns: 1fr; }
 }
 
 /* ---------------- 紫の板（最後の問のあと） ---------------- */
@@ -1300,35 +1339,105 @@ body {
 }
 
 .result-row {
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  grid-template-areas:
-    "no mark name points"
-    "no mark text points";
-  column-gap: 10px;
-  align-items: center;
-  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-row);
   background: var(--card);
 }
 
-/* 「10 問」でも印と名前の位置がそろうよう、幅を 2 桁ぶん取る */
-.result-no { grid-area: no; min-width: 3.2em; color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* 印は SVG（20px）。正解は --mark-correct の塗りの丸、不正解とスキップは --wrong の ×（線 3、丸い端） */
+/* 行は折りたたみ。開くと答えの選手の経歴（不正解なら選んだ選手も）が出る（UX 改善リスト 13） */
+.result-fold { margin: 0; }
+.result-summary {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto 16px;
+  grid-template-areas:
+    "no mark name points open"
+    "no mark text points open";
+  column-gap: 10px;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  border-radius: var(--radius-row);
+  cursor: pointer;
+  list-style: none;
+}
+.result-summary::-webkit-details-marker { display: none; }
+/* 開く印（下向きの山。開いたら上向き） */
+.result-summary::after {
+  content: "";
+  grid-area: open;
+  justify-self: end;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+}
+.result-fold[open] > .result-summary::after { transform: translateY(2px) rotate(-135deg); }
+.result-summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.result-fold[open] > .result-summary { border-bottom: 1px solid var(--line); border-radius: var(--radius-row) var(--radius-row) 0 0; }
+.result-detail {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+/* 「Q10」でも印と名前の位置がそろうよう、幅を 3 字ぶん取る */
+.result-no { grid-area: no; min-width: 2.4em; color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 印は SVG（20px）。正解は --mark-correct の塗りの丸、不正解とわからないは --wrong の ×（線 3、丸い端） */
 .result-mark { grid-area: mark; display: block; width: 20px; height: 20px; flex: none; }
 .result-mark circle { fill: var(--mark-correct); }
 .result-mark path { fill: none; stroke: var(--wrong); stroke-width: 3; stroke-linecap: round; }
 .result-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; font-size: 0.96rem; font-weight: 700; line-height: 1.5; }
-/* 「正解（1 枠目）」などの文は色を付けず --ink の太字。正誤は印の形で分かる（2026-12-06） */
+/* 「正解（1枠目）」などの文は色を付けず --ink の太字。正誤は印の形で分かる */
 .result-text { grid-area: text; font-size: 0.84rem; color: var(--ink); font-weight: 700; }
-.result-points { grid-area: points; text-align: right; font-size: 0.78rem; white-space: nowrap; }
+.result-points { grid-area: points; text-align: right; font-size: 0.84rem; white-space: nowrap; }
+
+/* 称号（UX 改善リスト 13）。点の帯ごとの呼び名 */
+.result-rank {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 1.1rem;
+}
+.result-rank:empty { display: none; }
+.result-rank-label {
+  margin-right: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* 同じ設定でもう一度 / 設定を変える（UX 改善リスト 8） */
+.again-buttons {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 28px;
+}
+@media (min-width: 560px) {
+  .again-buttons { grid-template-columns: 1fr 1fr; }
+}
+
+.result-hint {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.result .wiki-note { margin-top: 10px; }
 
 
 .share-label {
   display: block;
-  margin: 16px 0 6px;
+  margin: 16px 0 2px;
   font-size: 0.84rem;
+  color: var(--muted);
+}
+
+/* シェア文には名前が入らず、画像には入ることの一言（UX 改善リスト 17） */
+.share-note {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -1360,7 +1469,6 @@ body {
 
 .share-status:empty { display: none; }
 
-.again-row { margin: 28px 0 0; }
 
 /* ---------------- 結果の画像のモーダル ---------------- */
 
@@ -1412,14 +1520,15 @@ body {
 /* OS の設定を CSS で見る。入口の動きオフのトグルのボタンは置かない。
    ネビュラが読む index-motion.js が、入口で選んだ動きの設定を <html data-motion> に入れるので、
    data-motion="off" でも同じものを止める（Timeline と同じ）。このページは設定を書かない。
-   カルーセルのスムーズなスクロールと紫の板は career-quiz.js が見る */
+   経歴の行へのスクロールと点の数え上げ、紫の板は career-quiz.js が見る */
 :root[data-motion="off"] .bg-blob,
 :root[data-motion="off"] .is-entering,
-:root[data-motion="off"] .card.is-new .card-text,
+:root[data-motion="off"] .row.is-new .row-text,
+:root[data-motion="off"] .bar-gain.is-pop,
 :root[data-motion="off"] .ring-now.is-in { animation: none; }
-:root[data-motion="off"] .ring-old { display: none; }
 :root[data-motion="off"] .ring-arc,
-:root[data-motion="off"] .hint-button,
+:root[data-motion="off"] .row-open,
+:root[data-motion="off"] .bar-toggle-icon,
 :root[data-motion="off"] .btn,
 :root[data-motion="off"] .choice,
 :root[data-motion="off"] .curtain-half { transition: none; }
@@ -1428,11 +1537,12 @@ body {
   .bg-blob,
   .mate-eye { animation: none; }
   .is-entering,
-  .card.is-new .card-text,
+  .row.is-new .row-text,
+  .bar-gain.is-pop,
   .ring-now.is-in { animation: none; }
-  .ring-old { display: none; }
   .ring-arc,
-  .hint-button,
+  .row-open,
+  .bar-toggle-icon,
   .btn,
   .choice,
   .curtain-half { transition: none; }

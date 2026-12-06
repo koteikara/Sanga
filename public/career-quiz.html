@@ -8,16 +8,16 @@
 <!-- 入口に載せるまでは検索に出さない。canonical・OGP も、入口に載せる PR で足す（docs/career-quiz.md） -->
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23EEF0F8' width='100' height='100' rx='22'/><rect fill='%23FFFFFF' x='14' y='20' width='72' height='60' rx='12'/><rect fill='%230E7490' x='26' y='34' width='26' height='8' rx='4'/><rect fill='%231B1F3B' x='26' y='50' width='48' height='9' rx='4'/><rect fill='%23DDE1EE' x='26' y='65' width='34' height='6' rx='3'/></svg>">
-<link rel="stylesheet" href="assets/career-quiz.css?v=aff5b191">
+<link rel="stylesheet" href="assets/career-quiz.css?v=2898977d">
 <link rel="stylesheet" href="assets/topbar.css?v=2875c312">
 <link rel="preload" href="data/career-quiz.json?v=7b6bc336" as="fetch" crossorigin="anonymous">
 <script src="assets/analytics.js?v=1c3ec795" defer></script>
 <!-- クイズの計測（本番のホストのときだけ送る。privacy.html「1-2」）。読んでよいのはこのページだけ -->
 <script src="assets/quiz-events.js?v=d6cad09b" defer></script>
-<script src="assets/career-quiz-core.js?v=ba167c86" defer></script>
+<script src="assets/career-quiz-core.js?v=97c37227" defer></script>
 <!-- 結果の画像を描く（ブラウザの中だけ。どこへも送らない）。読んでよいのはこのページだけ -->
-<script src="assets/career-quiz-share-image.js?v=5d9bae83" defer></script>
-<script src="assets/career-quiz.js?v=d34c0ecc" defer></script>
+<script src="assets/career-quiz-share-image.js?v=0f292e8d" defer></script>
+<script src="assets/career-quiz.js?v=36bc9d2a" defer></script>
 </head>
 <body>
 
@@ -41,7 +41,7 @@
 </header>
 
 <!-- 画面は「設定」「出題」「結果」の3つ。1ページの中で hidden を切り替える（URL のクエリやハッシュは使わない）。
-     見た目は docs/design/career-sanga-DESIGN.md（白いカードの横並び）。出題の面は白いカードで包まず、紫の地の上に置く。
+     見た目は docs/design/career-sanga-DESIGN.md。出題の面は白いカードで包まず、紫の地の上に経歴の一覧を置く。
      名前（Career Path SANGA、2026-12-05 決定）を変えるときは title・h1・副題・description と、docs/career-quiz.md「名前を変えるときに触る場所」。
      お問い合わせのリンク（data-site-link）の href は tools/build-seo.mjs が tools/site-links.json から書く。手で書かない。 -->
 <main class="quiz" id="main">
@@ -53,57 +53,56 @@
 
 <noscript><p class="noscript">このクイズは JavaScript が必要です。</p></noscript>
 
-<!-- 1. 設定 -->
+<!-- 1. 設定。上から、遊び方の 3 行 → いまの設定ではじめる → ヒント → 対象 → はじめる → データについて → 掲載選手の一覧
+     （2026-12-06。UX 改善リスト 7・23。それまでは長い導入文とデータの注記のあとに選択肢があった） -->
 <section class="sheet setup" id="setup" aria-labelledby="setup-title" aria-busy="true">
-  <h2 class="sheet-title" id="setup-title" tabindex="-1">設定</h2>
-  <p class="lead">小学・中学・高校・大学（「プロも含む」では在籍したクラブも）の経歴を古い順に 1 枠ずつ開いて、京都サンガF.C. に在籍した選手を 4 人の候補から当てます。1 回 10 問。少ない枠で当てるほど点が高く、1 問 最大10 点です。</p>
-  <!-- データの考え方・訂正・計測の案内。導入文のすぐ下（2026-12-06。それまではカードの下） -->
-  <div class="setup-notes">
-    <p>公表されている事実を人手で整理しています。誤りがあるかもしれません。公式の文章や写真は使っていません。</p>
-    <p>削除・訂正はこちら: <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a></p>
-    <p>回答の集計について: <a href="privacy.html#quiz-events">プライバシーポリシー</a></p>
+  <h2 class="sheet-title" id="setup-title" tabindex="-1">遊び方</h2>
+  <!-- 3 行の数（1問最大10点・1回10問）は CareerQuizCore の MAX_POINTS・MAX_QUESTIONS と合わせる（tools/check-career-quiz-core.mjs が確かめる） -->
+  <ol class="how-to">
+    <li>選手の経歴が古い順に1枠ずつ開きます。開いた枠がヒントです</li>
+    <li>4人の候補から、京都サンガF.C.に在籍した選手を当てます</li>
+    <li>少ない枠で当てるほど高得点（1問最大10点、1回10問）</li>
+  </ol>
+
+  <!-- いまの設定のまま、すぐ始める（下の「はじめる」と同じフォームを送る） -->
+  <div class="quick-start">
+    <p class="quick-setting" id="quick-setting"></p>
+    <button type="submit" form="setup-form" class="btn btn-primary btn-wide" id="quick-start" aria-describedby="quick-setting" disabled>この設定ではじめる</button>
   </div>
 
   <form class="setup-form" id="setup-form" novalidate>
+    <!-- 並びはプロのみ・学生時代のみ・学生時代＋プロ。呼び名と一言は CareerQuizCore.LABELS.mode / modeNote と合わせる -->
     <fieldset class="field">
-      <legend>ヒント</legend>
-      <div class="options">
-        <label class="option"><input type="radio" name="mode" value="school" checked><span class="option-label">学生時代のみ</span></label>
-        <label class="option"><input type="radio" name="mode" value="pro"><span class="option-label">プロも含む</span></label>
+      <legend>ヒント（何が枠になるか）</legend>
+      <div class="mode-set">
+        <label class="mode-card"><input type="radio" name="mode" value="proOnly"><span class="mode-text"><span class="mode-title">プロのみ</span><span class="mode-note">在籍したクラブが枠になります</span></span></label>
+        <label class="mode-card"><input type="radio" name="mode" value="school" checked><span class="mode-text"><span class="mode-title">学生時代のみ</span><span class="mode-note">小学〜大学の学校が枠になります</span></span></label>
+        <label class="mode-card"><input type="radio" name="mode" value="pro"><span class="mode-text"><span class="mode-title">学生時代＋プロ</span><span class="mode-note">学校のあとに、在籍したクラブが続きます</span></span></label>
       </div>
     </fieldset>
 
+    <!-- 対象の選択肢は career-quiz.js が CareerQuizCore.targetOptions() から作る（人数つき。四択が作れない対象は選べない） -->
     <fieldset class="field">
-      <legend>対象</legend>
-      <div class="options">
-        <label class="option"><input type="radio" name="target" value="current"><span class="option-label">2026/2027シーズンのチーム</span></label>
-        <label class="option"><input type="radio" name="target" value="ob"><span class="option-label">OB</span></label>
-        <label class="option"><input type="radio" name="target" value="all" checked><span class="option-label">全員</span></label>
-      </div>
+      <legend>対象（京都に在籍した年代）</legend>
+      <div class="targets" id="target-options"></div>
+      <p class="field-note">年代は、京都に在籍した年が1年でも重なれば入ります。</p>
     </fieldset>
-
-    <!-- 難易度の選択肢は career-quiz.js が CareerQuizCore.difficultyOptions() から作る（2026/2027シーズンのチームでは出さない） -->
-    <fieldset class="field" id="difficulty-field">
-      <legend>難易度</legend>
-      <div class="options options-stack" id="difficulty-options"></div>
-      <!-- 難易度の決め方。数は CareerQuizCore の tierOf と合わせる（tools/check-career-quiz-core.mjs が文と規則を突き合わせる） -->
-      <details class="fold difficulty-help" id="difficulty-help">
-        <summary>難易度の決め方</summary>
-        <p>難易度は、その選手の学生時代の経歴（小学・中学・高校・大学）が、いくつわかっているかで決めています。多いほど手がかりが多く、「やさしい」です。選手の知名度や実績では決めていません。</p>
-        <ul>
-          <li>学生時代のみ: 3 つ以上＝やさしい、2 つ＝ふつう（「むずかしい」はありません）</li>
-          <li>プロも含む: 3 つ以上＝やさしい、1〜2 つ＝ふつう、0（プロの経歴だけ）＝むずかしい</li>
-          <li>指定なし（混ぜる）: 区別せず、全部から出します</li>
-        </ul>
-      </details>
-    </fieldset>
-    <p class="field-note" id="difficulty-none" hidden>2026/2027シーズンのチームは難易度を選びません。出題できる選手から、まとめて出します。</p>
 
     <p class="pool" id="pool-info" aria-live="polite"></p>
     <p class="setup-status" id="setup-status" role="status">選手のデータを読み込んでいます…</p>
 
     <button type="submit" class="btn btn-primary btn-wide btn-start" id="start-button" disabled>はじめる</button>
   </form>
+
+  <!-- データの考え方・訂正・計測の案内（2026-12-06 に折りたたみへ。UX 改善リスト 7） -->
+  <details class="fold setup-notes">
+    <summary>データについて</summary>
+    <p>公表されている事実を人手で整理しています。誤りがあるかもしれません。公式の文章や写真は使っていません。</p>
+    <p>経歴の一部は Wikipedia のみ（未確認）です。答え合わせで「＊」を付けます。</p>
+    <p>経歴の段（小学・中学・高校・大学）が抜けているのは、記録が見つからなかった段です。通っていなかったとは限りません。</p>
+    <p>削除・訂正はこちら: <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a></p>
+    <p>回答の集計について: <a href="privacy.html#quiz-events">プライバシーポリシー</a></p>
+  </details>
 
   <!-- 掲載選手の一覧。career-quiz.js がデータを読んでから作る（名前だけ。textContent で入れる）。設定の面にだけ置く -->
   <details class="fold player-list" id="player-list" hidden>
@@ -113,34 +112,26 @@
 
 </section>
 
-<!-- 2. 出題。見出し → 開いた枠の状態 → タブ → カルーセル → 答え合わせ。四択と点数は下の固定バー（#play-bar） -->
+<!-- 2. 出題。見出し → 経歴の縦の一覧（次に開く行はボタン）→ 答え合わせ。四択と点数は固定バー（#play-bar）。
+     PC（幅 960px 以上）では、経歴を左、固定バーを右の列に置く（2026-12-06。UX 改善リスト 1・14） -->
 <section class="play" id="play" aria-labelledby="question-title" hidden>
   <div class="play-head">
     <h2 class="screen-title" id="question-title" tabindex="-1">この経歴の選手は？</h2>
     <p class="setting-line" id="play-setting"></p>
   </div>
 
-  <p class="box-status" id="box-status"></p>
+  <!-- 「開いた枠2/14。いま当てると8点」。読み上げ用の 1 か所（見た目の点は固定バーだけに出す） -->
+  <p class="visually-hidden" id="box-status"></p>
 
-  <!-- 全部の枠のラベルだけ（閉じた枠のクラブ名・学校名は出さない）。押すとその枠が中央へ動く。開く操作ではない -->
-  <div class="tabs-wrap" id="tabs-wrap">
-    <ol class="tabs" id="tabs" aria-label="枠の一覧"></ol>
-  </div>
+  <!-- 経歴の縦の一覧。古い順に 1 枠 1 行。閉じた枠の中身は DOM に出さない -->
+  <ol class="career" id="career" aria-label="経歴（古い順）"></ol>
 
-  <!-- 経歴のカルーセル。古い順。← → で 1 枚ずつ動く -->
-  <div class="cards-wrap">
-    <ol class="cards" id="cards" tabindex="0" aria-label="経歴（古い順）"></ol>
-  </div>
-
-  <p class="hints-done" id="hints-done" tabindex="-1" hidden>ヒントはすべて開きました</p>
-
-  <!-- 答え合わせ。答えるかスキップするまで隠す -->
+  <!-- 答え合わせ。答えるか「わからない」を押すまで隠す -->
   <div class="sheet answer" id="answer" hidden>
     <h3 class="answer-title" id="answer-title" tabindex="-1"></h3>
-    <p class="answer-points">この問 <span class="num" id="answer-points">0</span> 点</p>
-    <p class="answer-name">答え: <strong id="answer-name"></strong><span id="answer-position"></span></p>
-    <!-- 答えた時点で開いていた枠に「Wikipedia のみ」があるときだけ出す。出題中は出さない -->
-    <p class="wiki-note" id="wiki-note" hidden>一部の経歴は Wikipedia のみ（未確認）です。誤りに気づいたら、<a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">訂正フォーム<span class="visually-hidden">（新しいタブで開きます）</span></a>からお知らせください。</p>
+    <p class="answer-points">この問<span class="num" id="answer-points">0</span>点</p>
+    <div class="answer-people" id="answer-people"></div>
+    <p class="wiki-mark-note" id="wiki-mark-note" hidden>＊ は Wikipedia のみ（未確認）の経歴です。</p>
     <button type="button" class="btn btn-primary btn-wide" id="next-question">次の問題へ</button>
   </div>
 
@@ -155,17 +146,29 @@
   <!-- 弧は「得点 ÷ 満点」。満点は問数 × 10（10 人未満の設定では 100 より小さい） -->
   <div class="result-ring">
     <svg viewBox="0 0 144 144" aria-hidden="true" focusable="false"><circle class="ring-track" cx="72" cy="72" r="66"/><circle class="ring-arc" id="result-arc" cx="72" cy="72" r="66" stroke-dasharray="0 415"/></svg>
-    <p class="result-score"><span><span class="num num-big" id="result-score">0</span> 点</span><span class="result-max">/ <span class="num" id="result-max">100</span> 点</span></p>
+    <p class="result-score"><span><span class="num num-big" id="result-score">0</span>点</span><span class="result-max">/ <span class="num" id="result-max">100</span>点</span></p>
   </div>
   <p class="result-correct" id="result-correct"></p>
+  <!-- 点数の帯ごとの称号（CareerQuizCore.RANKS。UX 改善リスト 13） -->
+  <p class="result-rank" id="result-rank"></p>
+
+  <!-- 同じ設定でもう一度（目立つ）と、設定を変える（UX 改善リスト 8） -->
+  <div class="again-buttons">
+    <button type="button" class="btn btn-primary btn-wide" id="again-same">同じ設定でもう一度</button>
+    <button type="button" class="btn btn-wide" id="again-setup">設定を変える</button>
+  </div>
 
   <h3 class="sub-title">各問の結果</h3>
+  <p class="result-hint">行を開くと、その選手の経歴が見られます。</p>
   <ol class="result-rows" id="result-rows"></ol>
+  <!-- 答え合わせで見せた経歴に Wikipedia のみの枠があったときだけ、1 回だけ出す（UX 改善リスト 12） -->
+  <p class="wiki-note" id="wiki-note" hidden>＊ は Wikipedia のみ（未確認）の経歴です。誤りに気づいたら、<a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">訂正フォーム<span class="visually-hidden">（新しいタブで開きます）</span></a>からお知らせください。</p>
 
   <h3 class="sub-title">シェア</h3>
   <button type="button" class="btn btn-primary btn-wide" id="share-image-open">結果を画像でシェア</button>
-  <label class="share-label" for="share-text">シェアする文（選手の名前は入りません）</label>
-  <textarea class="share-text" id="share-text" rows="7" readonly></textarea>
+  <label class="share-label" for="share-text">シェアする文</label>
+  <p class="share-note" id="share-note">シェア文には選手の名前は入りません。画像には入ります。</p>
+  <textarea class="share-text" id="share-text" rows="7" readonly aria-describedby="share-note"></textarea>
   <div class="share-buttons">
     <button type="button" class="btn" id="share-copy">コピー</button>
     <a class="btn" id="share-x" href="#" target="_blank" rel="noopener noreferrer">X に投稿<span class="visually-hidden">（新しいタブで開きます）</span></a>
@@ -174,45 +177,36 @@
   </div>
   <p class="share-status" id="share-status" role="status"></p>
 
-  <p class="again-row"><button type="button" class="btn" id="again-button">もう一度遊ぶ</button></p>
   <p class="visually-hidden" id="result-live" aria-live="polite"></p>
 </section>
 
 </main>
 
-<!-- 「次のヒント」。PC（マウスで幅 640px 以上）では全部出して 1 回で開く。そのほかは右端に半分隠し、
-     1 回目で全部出て（点は下がらない）、2 回目で開く。3 秒で引っ込む。どちらにするかは career-quiz.js が data-mode で決める -->
-<div class="hint-dock" id="hint-dock" hidden>
-  <button type="button" class="hint-button" id="next-hint" aria-label="次のヒント" aria-expanded="false" data-mode="tap" data-state="tucked">
-    <span class="hint-icon-wrap" aria-hidden="true">
-      <svg class="hint-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2V17h5v-.5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3.5z"/><path d="M9.5 20h5"/><path d="M10.5 22.5h3"/></svg>
-      <span class="hint-short">ヒント</span>
-    </span>
-    <span class="hint-main" aria-hidden="true">次のヒント</span>
-  </button>
-</div>
-
-<!-- 下の固定バー。リング・合計点・いま当てると何点・スキップ・四択（2×2）。出題の間だけ出す -->
+<!-- 固定バー。上の段（リング・合計点・いま当てると何点・わからない）と四択（2×2）。出題の間だけ出す。
+     スマホでは四択の欄を畳める（初期は開いたまま。次の問で開き直す。UX 改善リスト 9）。PC（幅 960px 以上）では右の列 -->
 <div class="play-bar" id="play-bar" hidden>
+  <button type="button" class="bar-toggle" id="choices-toggle" aria-expanded="true" aria-controls="choices-area">
+    <svg class="bar-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 6 L8 10 L12 6"/></svg>
+    <span class="bar-toggle-text" id="choices-toggle-text">候補を隠す</span>
+  </button>
   <div class="bar-top">
-    <div class="ring" id="progress-ring" role="progressbar" aria-label="問題の進み具合" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-valuetext="10問中1問目">
-      <svg viewBox="0 0 60 60" aria-hidden="true" focusable="false"><circle class="ring-track" cx="30" cy="30" r="27"/><circle class="ring-arc" id="progress-arc" cx="30" cy="30" r="27" stroke-dasharray="0 170"/></svg>
+    <div class="ring" id="progress-ring" role="progressbar" aria-label="問題の進み具合" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" aria-valuetext="10問中1問目">
+      <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle class="ring-track" cx="20" cy="20" r="17"/><circle class="ring-arc" id="progress-arc" cx="20" cy="20" r="17" stroke-dasharray="0 107"/></svg>
       <span class="ring-text" aria-hidden="true"><span class="ring-now num" id="progress-number">1</span><span class="ring-total num">/<span id="progress-total">10</span></span></span>
     </div>
-    <div class="bar-score">
-      <p class="bar-total">合計 <span class="num" id="progress-score">0</span> 点</p>
-      <!-- #box-status と同じ文。二重に読まれないよう、こちらは読み上げから外す -->
-      <p class="bar-status" id="bar-status" aria-hidden="true"></p>
-    </div>
-    <button type="button" class="btn skip-button" id="skip-button">スキップ</button>
+    <p class="bar-total"><span class="visually-hidden">合計 </span><span class="num bar-total-num" id="progress-score">0</span><span class="bar-total-unit">点</span><span class="bar-gain num" id="progress-gain" aria-hidden="true" hidden></span></p>
+    <!-- #box-status と同じ点。二重に読まれないよう、こちらは読み上げから外す -->
+    <p class="bar-now" id="bar-now" aria-hidden="true"></p>
+    <button type="button" class="btn skip-button" id="skip-button" aria-label="わからない（答えを見る）">わからない</button>
   </div>
-  <h3 class="visually-hidden" id="choices-title">候補</h3>
-  <ol class="choices" id="choices" aria-labelledby="choices-title"></ol>
+  <div class="choices-area" id="choices-area">
+    <h3 class="visually-hidden" id="choices-title">候補</h3>
+    <ol class="choices" id="choices" aria-labelledby="choices-title"></ol>
+    <p class="key-hint" aria-hidden="true">数字キー 1〜4 でも答えられます</p>
+  </div>
 </div>
 
-<!-- フッターは main の外（2026-12-06）。下の余白に固定バーの高さを足し、出題中もバーの上に見える。
-     DOM では「次のヒント」と固定バーのあとに置く（Tab と読み上げの順が、問 → ヒント → スキップ → 四択 → フッターになる。
-     ヒントとバーは position: fixed なので、見た目の位置は変わらない） -->
+<!-- フッターは main の外。設定と結果の面だけで出す（出題中は隠す。UX 改善リスト 2） -->
 <footer class="page-foot">
   <p class="foot-links"><a href="index.html">SANGA TOOLBOX のトップへ</a> ／ <a data-site-link="contact-form" href="https://forms.gle/JpJCe63qwq51z9qH7" target="_blank" rel="noopener noreferrer">お問い合わせ（Google フォーム）<span class="visually-hidden">（新しいタブで開きます）</span></a> ／ <a href="privacy.html">プライバシーポリシー</a></p>
 </footer>
