@@ -11,7 +11,7 @@ Cloudflare Workers Analytics Engine に数える仕組みの現行仕様です�
 | --- | --- |
 | 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（初回は 2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」）。2026-12-06 に値の候補へヒント `proOnly` と対象の年代 `era1994`〜`era2025` を足し、同じ日の 11:47 JST に GitHub Actions から出した（`docs/workers.md`「GitHub Actions からの最初のデプロイ」）。2026-12-06 からは、`workers/quiz-events/` を変える PR のマージで出る |
 | データセット `sanga_quiz_events` | ある（Kou がダッシュボードで Analytics Engine を有効にし、「Create Dataset」で作った）。入っているのは確かめの1行だけ（2026-12-05 20:47:27 JST、`runId` 10000）。本物の回答は0件 |
-| 送信ヘルパー `public/assets/quiz-events.js` | ある。読むのはクイズのページ `career-quiz.html`（Career Path SANGA）だけ。本番に出るのはサイトのデプロイのあとで、それまで本物の送信は無い |
+| 送信ヘルパー `public/assets/quiz-events.js` | ある。読むのはクイズのページ `career-quiz.html`（Career Path SANGA）だけ。2026-12-06 14:26 JST にサイトを本番へデプロイしたので、本番のホストから本物の送信が始まった |
 | `quiz_answered` / `quiz_share_clicked`（v1） | クイズのページ（Q3）が呼ぶ。答えたとき・「わからない」を押したとき（`result` は `skip`）に `quiz_answered`（2026-12-06 にクイズの難易度をなくしたので、`difficulty` は送らない）、結果画面の X・LINE・端末の共有・コピーで `quiz_share_clicked`。結果の画像のモーダル（2026-12-05）は、新しい種類を足さずに `native`（`navigator.share` で画像を渡したとき）と `x`（PC で画像を保存して X を開いたとき）を送る。画像のダウンロードとモーダルを開くだけでは送らない |
 | `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から。2026-12-06 からのクイズの設定（ヒント `proOnly`、対象の年代）は、受け口とヘルパーの値の候補に足した（2026-12-06）。本番の Worker も受ける（2026-12-06 11:47 JST のデプロイから。下の「v2」） |
 | プライバシーポリシー | `public/privacy.html`「1-2. クイズの回答の集計」と、表の「Cloudflare（Workers Analytics Engine）」の行。クイズのページ（Q3）で「準備中」の一文を外し、クイズの名前（Career Path SANGA）とページ（`career-quiz.html`）を書いた。結果の画像はブラウザの中で作り、どこへも送らないことを「1-2」の最後の 1 文に書いた（2026-12-05。画像は計測でもない）。2026-12-06 に、送らなくなった「難易度」を記録する項目から外し、「スキップ」を「わからない」にした。最終更新日はデプロイする日に直す |
