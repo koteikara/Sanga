@@ -13,7 +13,7 @@
 | アウェイ遠征ガイド | `public/away.html` | `public/assets/away.css`、`public/assets/topbar.css`、`public/assets/away-guide.js` | `public/data/away-guide.json`、`public/data/hotels/*.json`、`public/data/affiliates.json` |
 | ホーム観戦ガイド | `public/home.html`（英語版 `public/home-en.html`、韓国語版 `public/home-ko.html`） | `public/assets/away.css`（共有）、`public/assets/home.css`、`public/assets/topbar.css`、`public/assets/home-guide.js` | `public/data/home-guide.json`（手入力の案内）、`home-guide.{en,ko}.json`（訳の重ね書き）、`matches.json`、`hotel-index.json`、`public/data/hotels/*.json`、`affiliates.json` |
 | 入口ページ | `public/index.html` | `public/assets/index.css`、`index-page.js`、`index-nebula.js`、`index-motion.js` | `public/data/tools.json`（13件。現役8、サポーター仲間のツール＝外部サイト3、過去2。2026-12-06時点） |
-| Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`dm-serif-display-latin.woff2`（題。Timeline と共有）、`index-nebula.js`（背景） | `public/data/career-quiz.json`（314人）。入口・sitemap には載せず `noindex`（2026-12-05作成。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
+| Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`dm-serif-display-latin.woff2`（題。Timeline と共有）、`index-nebula.js`（背景） | `public/data/career-quiz.json`（315人）。入口ページのカード・sitemap・OGP に載せている（2026-12-05作成。2026-12-06 に入口に載せ、`noindex` を外した。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
 | プライバシーポリシー | `public/privacy.html` | `public/assets/privacy.css`、`public/assets/topbar.css` | なし（文面はHTMLに直接書く。お問い合わせ（Google フォーム）のリンク先は `tools/site-links.json` から生成。入口ページの ABOUT とフッターからリンクし、カードにはしない。2026-12-05作成。`docs/site-index.md`「お問い合わせとプライバシーポリシー」） |
 
 ## ディレクトリ
@@ -85,7 +85,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | --- | --- | --- |
 | 日程 | `public/data/matches.json` | 53件。IDはLocalStorage状態と関係する |
 | 選手 | `public/data/players.json` | 44件（マスコット2件を含む。2026-12-06時点） |
-| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 314人（2026/2027シーズンのチーム43、OB271。全員に国籍と京都での在籍年度（最初と最後）あり。データの基準日 2026-12-06）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
+| Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 315人（2026/2027シーズンのチーム44、OB271。全員に国籍と京都での在籍年度（最初と最後）あり。データの基準日 2026-12-06）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |

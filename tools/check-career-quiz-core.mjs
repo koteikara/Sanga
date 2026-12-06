@@ -1566,10 +1566,10 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
   // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、どれにも出ない 21 人を調べ直し、学生時代＋プロの条件をゆるめた
-  // 314 人のデータ。どれにも出ない人はいなくなった）。データを差し替えたら両方を直す
+  // 315 人のデータ。どれにも出ない人はいなくなった。加入内定のデューフエマニエル凛太朗を足した）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 314, listed: 314, now: 43, ob: 271, neither: 0 }
+    { all: 315, listed: 315, now: 44, ob: 271, neither: 0 }
   );
   // プロのみで出せる人は eligible.pro、eligible.pro の人は学生時代＋プロ（eligible.schoolAndPro）でも出せる（一覧の条件は変わらない）
   for (const player of data.players) {
@@ -1629,13 +1629,13 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
   assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解と「わからない」の × の形");
 });
 
-// 実データの 30 通りの人数（2026-12-06、314 人のデータ。どれにも出ない 21 人の調べ直しと、学生時代＋プロの条件をゆるめたあと。
+// 実データの 30 通りの人数（2026-12-06、315 人のデータ。どれにも出ない 21 人の調べ直しと、学生時代＋プロの条件をゆるめたあと。
 // 在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
 // 2026/2027シーズンのチームと全員は、データの検査の件数（EXPECTED.eligible）からも数え直す。
 const REAL_POOLS = {
-  school: { current: 33, era1994: 12, era1995: 46, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 43, all: 210 },
+  school: { current: 34, era1994: 12, era1995: 46, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 44, all: 211 },
   proOnly: { current: 34, era1994: 19, era1995: 72, era2000: 53, era2005: 60, era2010: 59, era2015: 63, era2020: 74, era2025: 47, all: 294 },
-  pro: { current: 43, era1994: 23, era1995: 81, era2000: 56, era2005: 61, era2010: 60, era2015: 65, era2020: 76, era2025: 56, all: 314 },
+  pro: { current: 44, era1994: 23, era1995: 81, era2000: 56, era2005: 61, era2010: 60, era2015: 65, era2020: 76, era2025: 57, all: 315 },
 };
 
 test("実データ: 30 通りの設定の人数。どれも 10 人以上で遊べる。2026/2027シーズンのチームと全員は検査の件数と合う", () => {
