@@ -1211,7 +1211,7 @@ test("シェア文: 形は決まった 7 行（タイトル、副題と問数、
   assert.equal(
     text,
     [
-      "【Career Path SANGA】",
+      "＼ Career Path SANGA ／",
       "サンガ選手の経歴クイズ 10問チャレンジ",
       "🏆 73点 / 100点",
       "🟣🟣❌🟣🟣🟣❌🟣🟣🟣（8/10）",
@@ -1225,7 +1225,7 @@ test("シェア文: 形は決まった 7 行（タイトル、副題と問数、
 
 test("シェア文: 問数が 10 未満ならその数で、満点も問数 × 10。「わからない」は ❌。5 行目は画面の設定の呼び名と同じ", () => {
   const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current" }).split("\n");
-  assert.equal(nine[0], "【Career Path SANGA】");
+  assert.equal(nine[0], "＼ Career Path SANGA ／");
   assert.equal(nine[1], "サンガ選手の経歴クイズ 9問チャレンジ");
   assert.equal(nine[2], "🏆 61点 / 90点");
   assert.equal(nine[3], "🟣🟣❌🟣❌🟣🟣🟣🟣（7/9）");
@@ -1277,7 +1277,7 @@ test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
   assert.equal(result.total, 10);
   const text = core.shareText(result, setting);
   const lines = text.split("\n");
-  assert.equal(lines[0], "【Career Path SANGA】");
+  assert.equal(lines[0], "＼ Career Path SANGA ／");
   assert.equal(lines[1], "サンガ選手の経歴クイズ 10問チャレンジ");
   assert.equal(lines[2], `🏆 ${result.score}点 / 100点`);
   assert.equal(lines[3], "🟣".repeat(10) + "（10/10）");
