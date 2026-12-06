@@ -30,7 +30,8 @@ const rejects = (raw) => assert.equal(parseEvent(raw, config), null, JSON.string
 const BLOB_VOCABULARY = new Set([
   'quiz_answered', 'quiz_share_clicked', 'quiz_finished', 'career-quiz', 'v1', 'v2', '',
   'correct', 'incorrect', 'skip', 'easy', 'normal', 'hard', 'mixed',
-  'x', 'line', 'copy', 'native', 'school', 'pro', 'current', 'ob', 'all',
+  'x', 'line', 'copy', 'native', 'school', 'pro', 'proOnly', 'current', 'ob', 'all',
+  'era1994', 'era1995', 'era2000', 'era2005', 'era2010', 'era2015', 'era2020', 'era2025',
 ]);
 function assertNoPersonalColumns(point) {
   assert.deepEqual(Object.keys(point).sort(), ['blobs', 'doubles', 'indexes']);
@@ -166,6 +167,19 @@ test('quiz_finished（v2）: mixed と runId を含む正常系と、表どお�
   assert.equal(point.blobs[5], 'all');
   // 今のチーム（difficulty を送らない）
   assert.notEqual(parseEvent({ ...without(finished, 'difficulty'), target: 'current' }, config), null);
+  // 2026-12-06 からの設定: ヒントのプロのみ（proOnly）と、対象の年代。difficulty は送らない。
+  for (const target of ['era1994', 'era1995', 'era2000', 'era2005', 'era2010', 'era2015', 'era2020', 'era2025']) {
+    for (const mode of ['school', 'pro', 'proOnly']) {
+      const raw = { ...without(finished, 'difficulty'), mode, target };
+      const event = parseEvent(raw, config);
+      assert.deepEqual(event, raw);
+      const row = toDataPoint(event);
+      assert.deepEqual(row.blobs, ['quiz_finished', 'career-quiz', mode, '', 'v2', target]);
+      assertNoPersonalColumns(row);
+    }
+  }
+  // それまでの OB（ob）も受ける（候補から消していない）
+  assert.notEqual(parseEvent({ ...finished, target: 'ob' }, config), null);
 });
 
 test('quiz_finished（v2）: 境界', () => {
@@ -190,8 +204,8 @@ test('quiz_finished（v2）: 境界', () => {
   // runId 無し / 0 / "1" / 1.5 / 上限超え
   rejects(without(finished, 'runId'));
   for (const runId of [0, '1', 1.5, MAX_RUN_ID + 1]) rejects({ ...finished, runId });
-  for (const mode of ['both', '', null]) rejects({ ...finished, mode });
-  for (const target of ['x', 'current-team', '', null]) rejects({ ...finished, target });
+  for (const mode of ['both', '', null, 'proonly', 'pro-only']) rejects({ ...finished, mode });
+  for (const target of ['x', 'current-team', '', null, 'era2030', 'era1990', 'era', 'ERA2025']) rejects({ ...finished, target });
   rejects({ ...finished, difficulty: 'very-hard' });
   for (const key of ['score', 'correct', 'total', 'mode', 'target']) rejects(without(finished, key));
   rejects({ ...finished, q: 3 });

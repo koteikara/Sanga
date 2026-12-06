@@ -21,8 +21,13 @@ export const QUIZ_PATTERN = /^[a-z0-9-]{1,32}$/;
 export const RESULTS = Object.freeze(['correct', 'incorrect', 'skip']);
 export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard', 'mixed']);
 export const SHARE_TARGETS = Object.freeze(['x', 'line', 'copy', 'native']);
-export const MODES = Object.freeze(['school', 'pro']);
-export const AUDIENCES = Object.freeze(['current', 'ob', 'all']);
+// mode の proOnly（プロのみ）と、target の年代 era1994〜era2025 は 2026-12-06 に足した（Career Path SANGA の設定）。
+// target の ob はクイズでは使わなくなったが、候補からは消さない（それまでの行と同じ値を受けられるように）。
+export const MODES = Object.freeze(['school', 'pro', 'proOnly']);
+export const AUDIENCES = Object.freeze([
+  'current', 'ob', 'all',
+  'era1994', 'era1995', 'era2000', 'era2005', 'era2010', 'era2015', 'era2020', 'era2025',
+]);
 
 // イベントごとに、許す版と欄。ここに無いイベント・版・欄は捨てる。
 // 版はイベントごとに持つ（quiz_answered と quiz_share_clicked は 1、quiz_finished は 2）。

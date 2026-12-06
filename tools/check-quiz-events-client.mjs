@@ -214,6 +214,36 @@ test("finished: 2026/2027シーズンのチーム相当では difficulty 無し�
   assert.equal(bodies[3].difficulty, "easy");
 });
 
+test("finished: 2026-12-06 からの設定（プロのみ・年代）を送る。difficulty は付けない", () => {
+  const page = load();
+  const { difficulty, ...noDifficulty } = finish;
+  page.api.finished({ ...noDifficulty, mode: "proOnly", target: "era2010", runId: 1 });
+  page.api.finished({ ...noDifficulty, mode: "pro", target: "era1994", runId: 2 });
+  page.api.finished({ ...noDifficulty, mode: "school", target: "era2025", runId: 3 });
+  const bodies = page.bodies();
+  assert.equal(bodies.length, 3);
+  assert.deepEqual(bodies.map((body) => [body.mode, body.target]), [
+    ["proOnly", "era2010"],
+    ["pro", "era1994"],
+    ["school", "era2025"],
+  ]);
+  for (const body of bodies) assert.equal("difficulty" in body, false);
+});
+
+// クイズの設定（public/assets/career-quiz-core.js の MODES・TARGETS）が、受け口の値の候補に入っていること。
+// 2030 年に年代（era2030）を足したのに受け口を直し忘れると、ここで落ちる。
+test("クイズの設定の値（ヒント・対象）が、すべて受け口の値の候補にある", () => {
+  const corePath = path.join(repoRoot, "public", "assets", "career-quiz-core.js");
+  const context = {};
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(corePath, "utf8"), context, { filename: corePath });
+  const core = context.window.CareerQuizCore;
+  assert.ok(core && core.MODES.length > 0 && core.TARGETS.length > 0, "CareerQuizCore を読めること");
+  for (const mode of core.MODES) assert.ok(schema.MODES.includes(mode), `mode ${mode} が受け口の MODES にある`);
+  for (const target of core.TARGETS) assert.ok(schema.AUDIENCES.includes(target), `target ${target} が受け口の AUDIENCES にある`);
+});
+
 test("finished: 規則外は送らない（Worker と同じ整合の検査）", () => {
   const page = load();
   const { runId, ...noRunId } = finish;
@@ -233,7 +263,9 @@ test("finished: 規則外は送らない（Worker と同じ整合の検査）", 
     { ...finish, total: 0, correct: 0, score: 0 },
     { ...finish, total: 101 },
     { ...finish, mode: "both" },
+    { ...finish, mode: "proonly" },
     { ...finish, target: "x" },
+    { ...finish, target: "era2030" },
     { ...finish, difficulty: "very-hard" },
     { ...finish, quiz: "career quiz" },
   ];

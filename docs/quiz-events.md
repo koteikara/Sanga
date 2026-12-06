@@ -5,15 +5,15 @@
 クイズの「何問目に、正解・不正解・スキップ」と「どのシェアボタンを押したか」（と、1回を遊び終えたときの点数）を、
 Cloudflare Workers Analytics Engine に数える仕組みの現行仕様です。人ごとの ID を持たず、Cookie もブラウザへの保存も使いません。
 
-## 状態（2026-12-05）
+## 状態（2026-12-06）
 
 | 部分 | 状態 |
 | --- | --- |
-| 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」） |
+| 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」）。2026-12-06 にリポジトリの値の候補へヒント `proOnly` と対象の年代 `era1994`〜`era2025` を足した。**本番の Worker に出るのは次のデプロイのあと**（Kou の OK は 2026-12-06 に出ている。`docs/workers.md`「次からのデプロイ」） |
 | データセット `sanga_quiz_events` | ある（Kou がダッシュボードで Analytics Engine を有効にし、「Create Dataset」で作った）。入っているのは確かめの1行だけ（2026-12-05 20:47:27 JST、`runId` 10000）。本物の回答は0件 |
 | 送信ヘルパー `public/assets/quiz-events.js` | ある。読むのはクイズのページ `career-quiz.html`（Career Path SANGA）だけ。本番に出るのはサイトのデプロイのあとで、それまで本物の送信は無い |
 | `quiz_answered` / `quiz_share_clicked`（v1） | クイズのページ（Q3）が呼ぶ。答えたとき・「わからない」を押したとき（`result` は `skip`）に `quiz_answered`（2026-12-06 にクイズの難易度をなくしたので、`difficulty` は送らない）、結果画面の X・LINE・端末の共有・コピーで `quiz_share_clicked`。結果の画像のモーダル（2026-12-05）は、新しい種類を足さずに `native`（`navigator.share` で画像を渡したとき）と `x`（PC で画像を保存して X を開いたとき）を送る。画像のダウンロードとモーダルを開くだけでは送らない |
-| `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から。2026-12-06 からのクイズの設定（ヒント `proOnly`、対象の年代）は、いまの受け口の値の候補に無い。Q4 で足してから Worker をデプロイする（下の「v2」） |
+| `quiz_finished`（v2） | 受け口とヘルパーがある。呼ぶのは結果画面と偏差値の PR（Q4）から。2026-12-06 からのクイズの設定（ヒント `proOnly`、対象の年代）は、受け口とヘルパーの値の候補に足した（2026-12-06）。本番の Worker が受けるのは次のデプロイのあと（下の「v2」） |
 | プライバシーポリシー | `public/privacy.html`「1-2. クイズの回答の集計」と、表の「Cloudflare（Workers Analytics Engine）」の行。クイズのページ（Q3）で「準備中」の一文を外し、クイズの名前（Career Path SANGA）とページ（`career-quiz.html`）を書いた。結果の画像はブラウザの中で作り、どこへも送らないことを「1-2」の最後の 1 文に書いた（2026-12-05。画像は計測でもない）。2026-12-06 に、送らなくなった「難易度」を記録する項目から外し、「スキップ」を「わからない」にした。最終更新日はデプロイする日に直す |
 | 集計（Cifra） | SQL の例だけ（下の「集計の読み方」）。集計を自動で回す仕組み、統計ファイルの更新は作っていない |
 
@@ -96,7 +96,7 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 ### v2: `quiz_finished`（呼ぶのは Q4 から）
 
 ```json
-{ "v": 2, "event": "quiz_finished", "quiz": "career-quiz", "runId": 1, "score": 73, "correct": 8, "total": 10, "mode": "school", "target": "ob", "difficulty": "normal" }
+{ "v": 2, "event": "quiz_finished", "quiz": "career-quiz", "runId": 1, "score": 73, "correct": 8, "total": 10, "mode": "proOnly", "target": "era2010" }
 ```
 
 | 欄 | 型 | 許す値 | 必須 |
@@ -108,19 +108,20 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 | `score` | 整数 | 0〜100 | ○ |
 | `correct` | 整数 | 0〜`total` | ○ |
 | `total` | 整数 | 1〜`MAX_QUESTION` | ○ |
-| `mode` | 文字列 | `school` / `pro` | ○ |
-| `target` | 文字列 | `current` / `ob` / `all`（対象。シェアの `target` とは別の意味） | ○ |
+| `mode` | 文字列 | `school` / `pro` / `proOnly`（ヒント。`pro` は「学生時代＋プロ」、`proOnly` は「プロのみ」） | ○ |
+| `target` | 文字列 | `current` / `ob` / `all` / `era1994` / `era1995` / `era2000` / `era2005` / `era2010` / `era2015` / `era2020` / `era2025`（対象。シェアの `target` とは別の意味。`ob` はクイズでは使わなくなったが、候補からは消さない） | ○ |
 | `difficulty` | 文字列 | `easy` / `normal` / `hard` / `mixed` | 任意（送り方は v1 と同じ） |
 
 整合の検査（だめなら 400）: `score ≤ 10 × total`、`correct ≤ score ≤ 10 × correct`（正解1問は最低1点・最高10点のため）。
 
-Q4 で `quiz_finished` を送る前にすること（2026-12-06 の Career Path SANGA の UX 改善で、設定の値が変わったため）:
+2026-12-06 の Career Path SANGA の UX 改善で、設定の値が変わりました。受け口とヘルパーは次のように合わせてあります。
 
 - ヒント（`mode`）に `proOnly`（プロのみ）が増えた。`pro` は「学生時代＋プロ」（それまでの「プロも含む」と同じ中身）のまま。
 - 対象（`target`）は `current` / `era1994` / `era1995` / `era2000` / `era2005` / `era2010` / `era2015` / `era2020` / `era2025` / `all`。`ob` は使わなくなった（受け口の候補からは消さない。古い行を読むため）。
 - `difficulty` は送らない。
-- 送信ヘルパー `public/assets/quiz-events.js` と Worker の `workers/quiz-events/src/schema.js` の値の候補に `proOnly` と年代の値を足し、両方のテスト（`npm run check:workers`）を直してから、Worker をデプロイする（Kou の OK が要る。`docs/workers.md`）。足すまでは、その値の `quiz_finished` は 400 になる。
-- 2030 年に年代 `era2030` を足すときも同じ（`docs/career-quiz.md`「設定」）。
+- 送信ヘルパー `public/assets/quiz-events.js` と Worker の `workers/quiz-events/src/schema.js` の値の候補に、`proOnly` と年代の値を足した（2026-12-06）。クイズの設定（`career-quiz-core.js` の `MODES`・`TARGETS`）がすべて受け口の候補にあることを、`tools/check-quiz-events-client.mjs` が確かめる。
+- **本番の Worker は、次のデプロイまで前の候補のまま**です（Kou の OK は 2026-12-06 に出ている。手順は `docs/workers.md`「次からのデプロイ」）。いまのクイズは `quiz_finished` をまだ送らないので、デプロイまでに欠ける行はありません。Q4 で送り始める前にデプロイを済ませます。
+- 2030 年に年代 `era2030` を足すときは、クイズ・ヘルパー・受け口を同じ PR で直し、Worker をデプロイする（`docs/career-quiz.md`「設定」。直し忘れると上の検査が落ちる）。
 
 ## runId
 
@@ -308,7 +309,7 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 - `node --check` で `workers/quiz-events/src/index.js`・`src/schema.js`・`public/assets/quiz-events.js` の構文。
 - `workers/quiz-events/test/schema.test.mjs`: 正しい本文が表どおりの行になること（`quiz_answered` は blob 5・double 2、`quiz_share_clicked` は double 1、`quiz_finished` は `double4` が `runId`）、規則外（別のイベント名、版の食い違い、許可外の識別子、`q` / `runId` / `score` などの範囲外・小数・文字列、知らない欄、そのイベントで使わない欄、整合の崩れ）を捨てること、行に IP・ブラウザの種類・国などが入る余地が無いこと。
 - `workers/quiz-events/test/worker.test.mjs`: 受け口の応答（上の「受け口の動き」の表）を、作り物のバインディングで確かめる。`console` の `log`・`info`・`warn`・`debug`・`error` などを作り物に替え、204・403・400・413・429（ほかの 4xx も）では1回も呼ばないこと、500 の2つ（`E_NO_DATASET`・`E_WRITE`）とレート制限の例外（`E_RATELIMIT`）では固定のコードの `console.error` だけを出すことも確かめる。
-- `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、2026/2027シーズンのチーム相当では `difficulty` 無し、指定なしでは `mixed`）。値の候補と上限（`MODES`・`AUDIENCES`・`RESULTS`・`DIFFICULTIES`・`SHARE_TARGETS`・`MAX_QUESTION`・`MAX_RUN_ID`・`QUIZ_PATTERN`）が受け口の `src/schema.js`（`MAX_QUESTION` は `wrangler.jsonc` の vars とも）と同じであることを、ヘルパーのソースから `var 名前 = 値;` の行を読んで比べる（ヘルパーの公開 API は増やさない）。
+- `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、2026/2027シーズンのチーム相当では `difficulty` 無し、指定なしでは `mixed`、2026-12-06 からのヒント `proOnly` と年代を送れる）。クイズの設定の値（`career-quiz-core.js` の `MODES`・`TARGETS`）がすべて受け口の値の候補にあること。値の候補と上限（`MODES`・`AUDIENCES`・`RESULTS`・`DIFFICULTIES`・`SHARE_TARGETS`・`MAX_QUESTION`・`MAX_RUN_ID`・`QUIZ_PATTERN`）が受け口の `src/schema.js`（`MAX_QUESTION` は `wrangler.jsonc` の vars とも）と同じであることを、ヘルパーのソースから `var 名前 = 値;` の行を読んで比べる（ヘルパーの公開 API は増やさない）。
 
 `tools/check-static-assets.mjs` は、`quiz-events.js` を読むページが `career-quiz.html` 以外に無いことを見ます。CI は `wrangler` を入れません。
 
