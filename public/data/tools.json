@@ -2,6 +2,15 @@
   "updatedAt": "2026-12-06",
   "tools": [
     {
+      "id": "career-quiz",
+      "name": "Career Path SANGA",
+      "description": "サンガ選手の経歴クイズ。学校とプロのクラブをヒントに、京都サンガに在籍した選手を四択で当てます。",
+      "href": "career-quiz.html",
+      "thumb": "assets/thumbs/career-quiz.webp?v=edcacdbd",
+      "accent": "#a8248c",
+      "section": "live"
+    },
+    {
       "id": "supporter-timeline",
       "name": "サポータータイムライン",
       "description": "チケットの販売開始とキックオフを時系列で並べ、次にやることを確かめられます。",
@@ -53,15 +62,6 @@
       "href": "away.html",
       "thumb": "assets/thumbs/away-guide.webp?v=eb1d45f9",
       "accent": "#72246c",
-      "section": "live"
-    },
-    {
-      "id": "career-quiz",
-      "name": "Career Path SANGA",
-      "description": "サンガ選手の経歴クイズ。学校とプロのクラブをヒントに、京都サンガに在籍した選手を四択で当てます。",
-      "href": "career-quiz.html",
-      "thumb": "assets/thumbs/career-quiz.webp?v=edcacdbd",
-      "accent": "#a8248c",
       "section": "live"
     },
     {
