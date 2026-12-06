@@ -1230,41 +1230,56 @@ body.is-playing .page-foot { display: none; }
 }
 .choice.is-wrong-pick .choice-mark { color: var(--wrong); }
 
-/* 答えた直後、選んだボタンだけを動かす（2026-12-06 Kou「3つとも入れて」）。どれも 300ms 以内、transform と opacity だけ。
-   正解: 軽く弾み、結果の正解の印と同じ紫（--mark-correct）の輪が外へ広がって消える。
-   不正解: 小さく左右に揺れる */
+/* 答えた直後の動き（2026-12-06 Kou「3つとも入れて」。同じ日の「正解、不正解のアニメーションが感じられない」で強くした）。
+   transform と opacity だけ。1 つの動きは 360ms 以内（輪が消えるのだけ 450ms）。
+   答えると画面が答え合わせのカードへ移るので、目が行くカードの札「正解」「不正解」と、下の固定バーの選んだボタンの両方を動かす。
+   正解: 札がはじけるように出て、ボタンは弾む。どちらも結果の正解の印と同じ紫（--mark-correct）の輪が外へ広がって消える。
+   不正解: 札もボタンも左右に揺れる。「わからない」は動かさない */
 .choice.is-bounce {
   position: relative;
-  animation: choice-bounce 300ms ease-out;
+  animation: choice-bounce 360ms ease-out;
 }
-.choice.is-bounce::after {
+.choice.is-bounce::after,
+.answer-title.is-pop::after {
   content: "";
   position: absolute;
-  inset: -2px;
-  border: 2px solid var(--mark-correct);
+  inset: -3px;
+  border: 3px solid var(--mark-correct);
   border-radius: inherit;
   opacity: 0;
   pointer-events: none;
-  animation: choice-ring 300ms ease-out;
+  animation: choice-ring 450ms ease-out;
 }
-.choice.is-shake { animation: choice-shake 280ms ease-out; }
+.choice.is-shake { animation: choice-shake 360ms ease-out; }
+
+.answer-title.is-pop {
+  position: relative;
+  animation: answer-pop 360ms ease-out;
+}
+.answer-title.is-shake { animation: choice-shake 360ms ease-out; }
 
 @keyframes choice-bounce {
   0%   { transform: none; }
-  40%  { transform: scale(1.05); }
-  70%  { transform: scale(0.98); }
+  35%  { transform: scale(1.1); }
+  65%  { transform: scale(0.96); }
   100% { transform: none; }
 }
 @keyframes choice-ring {
   from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: scale(1.08); }
+  to   { opacity: 0; transform: scale(1.15); }
 }
 @keyframes choice-shake {
   0%, 100% { transform: none; }
-  20%  { transform: translateX(-4px); }
-  40%  { transform: translateX(4px); }
-  60%  { transform: translateX(-3px); }
-  80%  { transform: translateX(2px); }
+  15%  { transform: translateX(-8px); }
+  35%  { transform: translateX(8px); }
+  55%  { transform: translateX(-6px); }
+  75%  { transform: translateX(4px); }
+}
+@keyframes answer-pop {
+  0%   { opacity: 0; transform: scale(0.5); }
+  55%  { opacity: 1; transform: scale(1.2); }
+  80%  { transform: scale(0.95); }
+  100% { opacity: 1; transform: none; }
 }
 
 /* 数字キーの案内は、マウスの端末だけ（UX 改善リスト 15） */
@@ -1621,6 +1636,9 @@ body.is-playing .page-foot { display: none; }
 :root[data-motion="off"] .choice.is-bounce,
 :root[data-motion="off"] .choice.is-bounce::after,
 :root[data-motion="off"] .choice.is-shake,
+:root[data-motion="off"] .answer-title.is-pop,
+:root[data-motion="off"] .answer-title.is-pop::after,
+:root[data-motion="off"] .answer-title.is-shake,
 :root[data-motion="off"] .result-row.is-cascade,
 :root[data-motion="off"] .result-row.is-cascade .result-mark { animation: none; }
 :root[data-motion="off"] .ring-arc,
@@ -1641,6 +1659,9 @@ body.is-playing .page-foot { display: none; }
   .choice.is-bounce,
   .choice.is-bounce::after,
   .choice.is-shake,
+  .answer-title.is-pop,
+  .answer-title.is-pop::after,
+  .answer-title.is-shake,
   .result-row.is-cascade,
   .result-row.is-cascade .result-mark { animation: none; }
   .ring-arc,

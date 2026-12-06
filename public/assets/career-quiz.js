@@ -591,7 +591,7 @@
     els.career.replaceChildren(...items);
   }
 
-  // justAnswered のとき（答えた直後の 1 回）は、選んだボタンだけを動かす。正解は紫の輪と一緒に軽く弾み、不正解は小さく左右に揺れる
+  // justAnswered のとき（答えた直後の 1 回）は、選んだボタンだけを動かす。正解は紫の輪と一緒に弾み、不正解は左右に揺れる
   function renderChoices(view, justAnswered) {
     const outcome = view.outcome;
     els.choices.replaceChildren(
@@ -652,13 +652,21 @@
     return Boolean(profile && profile.career.some((box) => box.wikiOnly));
   }
 
-  function renderAnswer(view) {
+  // justAnswered のとき（答えた直後の 1 回）は、答え合わせの札「正解」「不正解」も動かす。
+  // 答えると画面がこのカードへ移るので、目が行く所で正誤が分かるように（2026-12-06 Kou「正解、不正解のアニメーションが感じられない」）。
+  // 札の要素は問ごとに使い回すので、クラスを外して描き直させてから付け直す（同じ動きを毎回はじめから）
+  function renderAnswer(view, justAnswered) {
     const outcome = view.outcome;
     els.answer.hidden = !outcome;
+    els.answerTitle.classList.remove("is-pop", "is-shake");
     if (!outcome) return;
     els.answer.classList.remove("is-correct", "is-incorrect", "is-skip");
     els.answer.classList.add("is-" + outcome.result);
     els.answerTitle.textContent = outcome.label;
+    if (justAnswered && (outcome.result === "correct" || outcome.result === "incorrect")) {
+      void els.answerTitle.offsetWidth;
+      els.answerTitle.classList.add(outcome.result === "correct" ? "is-pop" : "is-shake");
+    }
     els.answerPoints.textContent = String(outcome.points);
     const people = [];
     if (outcome.profile) people.push(personCard(outcome.profile, "答え", "answer"));
@@ -677,7 +685,7 @@
     renderRing(view, opts.animateRing);
     renderStatus(view);
     renderCareer(view, opts.newlyOpened, opts.cascade);
-    renderAnswer(view);
+    renderAnswer(view, opts.justAnswered);
     els.choicesTitle.textContent = answered ? "候補（答え合わせ）" : "候補";
     renderChoices(view, opts.justAnswered);
     els.skip.hidden = answered;
