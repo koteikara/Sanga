@@ -1209,6 +1209,27 @@ test("データの検査（validate-career-quiz.js）も、国籍は全員か無
   assert.ok(validateData(bad).errors.some((error) => error.includes("nationality は")), "形の違う値");
 });
 
+test("在籍年度（kyotoYears）: 公開データの全員にあり、データの検査が形の違いを落とす", () => {
+  const { validateData } = createRequire(import.meta.url)(validatorPath);
+  const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+  const baseYear = Number(data.generated.slice(0, 4));
+  for (const player of data.players) {
+    const { from, to } = player.kyotoYears || {};
+    assert.ok(Number.isInteger(from) && Number.isInteger(to) && from <= to && to <= baseYear, `${player.id}: kyotoYears`);
+  }
+  const broken = [
+    ["無い", ({ kyotoYears, ...rest }) => rest],
+    ["逆順", (player) => ({ ...player, kyotoYears: { from: 2000, to: 1999 } })],
+    ["文字", (player) => ({ ...player, kyotoYears: { from: "1998", to: 1999 } })],
+    ["余分なキー", (player) => ({ ...player, kyotoYears: { ...player.kyotoYears, spans: 2 } })],
+    ["基準日より後", (player) => ({ ...player, kyotoYears: { from: 2020, to: baseYear + 1 } })],
+  ];
+  for (const [label, change] of broken) {
+    const changed = { ...data, players: data.players.map((player, index) => (index === 0 ? change(player) : player)) };
+    assert.ok(validateData(changed).errors.some((error) => error.includes("kyotoYears")), label);
+  }
+});
+
 // ── 設定の面の文と、規則の突き合わせ（2026-12-06） ─────────────────
 
 test("難易度の決め方（career-quiz.html の折りたたみ）の数が、規則（tierOf）と合う", () => {

@@ -17,9 +17,13 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const TOP_KEYS = ['version', 'generated', 'quiz', 'players'];
 // nationality は形の上では任意。入れるなら全員に入れる（validateData で見る）。2026-12-06 からの公開データは全員にある（件数は EXPECTED.nationality）。
-const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible', 'nationality'];
+// kyotoYears（京都での在籍の最初と最後の年度。2026-12-06〜）は全員に必須。
+const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible', 'nationality', 'kyotoYears'];
 const NATIONALITY_PATTERN = /^[a-z]{2}$/;
-const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible'];
+const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible', 'kyotoYears'];
+const KYOTO_YEARS_KEYS = ['from', 'to'];
+// 在籍年度の下限。京都紫光クラブの時代（Kou の一覧にいる OB）も京都として数える。
+const KYOTO_YEARS_MIN = 1922;
 const SCHOOL_STAGE_KEYS = ['elementary', 'juniorHigh', 'high', 'university'];
 const STAGE_KEYS = [...SCHOOL_STAGE_KEYS, 'pro'];
 const ELIGIBLE_KEYS = ['school', 'pro', 'schoolStages'];
@@ -77,6 +81,8 @@ const EXPECTED = {
     now: { jp: 31, foreign: 11 },
     ob: { jp: 236, foreign: 37 },
   },
+  // 京都での在籍の最初の年度のいちばん古い年と、最後の年度のいちばん新しい年（2026-12-06〜）
+  kyotoYears: { earliest: 1966, latest: 2026 },
 };
 
 function usage() {
@@ -358,7 +364,22 @@ function validateProWikiOnly(player, where, errors) {
   }
 }
 
-function validatePlayer(player, index, seenIds, errors) {
+// kyotoYears の形。上限はデータの基準日（generated）の年。2026/2027シーズンのチームでも、期限付きで他クラブに出ている選手は
+// 最後の年度が基準日の年より前のことがある（CSV の在籍年度のまま）ので、そこは見ない。
+function kyotoYearsProblems(player, baseYear) {
+  const value = player.kyotoYears;
+  if (!isPlainObject(value)) return ['kyotoYears は { "from": 年, "to": 年 } にしてください。'];
+  const found = [];
+  for (const key of unknownKeys(value, KYOTO_YEARS_KEYS)) found.push(`kyotoYears に仕様に無いキー「${key}」があります。`);
+  const { from, to } = value;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return found.concat(['kyotoYears の from と to は整数（西暦）にしてください。']);
+  if (from > to) found.push(`kyotoYears の from（${from}）が to（${to}）より後です。`);
+  if (from < KYOTO_YEARS_MIN) found.push(`kyotoYears の from（${from}）が ${KYOTO_YEARS_MIN} より前です。`);
+  if (Number.isInteger(baseYear) && to > baseYear) found.push(`kyotoYears の to（${to}）がデータの基準日の年（${baseYear}）より後です。`);
+  return found;
+}
+
+function validatePlayer(player, index, seenIds, errors, baseYear) {
   if (!isPlainObject(player)) {
     errors.push(`players[${index}]: オブジェクトではありません。`);
     return false;
@@ -394,6 +415,9 @@ function validatePlayer(player, index, seenIds, errors) {
   }
   if (player.nationality !== undefined && (typeof player.nationality !== 'string' || !NATIONALITY_PATTERN.test(player.nationality))) {
     errors.push(`${where}: nationality は ISO 3166-1 の 2 文字（小文字。日本は jp）にしてください（${JSON.stringify(player.nationality)}）。`);
+  }
+  if ('kyotoYears' in player) {
+    for (const message of kyotoYearsProblems(player, baseYear)) errors.push(`${where}: ${message}`);
   }
   if (player.proSource !== undefined && !PRO_SOURCES.includes(player.proSource)) {
     errors.push(`${where}: proSource は ${PRO_SOURCES.join(' / ')} のどれかにしてください（${JSON.stringify(player.proSource)}）。`);
@@ -495,6 +519,7 @@ function countPlayers(players) {
     proSource: { official: 0, official_and_wiki: 0, wiki: 0, wikidata: 0 },
     proWikiOnly: { official_and_wiki: 0, wiki: 0, wikidata: 0 },
     nationality: { now: { jp: 0, foreign: 0 }, ob: { jp: 0, foreign: 0 } },
+    kyotoYears: { earliest: Infinity, latest: -Infinity },
   };
 
   for (const player of players) {
@@ -514,6 +539,8 @@ function countPlayers(players) {
     if (player.nationality !== undefined) {
       counts.nationality[player.group][player.nationality === 'jp' ? 'jp' : 'foreign'] += 1;
     }
+    counts.kyotoYears.earliest = Math.min(counts.kyotoYears.earliest, player.kyotoYears.from);
+    counts.kyotoYears.latest = Math.max(counts.kyotoYears.latest, player.kyotoYears.to);
   }
   return counts;
 }
@@ -550,6 +577,7 @@ function summarize(counts) {
     `どちらにも出ない ${counts.overlap.neither}`,
     `proWikiOnly あり ${sum(counts.proWikiOnly)}（official_and_wiki ${counts.proWikiOnly.official_and_wiki}・wiki ${counts.proWikiOnly.wiki}・wikidata ${counts.proWikiOnly.wikidata}）`,
     `国籍 日本 ${counts.nationality.now.jp + counts.nationality.ob.jp}・外国 ${counts.nationality.now.foreign + counts.nationality.ob.foreign}`,
+    `在籍年度 ${counts.kyotoYears.earliest}〜${counts.kyotoYears.latest}`,
   ].join(' / ');
 }
 
@@ -578,8 +606,9 @@ function validateData(data, options = {}) {
 
   const seenIds = new Set();
   let allValid = true;
+  const baseYear = typeof data.generated === 'string' && DATE_PATTERN.test(data.generated) ? Number(data.generated.slice(0, 4)) : null;
   data.players.forEach((player, index) => {
-    if (!validatePlayer(player, index, seenIds, errors)) allValid = false;
+    if (!validatePlayer(player, index, seenIds, errors, baseYear)) allValid = false;
   });
 
   // 国籍は全員に有るか、全員に無いか。途中まで入ったデータは、四択の区分が偏るので受け付けない。
