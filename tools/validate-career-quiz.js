@@ -16,15 +16,25 @@ const QUIZ_ID = 'career-quiz';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const TOP_KEYS = ['version', 'generated', 'quiz', 'players'];
-// nationality は任意（2026-12-06 時点の公開データには無い）。入れるなら全員に入れる（validateData で見る）。
-const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible', 'nationality'];
+// nationality は形の上では任意。入れるなら全員に入れる（validateData で見る）。2026-12-06 からの公開データは全員にある（件数は EXPECTED.nationality）。
+// kyotoYears（京都での在籍の最初と最後の年度。2026-12-06〜）は全員に必須。
+const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'proSource', 'proWikiOnly', 'eligible', 'nationality', 'kyotoYears'];
 const NATIONALITY_PATTERN = /^[a-z]{2}$/;
-const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible'];
+const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible', 'kyotoYears'];
+const KYOTO_YEARS_KEYS = ['from', 'to'];
+// 在籍年度の下限。京都パープルサンガになった 1994 年。前身の京都紫光クラブの時代は京都に含めない（2026-12-06 の決定）。
+const KYOTO_YEARS_MIN = 1994;
 const SCHOOL_STAGE_KEYS = ['elementary', 'juniorHigh', 'high', 'university'];
 const STAGE_KEYS = [...SCHOOL_STAGE_KEYS, 'pro'];
 const ELIGIBLE_KEYS = ['school', 'pro', 'schoolStages'];
 const GROUPS = ['now', 'ob'];
 const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
+// 京都での登録が年で違う選手は「DF/MF」のように併記する（2026-12-06 の決定）。GK → DF → MF → FW の順で、重ねない。
+function isPosition(value) {
+  if (typeof value !== 'string') return false;
+  const parts = value.split('/');
+  return parts.every((part, index) => POSITIONS.includes(part) && (index === 0 || POSITIONS.indexOf(parts[index - 1]) < POSITIONS.indexOf(part)));
+}
 const PRO_SOURCES = ['official', 'official_and_wiki', 'wiki', 'wikidata'];
 
 // 公開 JSON に入れない文字列。出典の URL や、出典サイトの名前を持ち込まないための網。
@@ -52,26 +62,34 @@ const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/'
 // クイズは利用者の端末に何も保存しない。
 const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'];
 
-// 件数（データの基準日 2026-12-04）。データを差し替えたら、数を確かめてからここを書き換え、
-// docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
+// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰を足した）。データを差し替えたら、数を確かめてから
+// ここを書き換え、docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
 // --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
+// 国籍は四択の区分（groupOf: jp / foreign）と同じ分け方で数える。
 const EXPECTED = {
-  groups: { now: 42, ob: 255 },
-  distinctNames: 296,
-  positions: { GK: 31, DF: 97, MF: 100, FW: 69 },
+  groups: { now: 43, ob: 271 },
+  distinctNames: 313,
+  // 京都での登録が年で違う選手は併記（2026-12-06 の決定）。
+  positions: { GK: 31, DF: 90, MF: 101, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
   eligible: {
     school: {
-      now: { easy: 28, normal: 4 },
-      ob: { easy: 84, normal: 78 },
+      now: { easy: 28, normal: 5 },
+      ob: { easy: 94, normal: 81 },
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
-      ob: { easy: 80, normal: 124, hard: 19 },
+      ob: { easy: 90, normal: 129, hard: 20 },
     },
   },
-  overlap: { both: 175, schoolOnly: 19, proOnly: 82, neither: 21 },
-  proSource: { official: 46, official_and_wiki: 64, wiki: 162, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 64, wiki: 162, wikidata: 2 },
+  overlap: { both: 188, schoolOnly: 20, proOnly: 85, neither: 21 },
+  proSource: { official: 50, official_and_wiki: 62, wiki: 177, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 62, wiki: 177, wikidata: 2 },
+  nationality: {
+    now: { jp: 32, foreign: 11 },
+    ob: { jp: 234, foreign: 37 },
+  },
+  // 京都での在籍の最初の年度のいちばん古い年と、最後の年度のいちばん新しい年（2026-12-06〜）
+  kyotoYears: { earliest: 1994, latest: 2026 },
 };
 
 function usage() {
@@ -353,7 +371,22 @@ function validateProWikiOnly(player, where, errors) {
   }
 }
 
-function validatePlayer(player, index, seenIds, errors) {
+// kyotoYears の形。上限はデータの基準日（generated）の年。2026/2027シーズンのチームでも、期限付きで他クラブに出ている選手は
+// 最後の年度が基準日の年より前のことがある（CSV の在籍年度のまま）ので、そこは見ない。
+function kyotoYearsProblems(player, baseYear) {
+  const value = player.kyotoYears;
+  if (!isPlainObject(value)) return ['kyotoYears は { "from": 年, "to": 年 } にしてください。'];
+  const found = [];
+  for (const key of unknownKeys(value, KYOTO_YEARS_KEYS)) found.push(`kyotoYears に仕様に無いキー「${key}」があります。`);
+  const { from, to } = value;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return found.concat(['kyotoYears の from と to は整数（西暦）にしてください。']);
+  if (from > to) found.push(`kyotoYears の from（${from}）が to（${to}）より後です。`);
+  if (from < KYOTO_YEARS_MIN) found.push(`kyotoYears の from（${from}）が ${KYOTO_YEARS_MIN} より前です。`);
+  if (Number.isInteger(baseYear) && to > baseYear) found.push(`kyotoYears の to（${to}）がデータの基準日の年（${baseYear}）より後です。`);
+  return found;
+}
+
+function validatePlayer(player, index, seenIds, errors, baseYear) {
   if (!isPlainObject(player)) {
     errors.push(`players[${index}]: オブジェクトではありません。`);
     return false;
@@ -384,11 +417,14 @@ function validatePlayer(player, index, seenIds, errors) {
   if (!GROUPS.includes(player.group)) {
     errors.push(`${where}: group は ${GROUPS.join(' / ')} のどれかにしてください（${JSON.stringify(player.group)}）。`);
   }
-  if (!POSITIONS.includes(player.position)) {
-    errors.push(`${where}: position は ${POSITIONS.join(' / ')} のどれかにしてください（${JSON.stringify(player.position)}）。`);
+  if (!isPosition(player.position)) {
+    errors.push(`${where}: position は ${POSITIONS.join(' / ')} のどれか、または「DF/MF」のような併記（この順で、重ねない）にしてください（${JSON.stringify(player.position)}）。`);
   }
   if (player.nationality !== undefined && (typeof player.nationality !== 'string' || !NATIONALITY_PATTERN.test(player.nationality))) {
     errors.push(`${where}: nationality は ISO 3166-1 の 2 文字（小文字。日本は jp）にしてください（${JSON.stringify(player.nationality)}）。`);
+  }
+  if ('kyotoYears' in player) {
+    for (const message of kyotoYearsProblems(player, baseYear)) errors.push(`${where}: ${message}`);
   }
   if (player.proSource !== undefined && !PRO_SOURCES.includes(player.proSource)) {
     errors.push(`${where}: proSource は ${PRO_SOURCES.join(' / ')} のどれかにしてください（${JSON.stringify(player.proSource)}）。`);
@@ -489,12 +525,14 @@ function countPlayers(players) {
     overlap: { both: 0, schoolOnly: 0, proOnly: 0, neither: 0 },
     proSource: { official: 0, official_and_wiki: 0, wiki: 0, wikidata: 0 },
     proWikiOnly: { official_and_wiki: 0, wiki: 0, wikidata: 0 },
+    nationality: { now: { jp: 0, foreign: 0 }, ob: { jp: 0, foreign: 0 } },
+    kyotoYears: { earliest: Infinity, latest: -Infinity },
   };
 
   for (const player of players) {
     const { school, pro, schoolStages } = player.eligible;
     counts.groups[player.group] += 1;
-    counts.positions[player.position] += 1;
+    counts.positions[player.position] = (counts.positions[player.position] || 0) + 1;
     if (school) counts.eligible.school[player.group][schoolTier(schoolStages)] += 1;
     if (pro) counts.eligible.pro[player.group][proTier(schoolStages)] += 1;
     if (school && pro) counts.overlap.both += 1;
@@ -505,6 +543,11 @@ function countPlayers(players) {
     if (player.proWikiOnly !== undefined && player.proSource in counts.proWikiOnly) {
       counts.proWikiOnly[player.proSource] += 1;
     }
+    if (player.nationality !== undefined) {
+      counts.nationality[player.group][player.nationality === 'jp' ? 'jp' : 'foreign'] += 1;
+    }
+    counts.kyotoYears.earliest = Math.min(counts.kyotoYears.earliest, player.kyotoYears.from);
+    counts.kyotoYears.latest = Math.max(counts.kyotoYears.latest, player.kyotoYears.to);
   }
   return counts;
 }
@@ -540,6 +583,8 @@ function summarize(counts) {
     `プロ出題可 ${proEasy + proNormal + proHard}（やさしい ${proEasy}・ふつう ${proNormal}・むずかしい ${proHard}）`,
     `どちらにも出ない ${counts.overlap.neither}`,
     `proWikiOnly あり ${sum(counts.proWikiOnly)}（official_and_wiki ${counts.proWikiOnly.official_and_wiki}・wiki ${counts.proWikiOnly.wiki}・wikidata ${counts.proWikiOnly.wikidata}）`,
+    `国籍 日本 ${counts.nationality.now.jp + counts.nationality.ob.jp}・外国 ${counts.nationality.now.foreign + counts.nationality.ob.foreign}`,
+    `在籍年度 ${counts.kyotoYears.earliest}〜${counts.kyotoYears.latest}`,
   ].join(' / ');
 }
 
@@ -568,8 +613,9 @@ function validateData(data, options = {}) {
 
   const seenIds = new Set();
   let allValid = true;
+  const baseYear = typeof data.generated === 'string' && DATE_PATTERN.test(data.generated) ? Number(data.generated.slice(0, 4)) : null;
   data.players.forEach((player, index) => {
-    if (!validatePlayer(player, index, seenIds, errors)) allValid = false;
+    if (!validatePlayer(player, index, seenIds, errors, baseYear)) allValid = false;
   });
 
   // 国籍は全員に有るか、全員に無いか。途中まで入ったデータは、四択の区分が偏るので受け付けない。
@@ -588,6 +634,10 @@ function validateData(data, options = {}) {
   const counts = countPlayers(data.players);
   const beforeCounts = errors.length;
   compareCounts(EXPECTED, counts, '', errors);
+  // 併記の組み合わせは EXPECTED に無いものが出ても気づけるように、実データの側からも見る。
+  for (const position of Object.keys(counts.positions)) {
+    if (!(position in EXPECTED.positions)) errors.push(`件数: positions.${position} が ${counts.positions[position]} です（想定に無い組み合わせ）。`);
+  }
   if (errors.length > beforeCounts) {
     errors.push('件数: データを直したのなら、数を確かめてから tools/validate-career-quiz.js の EXPECTED と docs/career-quiz.md の表を直してください。');
   }

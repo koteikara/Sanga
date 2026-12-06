@@ -11,6 +11,8 @@
 // 見た目の決まりは docs/design/career-sanga-DESIGN.md §5.9。2026-12-06 に、サイトの OGP 画像
 // （public/assets/ogp.jpg、型は tools/ogp/ogp-page.html）と同じ 1200×630 の紫の地・2 体のキャラに作り直した。
 // 白いカードは使わない。地・ブロブ・キャラの値は ogp-page.html から写した（変えるときは両方を見る）。
+// 同じ日の UX 改善リスト 21 で、上の段を「小さいキャラと SANGA TOOLBOX → 題 → 副題 → ハッシュタグと URL」、
+// 右にリング、その下に「設定」と「何問正解」の 1 行、という順に組み直した（ハッシュタグと URL は下から上へ）。
 (function () {
   "use strict";
 
@@ -45,15 +47,18 @@
   // 画像の下に書く、非公式の断り
   const DISCLAIMER = "京都サンガF.C. の非公式ファン向けクイズ";
 
-  // 左右の余白、キャラの箱（左上）、文字の列の始まり
+  // 左右の余白。文字の列は左の余白から始める
   const MARGIN = 64;
-  const MATES = { x: 60, y: 56 };
-  const TEXT_LEFT = 172;
+  // 左上の小さいキャラ（元の大きさ 100×80 ほどの箱を 0.5 倍）と、その右の SANGA TOOLBOX
+  const MATES = { x: MARGIN, y: 34, scale: 0.5 };
+  const BRAND_LEFT = MARGIN + 60;
   // 右上のリング（外径 144px、線 14px）
-  const RING = { x: WIDTH - MARGIN - 72, y: 112, r: 65, line: 14 };
-  // 各問のリスト（2 列 × 5 行）
-  const LIST = { top: 248, rowHeight: 48, rowGap: 8, columns: [MARGIN, 608], columnWidth: 528 };
-  const NAME_MAX = 26;
+  const RING = { x: WIDTH - MARGIN - 72, y: 132, r: 65, line: 14 };
+  // 上の段の行の位置（文字のベースライン）
+  const HEAD = { brand: 68, title: 150, subtitle: 192, tag: 234, setting: 272 };
+  // 各問のリスト（2 列 × 5 行。5 行目の下は 300 + 5×44 + 4×8 = 552）
+  const LIST = { top: 300, rowHeight: 44, rowGap: 8, columns: [MARGIN, 608], columnWidth: 528 };
+  const NAME_MAX = 24;
   const NAME_MIN = 18;
 
   // キャラ。五角形の形は ogp-page.html の SVG の path（viewBox 100）と同じ
@@ -172,16 +177,20 @@
     drawBlob(ctx, 940, 532, 396, "111, 214, 232", 0.18, 0.7);
   }
 
-  // 左上の 2 体。五角形（56px、-6°）と角の丸い四角（44px、+5°）を少し重ねる。影は ogp-page.html を縮めた値
+  // 左上の 2 体。五角形（56px、-6°）と角の丸い四角（44px、+5°）を少し重ねる。影は ogp-page.html を縮めた値。
+  // 全体を MATES.scale 倍で描く（影のぼかしと位置は変換が掛からないので、同じ倍率を手で掛ける）
   function drawMates(ctx) {
     const shadow = () => {
       ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
-      ctx.shadowBlur = 7;
-      ctx.shadowOffsetY = 4;
+      ctx.shadowBlur = 7 * MATES.scale;
+      ctx.shadowOffsetY = 4 * MATES.scale;
     };
+    ctx.save();
+    ctx.translate(MATES.x, MATES.y);
+    ctx.scale(MATES.scale, MATES.scale);
 
     // 五角形: 箱 56×56 を中心で回す
-    const pent = { x: MATES.x, y: MATES.y + 15, size: 56 };
+    const pent = { x: 0, y: 15, size: 56 };
     ctx.save();
     ctx.translate(pent.x + pent.size / 2, pent.y + pent.size / 2);
     ctx.rotate((-6 * Math.PI) / 180);
@@ -205,7 +214,7 @@
 
     // 角の丸い四角: 44px、角 32%、155deg のグラデーション、目は幅 11%・高さ 26%・間 18%
     const size = 44;
-    const square = { x: MATES.x + 44, y: MATES.y + 36 };
+    const square = { x: 44, y: 36 };
     ctx.save();
     ctx.translate(square.x + size / 2, square.y + size / 2);
     ctx.rotate((5 * Math.PI) / 180);
@@ -231,28 +240,35 @@
       ctx.fill();
     }
     ctx.restore();
+    ctx.restore();
   }
 
-  function drawHeader(ctx, options, total) {
+  // 上の段。小さいキャラと SANGA TOOLBOX → 題 → 副題 → ハッシュタグと URL
+  function drawHeader(ctx, options) {
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = COLOR.dim;
-    ctx.font = gothic(700, 22);
-    drawSpaced(ctx, "SANGA TOOLBOX", TEXT_LEFT, 66, 22 * 0.22);
-    ctx.fillStyle = COLOR.accent;
-    roundRect(ctx, TEXT_LEFT, 80, 56, 4, 2);
-    ctx.fill();
+    ctx.font = gothic(700, 20);
+    drawSpaced(ctx, "SANGA TOOLBOX", BRAND_LEFT, HEAD.brand, 20 * 0.22);
 
     ctx.textAlign = "left";
     ctx.font = titleFont(TITLE_SIZE);
     ctx.fillStyle = COLOR.white;
-    ctx.fillText(options.name, TEXT_LEFT, 148);
+    ctx.fillText(options.name, MARGIN, HEAD.title);
 
     ctx.fillStyle = COLOR.sub;
-    ctx.font = gothic(700, 24);
-    ctx.fillText(options.subtitle, TEXT_LEFT, 186);
-    ctx.fillStyle = COLOR.dim;
-    ctx.font = gothic(400, 22);
-    ctx.fillText(`${total}問チャレンジ　${options.settingLabel}`, TEXT_LEFT, 222);
+    ctx.font = gothic(700, 26);
+    ctx.fillText(options.subtitle, MARGIN, HEAD.subtitle);
+
+    drawRuns(
+      ctx,
+      [
+        { text: options.hashtag, font: gothic(700, 24), color: COLOR.accent },
+        { text: "　" + String(options.url).replace(/^https?:\/\//, ""), font: gothic(400, 20), color: COLOR.dim },
+      ],
+      MARGIN,
+      HEAD.tag,
+      "left"
+    );
   }
 
   function drawScore(ctx, summary) {
@@ -282,26 +298,34 @@
     ctx.fillText(String(summary.score), RING.x, RING.y + 14);
     drawRuns(
       ctx,
-      [
-        { text: `/ ${max}`, font: gothic(400, 20), color: COLOR.dim },
-        { text: " 点", font: gothic(400, 20), color: COLOR.dim },
-      ],
+      [{ text: `/ ${max}点`, font: gothic(400, 20), color: COLOR.dim }],
       RING.x,
       RING.y + 40,
       "center"
     );
-    drawRuns(
+  }
+
+  // リストの上の 1 行。左に「10問チャレンジ　設定」、右に「8問正解 / 10問」
+  function drawSettingLine(ctx, options, summary) {
+    ctx.textBaseline = "alphabetic";
+    const correctWidth = drawRuns(
       ctx,
-      [
-        { text: String(summary.correct), font: gothic(700, 22), color: COLOR.white },
-        { text: " 問正解 / ", font: gothic(700, 22), color: COLOR.white },
-        { text: String(summary.total), font: gothic(700, 22), color: COLOR.white },
-        { text: " 問", font: gothic(700, 22), color: COLOR.white },
-      ],
+      [{ text: `${summary.correct}問正解 / ${summary.total}問`, font: gothic(700, 22), color: COLOR.white }],
       WIDTH - MARGIN,
-      222,
+      HEAD.setting,
       "right"
     );
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLOR.dim;
+    ctx.font = gothic(400, 22);
+    let text = `${summary.total}問チャレンジ　${options.settingLabel}`;
+    const maxWidth = WIDTH - MARGIN * 2 - correctWidth - 24;
+    if (ctx.measureText(text).width > maxWidth) {
+      const chars = Array.from(text);
+      while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > maxWidth) chars.pop();
+      text = chars.join("") + "…";
+    }
+    ctx.fillText(text, MARGIN, HEAD.setting);
   }
 
   function drawRows(ctx, rows) {
@@ -315,7 +339,7 @@
       const middle = y + LIST.rowHeight / 2;
       const right = x + LIST.columnWidth - 18;
 
-      roundRect(ctx, x + 0.5, y + 0.5, LIST.columnWidth - 1, LIST.rowHeight - 1, 14);
+      roundRect(ctx, x + 0.5, y + 0.5, LIST.columnWidth - 1, LIST.rowHeight - 1, 12);
       ctx.fillStyle = COLOR.rowFill;
       ctx.fill();
       ctx.lineWidth = 1;
@@ -345,20 +369,13 @@
     ctx.textBaseline = "alphabetic";
   }
 
-  function drawFooter(ctx, options) {
+  // いちばん下の、非公式の断り
+  function drawFooter(ctx) {
     ctx.textBaseline = "alphabetic";
-    ctx.textAlign = "left";
-    ctx.fillStyle = COLOR.accent;
-    ctx.font = gothic(700, 22);
-    ctx.fillText(options.hashtag, MARGIN, 564);
-    ctx.textAlign = "right";
-    ctx.fillStyle = COLOR.dim;
-    ctx.font = gothic(400, 20);
-    ctx.fillText(String(options.url).replace(/^https?:\/\//, ""), WIDTH - MARGIN, 564);
     ctx.textAlign = "center";
     ctx.fillStyle = COLOR.faint;
     ctx.font = gothic(400, 18);
-    ctx.fillText(DISCLAIMER, WIDTH / 2, 604);
+    ctx.fillText(DISCLAIMER, WIDTH / 2, 600);
   }
 
   // 描く前に、題の書体と字を指定して読み込みを頼み、全部が終わるのを待つ。読めなくても止めない
@@ -398,10 +415,11 @@
       const ctx = canvas.getContext("2d");
       drawBackdrop(ctx);
       drawMates(ctx);
-      drawHeader(ctx, options, summary.total);
+      drawHeader(ctx, options);
       drawScore(ctx, summary);
+      drawSettingLine(ctx, options, summary);
       drawRows(ctx, summary.rows);
-      drawFooter(ctx, options);
+      drawFooter(ctx);
       return toBlob(canvas);
     });
   }

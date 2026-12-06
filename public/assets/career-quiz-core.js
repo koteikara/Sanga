@@ -1,6 +1,7 @@
 // Career Path SANGA（サンガ選手の経歴クイズ）の規則。
 //
-// 出題の対象、枠、四択、得点、Wikipedia のみの注記、シェア文、偏差値の計算を、ここ 1 本にまとめる。
+// 出題の対象、枠、四択、得点、Wikipedia のみの印、答え合わせで見せる選手の情報、称号、シェア文、偏差値の計算を、
+// ここ 1 本にまとめる。
 // 画面にも通信にも端末の保存領域にも触れない。乱数は引数で受け取るので、同じ乱数からは
 // 同じ 1 回ができる。規則を変えるときは tools/check-career-quiz-core.mjs のテストも直す。
 // 仕様は docs/career-quiz.md。
@@ -20,81 +21,115 @@
   const CHOICE_COUNT = 4; // 四択
   const MAX_POINTS = 10; // 1 問の満点
   const DEVIATION_MIN_COUNT = 100; // 偏差値を出すのに要る回数（仮の線）
-  const DEFAULT_DIFFICULTY = "normal";
+  // 1 回の中で、同じ人が不正解の候補に出る回数の上限（UX 改善リスト 5、2026-12-06）。足りないときだけ超える
+  const MAX_DISTRACTOR_REPEAT = 2;
 
-  const MODES = ["school", "pro"];
-  const TARGETS = ["current", "ob", "all"];
+  // ヒントは 3 つ（2026-12-06。それまでは学生時代のみ・プロも含むの 2 つ）。値 pro は「学生時代＋プロ」のまま
+  // （計測の値を変えないため）。proOnly は学校段を出さず、在籍したクラブだけを枠にする。
+  const MODES = ["school", "proOnly", "pro"];
   const SCHOOL_STAGES = ["elementary", "juniorHigh", "high", "university"];
-  const DIFFICULTIES = {
-    school: ["easy", "normal", "mixed"],
-    pro: ["easy", "normal", "hard", "mixed"],
-  };
+
+  // 対象の年代（暦に固定した 5 年の区切り。2026-12-06）。京都に在籍した年（kyotoYears）が 1 年でも重なれば入る。
+  // 一番古い区切りは「〜1994年」（データの一番古い在籍年度が 1994）。最後の区切り（2025年〜）は 2029 年までこのまま。
+  // 2030 年になったら LAST_ERA_START を 2030 にして「2030年〜」を足す。値（era2025 など）は変えないので、
+  // それまでの統計の行もそのまま使える（呼び名だけ「2025〜2029年」になる）。
+  const FIRST_ERA_END = 1994;
+  const LAST_ERA_START = 2025;
+  const ERA_SPAN = 5;
+  const ERAS = Object.freeze(
+    (function () {
+      const list = [{ value: "era" + FIRST_ERA_END, label: "〜" + FIRST_ERA_END + "年", from: -Infinity, to: FIRST_ERA_END }];
+      for (let from = FIRST_ERA_END + 1; from <= LAST_ERA_START; from += ERA_SPAN) {
+        const to = from + ERA_SPAN - 1;
+        const label = from === LAST_ERA_START ? from + "年〜" : from + "〜" + to + "年";
+        list.push({ value: "era" + from, label, from, to });
+      }
+      return list.map((era) => Object.freeze(era));
+    })()
+  );
+  // 対象は、2026/2027シーズンのチーム・年代・全員（2026-12-06。それまでの OB はなくした）
+  const TARGETS = ["current"].concat(ERAS.map((era) => era.value), ["all"]);
 
   const LABELS = Object.freeze({
-    mode: Object.freeze({ school: "学生時代のみ", pro: "プロも含む" }),
-    target: Object.freeze({ current: "2026/2027シーズンのチーム", ob: "OB", all: "全員" }),
-    difficulty: Object.freeze({ easy: "やさしい", normal: "ふつう", hard: "むずかしい", mixed: "指定なし（混ぜる）" }),
+    mode: Object.freeze({ school: "学生時代のみ", proOnly: "プロのみ", pro: "学生時代＋プロ" }),
+    // 設定の選択肢に添える一言（何が枠になるか）
+    modeNote: Object.freeze({
+      school: "小学〜大学の学校が枠になります",
+      proOnly: "在籍したクラブが枠になります",
+      pro: "学校のあとに、在籍したクラブが続きます",
+    }),
+    target: Object.freeze(
+      Object.assign(
+        { current: "2026/2027シーズンのチーム", all: "全員" },
+        Object.fromEntries(ERAS.map((era) => [era.value, era.label]))
+      )
+    ),
+    group: Object.freeze({ now: "2026/2027シーズンのチーム", ob: "OB" }),
     stage: Object.freeze({ elementary: "小学", juniorHigh: "中学", high: "高校", university: "大学" }),
     pro: "プロ",
-    result: Object.freeze({ correct: "正解", incorrect: "不正解", skip: "スキップ" }),
+    result: Object.freeze({ correct: "正解", incorrect: "不正解", skip: "わからない" }),
   });
 
-  // 正解は 🟣、不正解とスキップは ❌（2026-12-06 Kou。緑と赤の丸は紛らわしいため）。どちらも 1 つのコードポイント。
+  // 国籍の表示名（答え合わせで出す。2026-12-06）。表に無いコードは大文字のコードのまま出す
+  const NATIONALITY_LABELS = Object.freeze({
+    jp: "日本",
+    br: "ブラジル",
+    kr: "韓国",
+    ng: "ナイジェリア",
+    nl: "オランダ",
+    kp: "朝鮮民主主義人民共和国",
+    bf: "ブルキナファソ",
+    rs: "セルビア",
+    nz: "ニュージーランド",
+  });
+
+  // 結果の称号（得点 ÷ 満点の割合で決める。上から順に見て、最初に満たしたもの）
+  const RANKS = Object.freeze([
+    Object.freeze({ min: 1, title: "サンガ博士" }),
+    Object.freeze({ min: 0.8, title: "サンガ通" }),
+    Object.freeze({ min: 0.6, title: "スタジアムの常連" }),
+    Object.freeze({ min: 0.4, title: "ゴール裏の仲間" }),
+    Object.freeze({ min: 0.2, title: "観戦デビュー" }),
+    Object.freeze({ min: 0, title: "これから知っていこう" }),
+  ]);
+
+  // 正解は 🟣、不正解と「わからない」は ❌（2026-12-06 Kou。緑と赤の丸は紛らわしいため）。どちらも 1 つのコードポイント。
   const SHARE_MARKS = { correct: "🟣", incorrect: "❌", skip: "❌" };
-  // シェア文の難易度だけは、指定なしを短く「混ぜる」と書く。画面の呼び名（LABELS）は変えない。
-  const SHARE_DIFFICULTY_LABELS = Object.freeze(Object.assign({}, LABELS.difficulty, { mixed: "混ぜる" }));
 
   // ── 設定 ─────────────────────────────────────────────
 
-  function hasDifficulty(target) {
-    return target !== "current";
+  function eraOf(target) {
+    return ERAS.find((era) => era.value === target) || null;
   }
 
-  // 設定画面に出す難易度。2026/2027シーズンのチームには難易度が無い。
-  function difficultyOptions(mode, target) {
-    if (!MODES.includes(mode) || !TARGETS.includes(target) || !hasDifficulty(target)) return [];
-    return DIFFICULTIES[mode].map((value) => ({ value, label: LABELS.difficulty[value] }));
+  // 設定画面に出す対象の選択肢（並び順）
+  function targetOptions() {
+    return TARGETS.map((value) => ({ value, label: LABELS.target[value], era: eraOf(value) !== null }));
   }
 
-  // 選べる設定は 16 通り。
+  // 選べる設定は 30 通り（ヒント 3 × 対象 10）。難易度は 2026-12-06 になくした（いつも全部から出す）。
   function settings() {
     const list = [];
     for (const target of TARGETS) {
-      for (const mode of MODES) {
-        if (!hasDifficulty(target)) {
-          list.push({ mode, target, difficulty: null });
-          continue;
-        }
-        for (const difficulty of DIFFICULTIES[mode]) list.push({ mode, target, difficulty });
-      }
+      for (const mode of MODES) list.push({ mode, target });
     }
     return list;
   }
 
+  // 難易度のキーがあっても、null か undefined なら受け付ける（それより前の形の設定を壊さないため）
   function isValidSetting(setting) {
     if (!setting || !MODES.includes(setting.mode) || !TARGETS.includes(setting.target)) return false;
-    if (!hasDifficulty(setting.target)) return setting.difficulty === null || setting.difficulty === undefined;
-    return DIFFICULTIES[setting.mode].includes(setting.difficulty);
+    return setting.difficulty === null || setting.difficulty === undefined;
   }
 
   function normalizeSetting(setting) {
-    return {
-      mode: setting.mode,
-      target: setting.target,
-      difficulty: hasDifficulty(setting.target) ? setting.difficulty : null,
-    };
+    return { mode: setting.mode, target: setting.target };
   }
 
-  // 設定の 1 行（ヒント・対象・難易度）。2026/2027シーズンのチームは難易度を省く。
-  function joinSetting(setting, difficultyLabels) {
-    const parts = [LABELS.mode[setting.mode], LABELS.target[setting.target]];
-    if (hasDifficulty(setting.target)) parts.push(difficultyLabels[setting.difficulty]);
-    return parts.join("・");
-  }
-
-  // 画面用。指定なしは「指定なし（混ぜる）」。
+  // 設定の 1 行（ヒント・対象）。年代は「1995〜1999年の選手」と書く
   function settingLabel(setting) {
-    return joinSetting(setting, LABELS.difficulty);
+    const target = eraOf(setting.target) ? LABELS.target[setting.target] + "の選手" : LABELS.target[setting.target];
+    return [LABELS.mode[setting.mode], target].join("・");
   }
 
   // ── データ ────────────────────────────────────────────
@@ -149,28 +184,33 @@
 
   // ── 出題の対象 ──────────────────────────────────────────
 
-  // 難易度は学校段の数で決まる。
-  function tierOf(player, mode) {
-    const count = player.eligible.schoolStages;
-    if (count >= 3) return "easy";
-    if (mode === "school") return "normal";
-    return count >= 1 ? "normal" : "hard";
+  // 京都に在籍した年が、その年代の区切りに 1 年でも重なるか。kyotoYears の無い選手は、どの年代にも入らない
+  function inEra(player, era) {
+    const years = player.kyotoYears;
+    if (!isPlainObject(years) || !Number.isInteger(years.from) || !Number.isInteger(years.to)) return false;
+    return years.from <= era.to && years.to >= era.from;
   }
 
   function matchesTarget(player, target) {
     if (target === "current") return player.group === "now";
-    if (target === "ob") return player.group === "ob";
+    const era = eraOf(target);
+    if (era) return inEra(player, era);
     return true;
+  }
+
+  // そのヒントで出題できるか。プロのみは、学生時代＋プロで出せて、在籍したクラブが 2 つ以上ある選手
+  // （クラブが 1 つだけだと、最初の枠で答えが決まってしまうため）
+  function eligibleFor(player, mode) {
+    if (mode === "proOnly") return player.eligible.pro === true && splitPro(player.stages && player.stages.pro).length >= 2;
+    return player.eligible[mode] === true;
   }
 
   function pool(players, setting) {
     if (!Array.isArray(players) || !isValidSetting(setting)) return [];
-    const { mode, target, difficulty } = normalizeSetting(setting);
+    const { mode, target } = normalizeSetting(setting);
     return players.filter((player) => {
       if (!isPlainObject(player) || !isPlainObject(player.eligible)) return false;
-      if (!matchesTarget(player, target) || player.eligible[mode] !== true) return false;
-      if (difficulty === null || difficulty === "mixed") return true;
-      return tierOf(player, mode) === difficulty;
+      return matchesTarget(player, target) && eligibleFor(player, mode);
     });
   }
 
@@ -201,30 +241,72 @@
       .filter((club) => club !== "");
   }
 
-  // 学校段は値がある段だけ、1 段 1 枠。プロも含むのときは、続けて 1 クラブ 1 枠。
+  // 京都（サンガ）の枠か。答え合わせで強調する。プロ経歴の「京都」「京都（期限付き）」と、学校段のサンガのユース
+  const HOME_PATTERN = /^京都(（期限付き）)?$|サンガ/;
+  function isHome(text) {
+    return HOME_PATTERN.test(text);
+  }
+
+  // 学校段は値がある段だけ、1 段 1 枠。学生時代＋プロでは、続けて 1 クラブ 1 枠。プロのみでは、クラブだけ。
   // 空の段があってもラベルは詰め直さない（小学が空なら、最初の枠は「中学」）。
+  // gapsBefore は、その枠のすぐ前にある空の学校段（中学と大学の間の高校など。値のある段どうしの間だけ）。
+  // 画面で「記録なし」と薄く出す（UX 改善リスト 20）。枠ではないので、数えない。
   function boxes(player, mode) {
     const stages = isPlainObject(player.stages) ? player.stages : {};
     const wikiOnly = Array.isArray(player.wikiOnly) ? player.wikiOnly : [];
     const proWikiOnly = Array.isArray(player.proWikiOnly) ? player.proWikiOnly : [];
     const list = [];
 
-    for (const key of SCHOOL_STAGES) {
-      const text = stages[key];
-      if (typeof text !== "string" || text.trim() === "") continue;
-      list.push({ key, label: LABELS.stage[key], text, wikiOnly: wikiOnly.includes(key) });
+    if (mode !== "proOnly") {
+      let gaps = [];
+      for (const key of SCHOOL_STAGES) {
+        const text = stages[key];
+        if (typeof text !== "string" || text.trim() === "") {
+          if (list.length > 0) gaps.push(LABELS.stage[key]);
+          continue;
+        }
+        list.push({ key, label: LABELS.stage[key], text, wikiOnly: wikiOnly.includes(key), gapsBefore: gaps });
+        gaps = [];
+      }
     }
-    if (mode === "pro") {
+    if (mode === "pro" || mode === "proOnly") {
       splitPro(stages.pro).forEach((club, index) => {
         list.push({
           key: "pro" + (index + 1),
           label: LABELS.pro + (index + 1),
           text: club,
           wikiOnly: proWikiOnly.includes(index),
+          gapsBefore: [],
         });
       });
     }
     return list;
+  }
+
+  // 答え合わせと結果で見せる、選手の情報（UX 改善リスト 4）。経歴はヒントの種類によらず全部（学校段とプロ）。
+  // 出題中の画面には渡さない（view は答えたあとだけ入れる）。
+  function profile(player) {
+    const years = isPlainObject(player.kyotoYears) ? player.kyotoYears : null;
+    const nationality = isNationalityCode(player.nationality) ? player.nationality : null;
+    return {
+      id: player.id,
+      name: player.name,
+      position: player.position,
+      nationality: nationality ? NATIONALITY_LABELS[nationality] || nationality.toUpperCase() : null,
+      kyotoYears: years && Number.isInteger(years.from) && Number.isInteger(years.to) ? { from: years.from, to: years.to } : null,
+      career: boxes(player, "pro").map((box) => ({
+        label: box.label,
+        text: box.text,
+        home: isHome(box.text),
+        wikiOnly: box.wikiOnly,
+      })),
+    };
+  }
+
+  // 京都の在籍年の書き方（「1998〜1999年」「2026年」）
+  function yearsText(years) {
+    if (!years) return "";
+    return years.from === years.to ? years.from + "年" : years.from + "〜" + years.to + "年";
   }
 
   // 同じ経歴か。その問の段階（mode）で見える枠のラベルと中身を、順につないで比べる。
@@ -246,6 +328,12 @@
 
   // ── 1 回ぶんを組み立てる ───────────────────────────────────
 
+  // ポジションは「MF」か、京都での登録が年で違う選手の「DF/MF」のような併記。
+  function sharesPosition(a, b) {
+    const mine = a.position.split("/");
+    return b.position.split("/").some((position) => mine.includes(position));
+  }
+
   function shuffle(list, rng) {
     const copy = list.slice();
     for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -260,63 +348,78 @@
   // 不正解の 3 人を選ぶ。どの段でも、答えやすでに選んだ人と同じ名前の人・同じ経歴（careerKey）の人は
   // 入れない。各段の中では、答えと同じポジションの人を先に引く。
   //
-  // 国籍の区分が使えないデータ（いまの公開データ）: 設定の対象（members）から選ぶ（段 1）。
-  //   乱数の使い方は、同じ経歴を外す前と同じ（同じ seed からは、同じ経歴の人の所だけが変わる）。
-  //   足りないとき（ふつうは起きない）は、段 2・段 3 と同じ範囲から足す。
-  // 区分が使えるデータ: 答えと同じ区分（日本 / 外国）の人だけで、次の順に広げる。
-  //   段 1 設定の対象 → 段 2 同じ対象の範囲（2026/2027シーズンのチーム / OB / 全員）のデータ全体（出題の条件と難易度は見ない）
+  // 答えと同じ区分（日本 / 外国。国籍の区分が使えないデータでは区分を見ない）の人だけで、次の順に広げる。
+  //   段 1 設定の対象 → 段 2 同じ対象の範囲（2026/2027シーズンのチーム / その年代 / 全員）のデータ全体（出題の条件は見ない）
   //   → 段 3 データ全体。それでも足りないときだけ、段 4 で別の区分の人を設定の対象から足す。
-  // 戻り値の stage は、3 人目が決まった段（テストで数えるため。画面には出さない）。
-  function pickDistractors(context, answer, rng) {
+  //
+  // avoid（名前の集まり）は、その回のほかの問の正解の人と、不正解の候補に上限まで出た人（UX 改善リスト 5）。
+  // 段 1・段 2 をまず avoid を外して試し、足りなければ avoid も入れて試してから、段 3 へ広げる
+  // （同じ対象の範囲の人を、ほかの年代の人より先に使う）。段 3・段 4 も同じく、外して試してから入れる。
+  // 戻り値の stage は、選んだ人がいちばん外側のどの段から来たか。relaxed は、avoid の人を入れたか
+  // （どちらもテストで数えるため。画面には出さない）。
+  function pickDistractors(context, answer, rng, avoid) {
     const { members, players, mode, target, useGroups } = context;
+    const avoided = avoid instanceof Set ? avoid : new Set();
     const picked = [];
     const names = new Set([answer.name]);
     // 四択の 4 人は、経歴（その段階で見える枠の並び）がみな違う。同じ経歴の人は区別できないため。
     const keys = new Set([careerKey(answer, mode)]);
     let stage = 0;
+    let strict = true;
+    let relaxed = false;
 
-    function take(list) {
+    function take(number, list) {
       for (const player of list) {
         if (picked.length === CHOICE_COUNT - 1) return;
+        if (strict && avoided.has(player.name)) continue;
         const key = careerKey(player, mode);
         if (names.has(player.name) || keys.has(key)) continue;
         names.add(player.name);
         keys.add(key);
         picked.push(player);
+        if (!strict) relaxed = true;
+        if (number > stage) stage = number;
       }
     }
+    // 同じポジション = 登録が 1 つでも重なる（「DF/MF」の答えなら DF・MF・「MF/FW」の人も同じ）。
     function samePositionFirst(list) {
-      const samePosition = shuffle(list.filter((player) => player.position === answer.position), rng);
-      const rest = shuffle(list.filter((player) => player.position !== answer.position), rng);
+      const samePosition = shuffle(list.filter((player) => sharesPosition(player, answer)), rng);
+      const rest = shuffle(list.filter((player) => !sharesPosition(player, answer)), rng);
       return samePosition.concat(rest);
     }
     function step(number, list) {
       if (picked.length === CHOICE_COUNT - 1) return;
-      take(samePositionFirst(list.filter((player) => player.name !== answer.name && !names.has(player.name))));
-      if (picked.length === CHOICE_COUNT - 1 && stage === 0) stage = number;
+      take(number, samePositionFirst(list.filter((player) => player.name !== answer.name && !names.has(player.name))));
+    }
+    // avoid を外して試し、足りなければ avoid も入れてもう一度
+    function tryBoth(run) {
+      strict = true;
+      run();
+      if (picked.length < CHOICE_COUNT - 1 && avoided.size > 0) {
+        strict = false;
+        run();
+        strict = true;
+      }
     }
 
     const group = groupOf(answer);
     const sameGroup = (player) => !useGroups || groupOf(player) === group;
     const inScope = (player) => matchesTarget(player, target);
 
-    if (useGroups) {
+    tryBoth(() => {
       step(1, members.filter(sameGroup));
-    } else {
-      // 区分なし: 以前と同じく、同じ名前だけを除いた対象を 2 回のシャッフルで並べる
-      take(samePositionFirst(members.filter((player) => player.name !== answer.name)));
-      if (picked.length === CHOICE_COUNT - 1) stage = 1;
-    }
-    step(2, players.filter((player) => inScope(player) && sameGroup(player)));
-    step(3, players.filter(sameGroup));
-    if (useGroups) step(4, members);
-    return { picked, stage };
+      step(2, players.filter((player) => inScope(player) && sameGroup(player)));
+    });
+    tryBoth(() => step(3, players.filter(sameGroup)));
+    if (useGroups) tryBoth(() => step(4, members));
+    return { picked, stage, relaxed };
   }
 
   // 1 回ぶんの問と四択を先に全部決める。乱数を使うのはここだけ。
   // 設定が選べないもの、または四択が作れない対象なら null。
-  // 正解には、同じ名前の選手を 1 回に 1 人しか使わない。別の問の不正解に、同じ名前のもう 1 人が
-  // 出ることはある（防ぐと、狭い対象で四択が作れなくなるおそれがあるため、防がない）。
+  // 正解には、同じ名前の選手を 1 回に 1 人しか使わない。その回の正解の人（同じ名前の人も）は、なるべく
+  // 不正解の候補に出さない。同じ人が不正解の候補に出るのは、なるべく 1 回に MAX_DISTRACTOR_REPEAT 回まで。
+  // どちらも、候補が足りないときだけ超える（pickDistractors の avoid）。
   function start(players, setting, rng) {
     const random = typeof rng === "function" ? rng : Math.random;
     if (!isValidSetting(setting)) return null;
@@ -340,16 +443,23 @@
       target: normalized.target,
       useGroups: nationalityCoverage(players) === "all",
     };
+    const answerNames = new Set(answers.map((player) => player.name));
+    const shownAsWrong = new Map(); // 名前 → 不正解の候補に出た回数
     const questions = [];
     for (const answer of answers) {
-      const { picked, stage } = pickDistractors(context, answer, random);
+      const avoid = new Set(Array.from(answerNames).filter((name) => name !== answer.name));
+      for (const [name, count] of shownAsWrong) if (count >= MAX_DISTRACTOR_REPEAT) avoid.add(name);
+      const { picked, stage, relaxed } = pickDistractors(context, answer, random, avoid);
       if (picked.length !== CHOICE_COUNT - 1) return null; // データ全体でも四択が作れない（ふつうは起きない）
+      for (const player of picked) shownAsWrong.set(player.name, (shownAsWrong.get(player.name) || 0) + 1);
       const choices = shuffle([answer].concat(picked), random);
       questions.push({
         player: { id: answer.id, name: answer.name, position: answer.position },
         boxes: boxes(answer, normalized.mode),
-        choices: choices.map((player) => ({ id: player.id, name: player.name })),
+        // 選んだ人の情報は、答え合わせで「あなたの答え」の経歴を並べるために持つ（出題中の view には入れない）
+        choices: choices.map((player) => ({ id: player.id, name: player.name, profile: profile(player) })),
         choiceStage: stage,
+        relaxed,
       });
     }
 
@@ -369,7 +479,7 @@
     return Object.assign({}, state, { opened: state.opened + 1 });
   }
 
-  // 注記を出すのは、答えた時点で開いていた枠に Wikipedia のみがあるときだけ。
+  // 答えた時点で開いていた枠に Wikipedia のみがあるか（計測には使わない。結果の注記を出すかに使う）
   function hasOpenedWikiOnly(question, opened) {
     return question.boxes.slice(0, opened).some((box) => box.wikiOnly);
   }
@@ -410,22 +520,35 @@
     return state.outcomes.reduce((total, outcome) => total + outcome.points, 0);
   }
 
-  // いまの問を、画面に出す形にする。出題中は、閉じた枠の中身を渡さない。
-  // 発表では全部の枠の中身を渡し、答えた時点で開いていたかどうかを open で伝える。
+  // いまの問を、画面に出す形にする。出題中は、閉じた枠の中身と Wikipedia のみの印を渡さない。
+  // 発表では全部の枠の中身と印を渡し、答えた時点で開いていたかどうかを open で伝える。
+  // answered は答え終わった問の数（進行のリングに使う。UX 改善リスト 19）。
+  // points は、いま当てたときの点。nextPoints は、次の枠を開いてから当てたときの点（開ける枠が無ければ null）。
   function view(state) {
     const question = currentQuestion(state);
     const outcome = state.phase === "question" ? null : state.outcomes[state.index];
     const opened = outcome ? outcome.opened : state.opened;
+    const count = question.boxes.length;
+    const chosen =
+      outcome && outcome.result === "incorrect" ? question.choices.find((choice) => choice.id === outcome.chosenId) : null;
+    const answerChoice = question.choices.find((choice) => choice.id === question.player.id);
     return {
       phase: state.phase,
       number: state.index + 1,
       total: state.questions.length,
+      answered: state.outcomes.length,
       score: totalScore(state),
+      // Wikipedia のみの印は、答えたあとだけ渡す（出題中は手がかりにならない印で気を散らさない。UX 改善リスト 12）
       boxes: question.boxes.map((box, index) => {
         const open = index < opened;
-        return { key: box.key, label: box.label, open, text: open || outcome ? box.text : null };
+        const entry = { key: box.key, label: box.label, open, text: open || outcome ? box.text : null, gapsBefore: box.gapsBefore.slice() };
+        if (outcome) entry.wikiOnly = box.wikiOnly;
+        return entry;
       }),
-      canOpenNext: state.phase === "question" && state.opened < question.boxes.length,
+      opened,
+      points: state.phase === "question" ? score(count, opened) : null,
+      nextPoints: state.phase === "question" && opened < count ? score(count, opened + 1) : null,
+      canOpenNext: state.phase === "question" && state.opened < count,
       choices: question.choices.map((choice) => ({ id: choice.id, name: choice.name })),
       isLast: state.index + 1 >= state.questions.length,
       outcome: outcome
@@ -437,6 +560,8 @@
             wikiNote: outcome.wikiNote,
             name: question.player.name,
             position: question.player.position,
+            profile: answerChoice ? answerChoice.profile : null,
+            chosen: chosen ? chosen.profile : null,
           }
         : null,
     };
@@ -449,9 +574,19 @@
     return LABELS.result[result];
   }
 
+  // 称号（UX 改善リスト 13）。得点 ÷ 満点の割合で決める。満点は問数 × 10
+  function rankOf(points, total) {
+    const max = total * MAX_POINTS;
+    const ratio = max > 0 ? points / max : 0;
+    return (RANKS.find((rank) => ratio >= rank.min) || RANKS[RANKS.length - 1]).title;
+  }
+
   function summary(state) {
     const rows = state.outcomes.map((outcome, index) => {
       const question = state.questions[index];
+      const answerChoice = question.choices.find((choice) => choice.id === question.player.id);
+      const chosen =
+        outcome.result === "incorrect" ? question.choices.find((choice) => choice.id === outcome.chosenId) : null;
       return {
         number: index + 1,
         name: question.player.name,
@@ -460,24 +595,31 @@
         opened: outcome.opened,
         boxCount: question.boxes.length,
         text: resultText(outcome.result, question.boxes.length, outcome.opened),
+        profile: answerChoice ? answerChoice.profile : null,
+        chosen: chosen ? chosen.profile : null,
       };
     });
+    const score = totalScore(state);
+    const shown = (entry) => entry && entry.career.some((box) => box.wikiOnly);
     return {
-      score: totalScore(state),
+      score,
       correct: rows.filter((row) => row.result === "correct").length,
       total: state.questions.length,
       finished: state.phase === "finished",
+      rank: rankOf(score, state.questions.length),
+      // 答え合わせで見せた経歴に Wikipedia のみの枠があったか（結果に注記を 1 回だけ出す。UX 改善リスト 12）
+      wikiNote: rows.some((row) => shown(row.profile) || shown(row.chosen)),
       rows,
     };
   }
 
-  // シェア文。選手の名前と偏差値は入れない。2 行目は副題。4 行目（設定）の指定なしは「混ぜる」（画面の呼び名より短い）。
+  // シェア文。選手の名前と偏差値は入れない。2 行目は副題。4 行目は設定（ヒント・対象）。
   function shareText(result, setting) {
     return [
       NAME + " " + result.total + "問チャレンジ " + result.score + "点（" + result.correct + "/" + result.total + "）",
       SUBTITLE,
       result.rows.map((row) => SHARE_MARKS[row.result]).join(""),
-      joinSetting(setting, SHARE_DIFFICULTY_LABELS),
+      settingLabel(setting),
       HASHTAG,
       PAGE_URL,
     ].join("\n");
@@ -498,12 +640,13 @@
   function findStat(stats, setting) {
     if (!isPlainObject(stats) || !Array.isArray(stats.settings) || !isValidSetting(setting)) return null;
     const wanted = normalizeSetting(setting);
+    // 難易度の付いた項目（2026-12-06 より前の設定）は、いまの設定と合わない
     const found = stats.settings.find(
       (entry) =>
         isPlainObject(entry) &&
         entry.mode === wanted.mode &&
         entry.target === wanted.target &&
-        (entry.difficulty === undefined ? null : entry.difficulty) === wanted.difficulty
+        (entry.difficulty === undefined || entry.difficulty === null)
     );
     return found || null;
   }
@@ -530,12 +673,19 @@
     CHOICE_COUNT,
     MAX_POINTS,
     DEVIATION_MIN_COUNT,
-    DEFAULT_DIFFICULTY,
+    MAX_DISTRACTOR_REPEAT,
+    MODES,
+    TARGETS,
+    ERAS,
     LABELS,
+    RANKS,
     settings,
-    difficultyOptions,
+    targetOptions,
     isValidSetting,
     settingLabel,
+    yearsText,
+    rankOf,
+    profile,
     isValidData,
     pool,
     poolInfo,

@@ -62,7 +62,7 @@
   <h2 id="quiz-events-title">1-2. クイズの回答の集計（Cloudflare Workers Analytics Engine）</h2>
   <p>クイズ「Career Path SANGA」のページ（<code>career-quiz.html</code>）では、問題の難しさや、どこでやめる人が多いかを知るために、次のことだけを Cloudflare, Inc. の Workers Analytics Engine に記録します。</p>
   <ul>
-    <li>何問目に答えたか、その結果（正解・不正解・スキップ）と、選んだ難易度</li>
+    <li>何問目に答えたか、その結果（正解・不正解・わからない）</li>
     <li>ページを開いてからの回の番号（多くの人が同じ番号になり、人を特定する ID ではありません。ブラウザには保存しません）</li>
     <li>シェアボタンを押したこと、押したボタンの種類（X・LINE・コピーなど）。実際に投稿したかどうかは分かりません。</li>
     <li>記録しないもの: Cookie、ブラウザに保存する ID、IP アドレス、ブラウザの種類、国。一人ひとりを見分ける情報は送りません。</li>
@@ -126,7 +126,7 @@
       </thead>
       <tbody>
         <tr><th scope="row">Cloudflare（Web Analytics）</th><td>すべてのページ（本番のみ）</td><td>見たページ、参照元、国、端末・ブラウザ・OS の種類、読み込み時間</td><td>閲覧数の集計</td></tr>
-        <tr><th scope="row">Cloudflare（Workers Analytics Engine）</th><td>クイズのページ（Career Path SANGA。本番のみ）</td><td>何問目・結果・難易度、回の番号（人を特定しない）、シェアボタンの種類</td><td>問題の見直し、利用状況の把握</td></tr>
+        <tr><th scope="row">Cloudflare（Workers Analytics Engine）</th><td>クイズのページ（Career Path SANGA。本番のみ）</td><td>何問目・結果、回の番号（人を特定しない）、シェアボタンの種類</td><td>問題の見直し、利用状況の把握</td></tr>
         <tr><th scope="row">楽天トラベル</th><td>アウェイ遠征ガイド、ホーム観戦ガイド</td><td>画像を読み込むときの通信情報</td><td>ホテルの写真の表示</td></tr>
         <tr><th scope="row">A8.net</th><td>アウェイ遠征ガイド、ホーム観戦ガイド</td><td>計測用画像を読み込むときの通信情報</td><td>提携リンクの成果の計測</td></tr>
         <tr><th scope="row">OpenStreetMap</th><td>アウェイ遠征ガイド、ホーム観戦ガイド</td><td>地図を読み込むときの通信情報と、見ているページのアドレス</td><td>地図の表示</td></tr>
