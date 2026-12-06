@@ -888,7 +888,7 @@ body.is-playing .page-foot { display: none; }
 .row-open-verb { font-weight: 700; color: var(--accent); }
 .row-open-cost { color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* Wikipedia のみの印（答えたあとの経歴だけ）。読み上げでは「（Wikipedia のみ・未確認）」 */
+/* 公式で確かめていない経歴の印（答えたあとの経歴だけ）。読み上げでは「（公式で確かめていない経歴）」 */
 .wiki-mark {
   margin-left: 2px;
   color: var(--check);

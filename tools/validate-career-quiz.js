@@ -26,7 +26,8 @@ const KYOTO_YEARS_KEYS = ['from', 'to'];
 const KYOTO_YEARS_MIN = 1994;
 const SCHOOL_STAGE_KEYS = ['elementary', 'juniorHigh', 'high', 'university'];
 const STAGE_KEYS = [...SCHOOL_STAGE_KEYS, 'pro'];
-const ELIGIBLE_KEYS = ['school', 'pro', 'schoolStages'];
+// schoolAndPro は学生時代＋プロで出せるか（2026-12-06 に足した。プロで出せる人は全員含む）
+const ELIGIBLE_KEYS = ['school', 'pro', 'schoolAndPro', 'schoolStages'];
 const GROUPS = ['now', 'ob'];
 const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
 // 京都での登録が年で違う選手は「DF/MF」のように併記する（2026-12-06 の決定）。GK → DF → MF → FW の順で、重ねない。
@@ -62,7 +63,8 @@ const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/'
 // クイズは利用者の端末に何も保存しない。
 const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'];
 
-// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰を足し、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足した）。データを差し替えたら、数を確かめてから
+// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰を足し、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足し、
+// 残る 8 人の経歴とデイビッジ・シルバの高校年代を足して、学生時代＋プロの条件をゆるめた）。データを差し替えたら、数を確かめてから
 // ここを書き換え、docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
 // --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
 // 国籍は四択の区分（groupOf: jp / foreign）と同じ分け方で数える。
@@ -74,16 +76,21 @@ const EXPECTED = {
   eligible: {
     school: {
       now: { easy: 28, normal: 5 },
-      ob: { easy: 94, normal: 81 },
+      ob: { easy: 94, normal: 83 },
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
-      ob: { easy: 90, normal: 132, hard: 29 },
+      ob: { easy: 90, normal: 138, hard: 29 },
     },
+    // 学生時代＋プロ（2026-12-06 にゆるめた）。プロで出せる 291 人に、プロ経歴が京都だけで学校段のある 20 人を足した数
+    schoolAndPro: { now: 43, ob: 268, withoutPro: 20 },
   },
-  overlap: { both: 188, schoolOnly: 20, proOnly: 97, neither: 9 },
-  proSource: { official: 51, official_and_wiki: 73, wiki: 177, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 73, wiki: 177, wikidata: 2 },
+  // プロで出せるか・学生時代のみで出せるかの組み合わせ（neither の 2 人、福西範宏とデイビッジ・シルバは、学生時代＋プロでだけ出せる）
+  overlap: { both: 189, schoolOnly: 21, proOnly: 102, neither: 2 },
+  // 掲載選手の一覧に載る人（どれかのヒントで出せる）と、どれにも出ない人
+  listed: { listed: 314, none: 0 },
+  proSource: { official: 53, official_and_wiki: 79, wiki: 177, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 79, wiki: 177, wikidata: 2 },
   nationality: {
     now: { jp: 32, foreign: 11 },
     ob: { jp: 234, foreign: 37 },
@@ -198,13 +205,17 @@ function recomputeEligible(stages) {
   }
 
   let otherClubs = 0;
-  for (const club of splitProClubs(stages.pro)) {
-    if (club !== '' && !isHomeClub(club)) otherClubs += 1;
+  const proClubs = splitProClubs(stages.pro).filter((club) => club !== '');
+  for (const club of proClubs) {
+    if (!isHomeClub(club)) otherClubs += 1;
   }
 
   return {
     school: schoolStages >= 2 && identifiable >= 1,
     pro: otherClubs >= 1,
+    // 学生時代＋プロ（2026-12-06 Kou「枠が2つ以上」にゆるめた）: プロ経歴があり、学校段とクラブを合わせて 2 枠以上で、
+    // 見分けられる枠（サンガの下部組織だけではない学校段か、京都のほかのクラブ）が 1 つ以上
+    schoolAndPro: proClubs.length >= 1 && schoolStages + proClubs.length >= 2 && (identifiable >= 1 || otherClubs >= 1),
     schoolStages,
   };
 }
@@ -496,8 +507,13 @@ function validatePlayer(player, index, seenIds, errors, baseYear) {
   for (const key of unknownKeys(eligible, ELIGIBLE_KEYS)) {
     errors.push(`${where}: eligible に仕様に無いキー「${key}」があります。`);
   }
-  if (typeof eligible.school !== 'boolean' || typeof eligible.pro !== 'boolean' || !Number.isInteger(eligible.schoolStages)) {
-    errors.push(`${where}: eligible は { school: 真偽, pro: 真偽, schoolStages: 整数 } の形にしてください。`);
+  if (
+    typeof eligible.school !== 'boolean' ||
+    typeof eligible.pro !== 'boolean' ||
+    typeof eligible.schoolAndPro !== 'boolean' ||
+    !Number.isInteger(eligible.schoolStages)
+  ) {
+    errors.push(`${where}: eligible は { school: 真偽, pro: 真偽, schoolAndPro: 真偽, schoolStages: 整数 } の形にしてください。`);
     return false;
   }
   const computed = recomputeEligible(player.stages);
@@ -521,8 +537,10 @@ function countPlayers(players) {
     eligible: {
       school: { now: { easy: 0, normal: 0 }, ob: { easy: 0, normal: 0 } },
       pro: { now: { easy: 0, normal: 0, hard: 0 }, ob: { easy: 0, normal: 0, hard: 0 } },
+      schoolAndPro: { now: 0, ob: 0, withoutPro: 0 },
     },
     overlap: { both: 0, schoolOnly: 0, proOnly: 0, neither: 0 },
+    listed: { listed: 0, none: 0 },
     proSource: { official: 0, official_and_wiki: 0, wiki: 0, wikidata: 0 },
     proWikiOnly: { official_and_wiki: 0, wiki: 0, wikidata: 0 },
     nationality: { now: { jp: 0, foreign: 0 }, ob: { jp: 0, foreign: 0 } },
@@ -530,11 +548,16 @@ function countPlayers(players) {
   };
 
   for (const player of players) {
-    const { school, pro, schoolStages } = player.eligible;
+    const { school, pro, schoolAndPro, schoolStages } = player.eligible;
     counts.groups[player.group] += 1;
     counts.positions[player.position] = (counts.positions[player.position] || 0) + 1;
     if (school) counts.eligible.school[player.group][schoolTier(schoolStages)] += 1;
     if (pro) counts.eligible.pro[player.group][proTier(schoolStages)] += 1;
+    if (schoolAndPro) {
+      counts.eligible.schoolAndPro[player.group] += 1;
+      if (!pro) counts.eligible.schoolAndPro.withoutPro += 1;
+    }
+    counts.listed[school || pro || schoolAndPro ? 'listed' : 'none'] += 1;
     if (school && pro) counts.overlap.both += 1;
     else if (school) counts.overlap.schoolOnly += 1;
     else if (pro) counts.overlap.proOnly += 1;
@@ -581,7 +604,8 @@ function summarize(counts) {
     `OB ${counts.groups.ob}`,
     `学校出題可 ${schoolEasy + schoolNormal}（やさしい ${schoolEasy}・ふつう ${schoolNormal}）`,
     `プロ出題可 ${proEasy + proNormal + proHard}（やさしい ${proEasy}・ふつう ${proNormal}・むずかしい ${proHard}）`,
-    `どちらにも出ない ${counts.overlap.neither}`,
+    `学生時代＋プロ出題可 ${counts.eligible.schoolAndPro.now + counts.eligible.schoolAndPro.ob}（プロ出題可のほかに ${counts.eligible.schoolAndPro.withoutPro}）`,
+    `どれにも出ない ${counts.listed.none}`,
     `proWikiOnly あり ${sum(counts.proWikiOnly)}（official_and_wiki ${counts.proWikiOnly.official_and_wiki}・wiki ${counts.proWikiOnly.wiki}・wikidata ${counts.proWikiOnly.wikidata}）`,
     `国籍 日本 ${counts.nationality.now.jp + counts.nationality.ob.jp}・外国 ${counts.nationality.now.foreign + counts.nationality.ob.foreign}`,
     `在籍年度 ${counts.kyotoYears.earliest}〜${counts.kyotoYears.latest}`,
