@@ -1474,17 +1474,19 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
   const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
-  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、加入内定の花城瑛汰を足した 314 人のデータ）。データを差し替えたら両方を直す
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足した 314 人のデータ）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 314, listed: 293, now: 42, ob: 251, neither: 21 }
+    { all: 314, listed: 305, now: 42, ob: 263, neither: 9 }
   );
   // プロのみで出せる人は、学生時代＋プロで出せる人に含まれる（一覧の条件は変わらない）
   for (const player of data.players) {
     if (core.pool([player], { mode: "proOnly", target: "all" }).length) assert.ok(player.eligible.pro, player.id);
   }
-  // 同じ名前の 2 人は両方載る
-  assert.deepEqual(listed.filter((player) => player.name === "パウリーニョ").map((player) => player.id), ["M201", "M398"]);
+  // 同じ登録名だった 2 人は、名前で区別する（2026-12-06 の決定。M398 は J リーグ公式の表記「パウリーニョ ボイア」から）。
+  // いまのデータに同じ名前の選手はいない（同じ名前の扱いは、作り物の選手で確かめる）
+  assert.deepEqual(listed.filter((player) => player.name.startsWith("パウリーニョ")).map((player) => [player.id, player.name]), [["M201", "パウリーニョ"], ["M398", "パウリーニョ・ボイア"]]);
+  assert.equal(new Set(data.players.map((player) => player.name)).size, data.players.length, "同じ名前の選手がいる");
   // データの並び（id の順）のまま
   const ids = data.players.map((player) => player.id);
   assert.deepEqual(ids, ids.slice().sort(), "データが id の順に並んでいる");
@@ -1495,6 +1497,14 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
     assert.ok(!js.includes(word), `career-quiz.js に ${word} がある`);
   }
   assert.match(js, /eligible\.school \|\| player\.eligible\.pro/, "一覧に載せる条件が変わった（ここと docs を直す）");
+  // いまの設定で出ない人は、薄い字だけでなく文字でも示す（2026-12-06 の案C。色だけに頼らない）
+  assert.match(js, /Core\.pool\(players, currentSetting\(\)\)/, "一覧の印は、いまの設定の出題の対象から付ける");
+  assert.ok(js.includes('"この設定では"') && js.includes('"出ません"'), "出ない人に「この設定では出ません」の文字を添える");
+  assert.match(js, /function renderPool\(\)[\s\S]*?updatePlayerList\(\);[\s\S]*?\n  \}/, "設定を変えるたびに一覧の印も付け直す");
+
+  // 案C の人数（2026-12-06 のデータ。21 人の調べ直しのあと）。学生時代のみ・全員では 97 人が出ない
+  const inSchoolAll = new Set(core.pool(data.players, { mode: "school", target: "all" }).map((player) => player.id));
+  assert.equal(listed.filter((player) => !inSchoolAll.has(player.id)).length, 97);
 });
 
 test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと合う。モーダルは見出しを持たず、画像にフォーカスできる", () => {
@@ -1521,12 +1531,12 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
   assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解と「わからない」の × の形");
 });
 
-// 実データの 30 通りの人数（2026-12-06、314 人のデータ。在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
+// 実データの 30 通りの人数（2026-12-06、314 人のデータ。21 人の調べ直しのあと。在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
 // 2026/2027シーズンのチームと全員は、データの検査の件数（EXPECTED.eligible）からも数え直す。
 const REAL_POOLS = {
   school: { current: 33, era1994: 11, era1995: 44, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 43, all: 208 },
-  proOnly: { current: 34, era1994: 15, era1995: 61, era2000: 49, era2005: 56, era2010: 55, era2015: 63, era2020: 74, era2025: 47, all: 273 },
-  pro: { current: 34, era1994: 15, era1995: 61, era2000: 49, era2005: 56, era2010: 55, era2015: 63, era2020: 74, era2025: 47, all: 273 },
+  proOnly: { current: 34, era1994: 16, era1995: 68, era2000: 50, era2005: 59, era2010: 58, era2015: 63, era2020: 74, era2025: 47, all: 285 },
+  pro: { current: 34, era1994: 16, era1995: 68, era2000: 50, era2005: 59, era2010: 58, era2015: 63, era2020: 74, era2025: 47, all: 285 },
 };
 
 test("実データ: 30 通りの設定の人数。どれも 10 人以上で遊べる。2026/2027シーズンのチームと全員は検査の件数と合う", () => {

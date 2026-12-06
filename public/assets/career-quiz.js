@@ -14,7 +14,7 @@
   "use strict";
 
   const Core = window.CareerQuizCore;
-  const DATA_URL = "data/career-quiz.json?v=7b6bc336";
+  const DATA_URL = "data/career-quiz.json?v=99133ee0";
 
   // runId はページを開いてからの回の番号。メモリ上の変数だけで持ち、保存しない。
   // 最初は 1。最初の「はじめる」では増やさず、結果から「同じ設定でもう一度」「設定を変える」を押すたびに 1 増やす。
@@ -323,6 +323,7 @@
     }
     els.start.disabled = !info.playable;
     els.quickStart.disabled = !info.playable;
+    updatePlayerList();
   }
 
   function renderSetup() {
@@ -333,27 +334,67 @@
   // 掲載選手の一覧（設定の面にだけ置く。出題・結果の面では、面ごと隠れる）。
   // 載せるのは、どれかのヒントで出題できる選手（eligible.school || eligible.pro。プロのみで出せる人は pro に含まれる）。
   // 2026/2027シーズンのチーム → OB の順に、それぞれデータの並び（id の順）のまま名前だけを並べる。
-  // 同じ名前の 2 人（パウリーニョ）は両方載せる。名前は textContent で入れる（HTML として解釈させない）。
+  // 同じ名前の選手がいても両方載せる（いまのデータにはいない）。名前は textContent で入れる（HTML として解釈させない）。
   // 読みのデータは無いので、かなを推測して足さない。名前をコンソールに出さない。
+  // いまの設定で出ない人は、薄い字にして「出ません」と添える（色だけに頼らない。読み上げでは「この設定では出ません」。
+  // 2026-12-06 Kou の案C）。設定を変えるたびに、renderPool() から updatePlayerList() で付け直す。
+  let listed = []; // 一覧に載せる選手（データの並び）
+  const listItems = new Map(); // 選手の id → 一覧の <li>
+  const listGroups = []; // { group, title } 組の名前の <p>
+
   function renderPlayerList() {
-    const listed = players.filter((player) => player.eligible.school || player.eligible.pro);
+    listed = players.filter((player) => player.eligible.school || player.eligible.pro);
+    listItems.clear();
+    listGroups.length = 0;
     const groups = [
       { group: "now", label: Core.LABELS.group.now },
       { group: "ob", label: Core.LABELS.group.ob },
     ];
-    const parts = [];
+    const parts = [make("p", "list-legend", "薄い字で「出ません」と付いた選手は、いまの設定では出ません。")];
     for (const { group, label } of groups) {
       const members = listed.filter((player) => player.group === group);
       if (members.length === 0) continue;
       const title = make("p", "list-group");
-      title.append(label, "（", num(members.length), "人）");
+      listGroups.push({ group, label, title });
       const names = make("ul", "names");
-      names.append(...members.map((player) => make("li", null, player.name)));
+      names.append(
+        ...members.map((player) => {
+          const item = make("li", null, player.name);
+          listItems.set(player.id, item);
+          return item;
+        })
+      );
       parts.push(title, names);
     }
-    els.playerListSummary.replaceChildren("掲載選手の一覧（", num(listed.length), "人）");
     els.playerListGroups.replaceChildren(...parts);
     els.playerList.hidden = false;
+    updatePlayerList();
+  }
+
+  function outMark() {
+    const mark = make("span", "list-out");
+    mark.append(make("span", "visually-hidden", "この設定では"), "出ません");
+    return mark;
+  }
+
+  function updatePlayerList() {
+    if (!players || listItems.size === 0) return;
+    const inSetting = new Set(Core.pool(players, currentSetting()).map((player) => player.id));
+    for (const player of listed) {
+      const item = listItems.get(player.id);
+      const out = !inSetting.has(player.id);
+      item.classList.toggle("is-out", out);
+      const mark = item.querySelector(".list-out");
+      if (out && !mark) item.append(outMark());
+      if (!out && mark) mark.remove();
+    }
+    const shown = listed.filter((player) => inSetting.has(player.id)).length;
+    els.playerListSummary.replaceChildren("掲載選手の一覧（", num(listed.length), "人。この設定で出るのは", num(shown), "人）");
+    for (const { group, label, title } of listGroups) {
+      const members = listed.filter((player) => player.group === group);
+      const shownInGroup = members.filter((player) => inSetting.has(player.id)).length;
+      title.replaceChildren(label, "（", num(members.length), "人。この設定で出るのは", num(shownInGroup), "人）");
+    }
   }
 
   els.form.addEventListener("change", (event) => {
