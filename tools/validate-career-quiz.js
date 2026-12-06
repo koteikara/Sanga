@@ -89,8 +89,8 @@ const EXPECTED = {
   overlap: { both: 193, schoolOnly: 19, proOnly: 101, neither: 2 },
   // 掲載選手の一覧に載る人（どれかのヒントで出せる）と、どれにも出ない人
   listed: { listed: 315, none: 0 },
-  proSource: { official: 55, official_and_wiki: 81, wiki: 177, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 81, wiki: 177, wikidata: 2 },
+  proSource: { official: 55, official_and_wiki: 82, wiki: 176, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 82, wiki: 176, wikidata: 2 },
   nationality: {
     now: { jp: 33, foreign: 11 },
     ob: { jp: 234, foreign: 37 },
