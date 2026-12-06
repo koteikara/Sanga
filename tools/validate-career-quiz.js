@@ -80,17 +80,17 @@ const EXPECTED = {
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
-      ob: { easy: 90, normal: 138, hard: 29 },
+      ob: { easy: 93, normal: 138, hard: 29 },
     },
-    // 学生時代＋プロ（2026-12-06 にゆるめた）。プロで出せる 291 人に、プロ経歴が京都だけで学校段のある 20 人を足した数
-    schoolAndPro: { now: 43, ob: 268, withoutPro: 20 },
+    // 学生時代＋プロ（2026-12-06 にゆるめた）。プロで出せる 294 人に、プロ経歴が京都だけで学校段のある 20 人を足した数（全員）
+    schoolAndPro: { now: 43, ob: 271, withoutPro: 20 },
   },
   // プロで出せるか・学生時代のみで出せるかの組み合わせ（neither の 2 人、福西範宏とデイビッジ・シルバは、学生時代＋プロでだけ出せる）
-  overlap: { both: 189, schoolOnly: 21, proOnly: 102, neither: 2 },
+  overlap: { both: 192, schoolOnly: 18, proOnly: 102, neither: 2 },
   // 掲載選手の一覧に載る人（どれかのヒントで出せる）と、どれにも出ない人
   listed: { listed: 314, none: 0 },
-  proSource: { official: 53, official_and_wiki: 79, wiki: 177, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 79, wiki: 177, wikidata: 2 },
+  proSource: { official: 54, official_and_wiki: 81, wiki: 177, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 81, wiki: 177, wikidata: 2 },
   nationality: {
     now: { jp: 32, foreign: 11 },
     ob: { jp: 234, foreign: 37 },
