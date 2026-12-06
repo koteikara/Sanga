@@ -63,36 +63,36 @@ const FORBIDDEN_REFERENCES = ['players.json', 'assets/players/', 'assets/logos/'
 // クイズは利用者の端末に何も保存しない。
 const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie'];
 
-// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰を足し、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足し、
+// 件数（データの基準日 2026-12-06。OB 18 人と国籍、加入内定の花城瑛汰とデューフエマニエル凛太朗を足し、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足し、
 // 残る 8 人の経歴とデイビッジ・シルバの高校年代を足して、学生時代＋プロの条件をゆるめた）。データを差し替えたら、数を確かめてから
 // ここを書き換え、docs/career-quiz.md の人数の表も同じ数にする。総数だけは package.json の
 // --expected-count で渡す。難易度は学校段の数で決まる（schoolTier / proTier）。
 // 国籍は四択の区分（groupOf: jp / foreign）と同じ分け方で数える。
 const EXPECTED = {
-  groups: { now: 43, ob: 271 },
-  distinctNames: 314,
+  groups: { now: 44, ob: 271 },
+  distinctNames: 315,
   // 京都での登録が年で違う選手は併記（2026-12-06 の決定）。
-  positions: { GK: 31, DF: 90, MF: 101, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
+  positions: { GK: 32, DF: 90, MF: 101, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
   eligible: {
     school: {
-      now: { easy: 28, normal: 5 },
+      now: { easy: 28, normal: 6 },
       ob: { easy: 94, normal: 83 },
     },
     pro: {
       now: { easy: 21, normal: 5, hard: 8 },
       ob: { easy: 93, normal: 138, hard: 29 },
     },
-    // 学生時代＋プロ（2026-12-06 にゆるめた）。プロで出せる 294 人に、プロ経歴が京都だけで学校段のある 20 人を足した数（全員）
-    schoolAndPro: { now: 43, ob: 271, withoutPro: 20 },
+    // 学生時代＋プロ（2026-12-06 にゆるめた）。プロで出せる 294 人に、プロ経歴が京都だけで学校段のある 21 人を足した数（全員）
+    schoolAndPro: { now: 44, ob: 271, withoutPro: 21 },
   },
   // プロで出せるか・学生時代のみで出せるかの組み合わせ（neither の 2 人、福西範宏とデイビッジ・シルバは、学生時代＋プロでだけ出せる）
-  overlap: { both: 192, schoolOnly: 18, proOnly: 102, neither: 2 },
+  overlap: { both: 192, schoolOnly: 19, proOnly: 102, neither: 2 },
   // 掲載選手の一覧に載る人（どれかのヒントで出せる）と、どれにも出ない人
-  listed: { listed: 314, none: 0 },
-  proSource: { official: 54, official_and_wiki: 81, wiki: 177, wikidata: 2 },
+  listed: { listed: 315, none: 0 },
+  proSource: { official: 55, official_and_wiki: 81, wiki: 177, wikidata: 2 },
   proWikiOnly: { official_and_wiki: 81, wiki: 177, wikidata: 2 },
   nationality: {
-    now: { jp: 32, foreign: 11 },
+    now: { jp: 33, foreign: 11 },
     ob: { jp: 234, foreign: 37 },
   },
   // 京都での在籍の最初の年度のいちばん古い年と、最後の年度のいちばん新しい年（2026-12-06〜）
