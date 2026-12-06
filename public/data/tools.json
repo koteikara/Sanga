@@ -102,6 +102,20 @@
       }
     },
     {
+      "id": "seat-view-simulator",
+      "name": "サンガスタジアム by KYOCERA 座席見え方シミュレーター",
+      "description": "サンガスタジアムの席を選ぶと、その席からのおおよその見え方を3Dで確かめられます。最大4席を比べることもできます。",
+      "href": "https://sites.google.com/view/sangastadium-view-4",
+      "thumb": "assets/thumbs/seat-view-simulator.webp?v=52c80ea6",
+      "thumbAlt": "座席見え方シミュレーターの画面",
+      "accent": "#3b3486",
+      "section": "community",
+      "operator": {
+        "handle": "oku10161",
+        "profileUrl": "https://x.com/oku10161"
+      }
+    },
+    {
       "id": "season-2025",
       "name": "2025シーズン日程",
       "description": "2025シーズンの試合日程です。更新は終了しています。",
