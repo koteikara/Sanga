@@ -1441,10 +1441,10 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
   const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
-  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、313 人のデータ）。データを差し替えたら両方を直す
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、加入内定の花城瑛汰を足した 314 人のデータ）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 313, listed: 292, now: 41, ob: 251, neither: 21 }
+    { all: 314, listed: 293, now: 42, ob: 251, neither: 21 }
   );
   // プロのみで出せる人は、学生時代＋プロで出せる人に含まれる（一覧の条件は変わらない）
   for (const player of data.players) {
@@ -1488,10 +1488,10 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
   assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解と「わからない」の × の形");
 });
 
-// 実データの 30 通りの人数（2026-12-06、313 人のデータ。在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
+// 実データの 30 通りの人数（2026-12-06、314 人のデータ。在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
 // 2026/2027シーズンのチームと全員は、データの検査の件数（EXPECTED.eligible）からも数え直す。
 const REAL_POOLS = {
-  school: { current: 32, era1994: 11, era1995: 44, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 42, all: 207 },
+  school: { current: 33, era1994: 11, era1995: 44, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 43, all: 208 },
   proOnly: { current: 34, era1994: 15, era1995: 61, era2000: 49, era2005: 56, era2010: 55, era2015: 63, era2020: 74, era2025: 47, all: 273 },
   pro: { current: 34, era1994: 15, era1995: 61, era2000: 49, era2005: 56, era2010: 55, era2015: 63, era2020: 74, era2025: 47, all: 273 },
 };
