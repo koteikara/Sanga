@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-06",
   "source": "京都サンガF.C. 公式サイト",
   "players": [
     {
@@ -14,19 +14,6 @@
       "isMascot": false,
       "status": "active",
       "statusUntil": ""
-    },
-    {
-      "number": "2",
-      "nameEn": "FUKUDA",
-      "nameJa": "福田 心之助",
-      "nameKana": "",
-      "nameShort": "福田",
-      "position": "DF",
-      "nationality": "jp",
-      "image": "",
-      "isMascot": false,
-      "status": "loan-out",
-      "statusUntil": "2027-06-30"
     },
     {
       "number": "5",

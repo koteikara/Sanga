@@ -76,7 +76,7 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 ## 現在の正本
 
 - 日程: `public/data/matches.json`（53件）
-- 選手: `public/data/players.json`（43件。マスコット2件を含む）
+- 選手: `public/data/players.json`（42件。マスコット2件を含む）
 - Career Path SANGA（経歴クイズ）の選手データ: `public/data/career-quiz.json`（314件。予想スカッドの `players.json` とは別のデータ。もとのCSVと生成スクリプトはリポジトリに置かない。JSONを手で書き換えず、CSVから作り直す）
 - チケット販売スケジュール: `docs/sheets/ticket-sales.current.csv`（GitHub Actionsが1日1回、Jリーグチケット側を更新。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内も取得する。2026-10-27から一時停止し、2026-11-06に再開。スイッチは `.github/workflows/ticket-sales-sync.yml` の `PAUSE_OFFICIAL_SANGA_FETCH`（現在 `false`）。`true` で停止。停止中は既存CSVを空にしない）
 - ホーム戦の手入力販売: `docs/sheets/home-sales.manual.csv`（天皇杯など、Jリーグチケットに載らない案内。日次の取り込みは書き換えない）

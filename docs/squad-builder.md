@@ -342,6 +342,7 @@ LocalStorageの保存データが宙に浮きます。`findPlayer()` が null �
 ### 期限付き移籍中の選手
 
 `players.json` の `status` が `loan-out` の選手は、選手を選ぶ画面で既定では出しません。
+現在（2026-12-06）は `loan-out` の選手がいないので、チェックを入れても一覧は変わりません（データ側の経緯は `docs/players-data-schema.md`）。
 「期限付き移籍中の選手も選択肢に含める」を入れると、グレーで期限つきで並びます。
 判定は `isAway()`、注記は `awayNoteMarkup()`、見た目は `.picker-item.is-away`。
 
