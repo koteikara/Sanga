@@ -24,6 +24,7 @@ export const PAGES = [
   { key: "squad", title: "予想スカッド作成", lead: "スタメンを並べて、画像で共有。", accent: "#2f9e5f" },
   { key: "calendar", title: "過密日程|カレンダー", lead: "2026/27シーズンの試合間隔を色で見る。", accent: "#e0573f" },
   { key: "trade", title: "求・譲|投稿フォーマット", lead: "チケットやグッズの交換を、Xに投稿しやすく。", accent: "#8e44c4" },
+  { key: "career-quiz", title: "Career Path|SANGA", lead: "経歴をたどって当てる、サンガ選手の四択クイズ。", accent: "#a8248c" },
 ];
 
 async function loadChromium() {

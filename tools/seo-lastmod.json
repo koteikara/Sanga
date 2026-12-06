@@ -1,7 +1,7 @@
 {
   "index.html": {
-    "fingerprint": "dfff289b7210",
-    "lastmod": "2026-12-05"
+    "fingerprint": "fe3e3d3f74cf",
+    "lastmod": "2026-12-06"
   },
   "timeline.html": {
     "fingerprint": "d3c1b27bb85c",
@@ -39,6 +39,10 @@
     "fingerprint": "9bc3953c58fe",
     "lastmod": "2026-11-14"
   },
+  "career-quiz.html": {
+    "fingerprint": "51d15468f91c",
+    "lastmod": "2026-12-06"
+  },
   "TradePost/index-v1.html": {
     "fingerprint": "6d04c8ccebfc",
     "lastmod": "2026-11-14"
@@ -52,7 +56,7 @@
     "lastmod": "2026-11-14"
   },
   "privacy.html": {
-    "fingerprint": "202922cb3a1a",
+    "fingerprint": "0ad9e70b41e1",
     "lastmod": "2026-12-06"
   }
 }

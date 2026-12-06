@@ -12,7 +12,7 @@
 | SUPPORTER TIMELINE | `public/timeline.html` | `public/assets/timeline.css`、`public/assets/topbar.css`、`public/assets/timeline.js`、`index-nebula.js`（背景） | `public/data/calendar-events.json`（生成物）、`benefit-tickets.json`、`matches.json` |
 | アウェイ遠征ガイド | `public/away.html` | `public/assets/away.css`、`public/assets/topbar.css`、`public/assets/away-guide.js` | `public/data/away-guide.json`、`public/data/hotels/*.json`、`public/data/affiliates.json` |
 | ホーム観戦ガイド | `public/home.html`（英語版 `public/home-en.html`、韓国語版 `public/home-ko.html`） | `public/assets/away.css`（共有）、`public/assets/home.css`、`public/assets/topbar.css`、`public/assets/home-guide.js` | `public/data/home-guide.json`（手入力の案内）、`home-guide.{en,ko}.json`（訳の重ね書き）、`matches.json`、`hotel-index.json`、`public/data/hotels/*.json`、`affiliates.json` |
-| 入口ページ | `public/index.html` | `public/assets/index.css`、`index-page.js`、`index-nebula.js`、`index-motion.js` | `public/data/tools.json`（11件。現役7、サポーター仲間のツール＝外部サイト2、過去2。2026-12-03時点） |
+| 入口ページ | `public/index.html` | `public/assets/index.css`、`index-page.js`、`index-nebula.js`、`index-motion.js` | `public/data/tools.json`（12件。現役8、サポーター仲間のツール＝外部サイト2、過去2。2026-12-06時点） |
 | Career Path SANGA（サンガ選手の経歴クイズ） | `public/career-quiz.html` | `public/assets/career-quiz.css`、`public/assets/topbar.css`、`public/assets/career-quiz-core.js`（規則）、`public/assets/career-quiz-share-image.js`（結果の画像。ブラウザの中で描く）、`public/assets/career-quiz.js`（画面）、`public/assets/quiz-events.js`（計測）、`dm-serif-display-latin.woff2`（題。Timeline と共有）、`index-nebula.js`（背景） | `public/data/career-quiz.json`（314人）。入口・sitemap には載せず `noindex`（2026-12-05作成。`docs/career-quiz.md`、見た目は `docs/design/career-sanga-DESIGN.md`） |
 | プライバシーポリシー | `public/privacy.html` | `public/assets/privacy.css`、`public/assets/topbar.css` | なし（文面はHTMLに直接書く。お問い合わせ（Google フォーム）のリンク先は `tools/site-links.json` から生成。入口ページの ABOUT とフッターからリンクし、カードにはしない。2026-12-05作成。`docs/site-index.md`「お問い合わせとプライバシーポリシー」） |
 
@@ -32,7 +32,7 @@
 `public/assets/career-quiz-core.js` は、Career Path SANGA（サンガ選手の経歴クイズ）の規則（出題の対象、枠、四択、得点、シェア文、偏差値の計算）です。
 画面から切り離した関数の集まりで、クイズのページ `public/career-quiz.html` と、その画面のコード `public/assets/career-quiz.js` が読みます。
 `public/assets/career-quiz-share-image.js` は、クイズの結果を `<canvas>` で 1200×630（OGP 画像と同じ大きさ・紫の地）の PNG にする部品（`window.CareerQuizShareImage.render`）です。ブラウザの中だけで描き、どこへも送りません（2026-12-05。2026-12-06 に作り直した）。
-ページは入口にも sitemap にもつながず、`noindex` を付けています（2026-12-05時点）。仕様は `docs/career-quiz.md` です。
+2026-12-06 から、入口の現役のカードと sitemap に載せています（`noindex` を外した）。仕様は `docs/career-quiz.md` です。
 
 同梱のフォントは `public/assets/dm-serif-display-latin.woff2`（DM Serif Display、SIL OFL 1.1、全文は `dm-serif-display-OFL.txt`）だけです。SUPPORTER TIMELINE の題と、Career Path SANGA の題が読みます。
 2026-12-05 にクイズ用に置いた `public/assets/fonts/`（Shippori Mincho・JetBrains Mono）は、2026-12-06 に書体を Timeline にそろえたときに削除しました。取得元は `THIRD_PARTY_NOTICES.md` の「フォント」です。

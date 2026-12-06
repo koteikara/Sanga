@@ -42,6 +42,7 @@ const PAGES = [
   { file: "home-ko.html", ogp: "ogp/home.jpg", alt: "SANGA TOOLBOX 홈 직관 가이드 — 산가 스타디움 가는 법, 산책, 가메오카의 숙소.", priority: "0.6" },
   { file: "squad.html", ogp: "ogp/squad.jpg", alt: "SANGA TOOLBOX 予想スカッド作成 — スタメンを並べて、画像で共有。", priority: "0.8" },
   { file: "calendar.html", ogp: "ogp/calendar.jpg", alt: "SANGA TOOLBOX 過密日程カレンダー — 2026/27シーズンの試合間隔を色で見る。", priority: "0.8" },
+  { file: "career-quiz.html", ogp: "ogp/career-quiz.jpg", alt: "SANGA TOOLBOX Career Path SANGA — 経歴をたどって当てる、サンガ選手の四択クイズ。", priority: "0.8" },
   { file: "TradePost/index-v1.html", ogp: "ogp/trade.jpg", alt: "SANGA TOOLBOX 求・譲 投稿フォーマット — チケットやグッズの交換を、Xに投稿しやすく。", priority: "0.7" },
   { file: "sanga2025season.html", ogp: "ogp.jpg", alt: COMMON_ALT, priority: "0.3" },
   { file: "sanga_slides.html", ogp: "ogp.jpg", alt: COMMON_ALT, priority: "0.3" },

@@ -1,6 +1,15 @@
 {
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-06",
   "tools": [
+    {
+      "id": "career-quiz",
+      "name": "Career Path SANGA",
+      "description": "サンガ選手の経歴クイズ。学校とプロのクラブをヒントに、京都サンガに在籍した選手を四択で当てます。",
+      "href": "career-quiz.html",
+      "thumb": "assets/thumbs/career-quiz.webp?v=edcacdbd",
+      "accent": "#a8248c",
+      "section": "live"
+    },
     {
       "id": "supporter-timeline",
       "name": "サポータータイムライン",
