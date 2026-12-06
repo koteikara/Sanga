@@ -970,7 +970,7 @@ test("出題: 1 枠目だけ開いて始まり、閉じた枠の中身と Wikipe
   assert.equal(screen.answered, 0, "リングは答えた問の数で進む");
   assert.equal(screen.score, 0);
   assert.equal(screen.outcome, null);
-  assert.equal(screen.canOpenNext, true);
+  assert.equal(screen.canOpen, true);
   assert.equal(screen.opened, 1);
   assert.equal(screen.points, 10, "いま当てると 10 点");
   assert.equal(screen.nextPoints, core.score(count, 2), "次の枠を開いてから当てたときの点");
@@ -984,7 +984,7 @@ test("出題: 1 枠目だけ開いて始まり、閉じた枠の中身と Wikipe
   assert.ok(!JSON.stringify(screen).includes("wikiOnly"), "出題中の画面に Wikipedia のみの印を渡さない");
   // 渡すのはこの項目だけ。どれが正解かと、ポジションと、選手の情報は入っていない。
   assert.deepEqual(Object.keys(screen), [
-    "phase", "number", "total", "answered", "score", "boxes", "opened", "points", "nextPoints", "canOpenNext", "choices", "isLast", "outcome",
+    "phase", "number", "total", "answered", "score", "boxes", "opened", "points", "nextPoints", "canOpen", "choices", "isLast", "outcome",
   ]);
   assert.deepEqual(screen.choices, question.choices.map(({ id, name }) => ({ id, name })));
   for (const choice of screen.choices) assert.deepEqual(Object.keys(choice), ["id", "name"]);
@@ -1004,8 +1004,56 @@ test("次のヒント: 古い順に 1 枠ずつ開き、全部開いたらそれ
     assert.equal(screen.nextPoints, opened < count ? core.score(count, opened + 1) : null);
     state = next;
   }
-  assert.equal(core.view(state).canOpenNext, false);
+  assert.equal(core.view(state).canOpen, false);
   assert.equal(core.openNext(state), state, "全部開いたあとは同じ状態を返す");
+});
+
+test("ヒント: 閉じた枠はどれからでも開ける。点は開いた数だけで決まる。開いた枠・範囲外・数でない番号は同じ状態を返す", () => {
+  const state = longRun();
+  const question = state.questions[0];
+  const count = question.boxes.length;
+  const last = count - 1;
+  const snapshot = JSON.stringify(state);
+
+  const jumped = core.openBox(state, last);
+  assert.equal(JSON.stringify(state), snapshot, "もとの状態は書き換えない");
+  assert.equal(jumped.opened, 2);
+  assert.deepEqual(jumped.openedBoxes, [0, last]);
+  const screen = core.view(jumped);
+  assert.deepEqual(screen.boxes.map((box) => box.open), Array.from({ length: count }, (_, index) => index === 0 || index === last));
+  assert.equal(screen.boxes[last].text, question.boxes[last].text, "開いた枠の中身を渡す");
+  for (let index = 1; index < last; index += 1) assert.equal(screen.boxes[index].text, null, "間の閉じた枠の中身は渡さない");
+  assert.equal(screen.points, core.view(state).nextPoints, "どの枠を開いても、開く前に見せた点になる");
+  assert.equal(screen.points, core.view(core.openNext(state)).points, "古い順に開いたときと同じ点");
+  assert.equal(screen.nextPoints, core.score(count, 3));
+  assert.equal(screen.canOpen, true);
+
+  assert.equal(core.openBox(jumped, last), jumped, "開いた枠をもう一度開いても変わらない");
+  assert.equal(core.openBox(jumped, 0), jumped, "はじめから開いている 1 枠目も同じ");
+  assert.equal(core.openBox(jumped, count), jumped, "範囲外");
+  assert.equal(core.openBox(jumped, -1), jumped, "範囲外");
+  assert.equal(core.openBox(jumped, "1"), jumped, "数でない番号");
+  assert.equal(core.openBox(jumped, 1.5), jumped, "整数でない番号");
+
+  // 後ろから開いても、openedBoxes は小さい順。openNext は、まだ開いていない枠のうち古い枠を開く
+  const both = core.openBox(jumped, 1);
+  assert.deepEqual(both.openedBoxes, [0, 1, last]);
+  assert.deepEqual(core.openNext(jumped).openedBoxes, [0, 1, last]);
+
+  // 答えると、開いた枠の番号も記録し、発表ではその枠だけを「開いていた」と伝える
+  const answered = core.answer(both, question.player.id);
+  assert.equal(answered.outcomes[0].points, core.score(count, 3));
+  assert.deepEqual(answered.outcomes[0].openedBoxes, [0, 1, last]);
+  assert.deepEqual(
+    core.view(answered).boxes.map((box) => box.open),
+    Array.from({ length: count }, (_, index) => index <= 1 || index === last)
+  );
+  assert.equal(core.openBox(answered, 2), answered, "答えたあとは開けない");
+
+  // 次の問は 1 枠目だけ開いて始まる
+  const advanced = core.advance(answered);
+  assert.deepEqual(advanced.openedBoxes, [0]);
+  assert.equal(advanced.opened, 1);
 });
 
 test("回答: 1 回で判定し、正解は開いた枠の数で点が決まる。発表では全部の枠と、答えの選手の情報を見せる", () => {
@@ -1023,6 +1071,7 @@ test("回答: 1 回で判定し、正解は開いた枠の数で点が決まる�
     result: "correct",
     points: core.score(count, 3),
     opened: 3,
+    openedBoxes: [0, 1, 2],
     chosenId: question.player.id,
     wikiNote: false,
   });
@@ -1032,7 +1081,7 @@ test("回答: 1 回で判定し、正解は開いた枠の数で点が決まる�
   assert.equal(screen.phase, "answered");
   assert.equal(screen.answered, 1);
   assert.equal(screen.score, core.score(count, 3));
-  assert.equal(screen.canOpenNext, false);
+  assert.equal(screen.canOpen, false);
   assert.equal(screen.points, null);
   assert.equal(screen.nextPoints, null);
   assert.deepEqual(screen.outcome, {
@@ -1065,7 +1114,7 @@ test("回答: 不正解と「わからない」は 0 点で、その問は終わ
   const wrongId = wrongChoice(state);
   const wrong = core.answer(state, wrongId);
   assert.equal(wrong.phase, "answered");
-  assert.deepEqual(wrong.outcomes[0], { result: "incorrect", points: 0, opened: 1, chosenId: wrongId, wikiNote: false });
+  assert.deepEqual(wrong.outcomes[0], { result: "incorrect", points: 0, opened: 1, openedBoxes: [0], chosenId: wrongId, wikiNote: false });
   const outcome = core.view(wrong).outcome;
   assert.equal(outcome.label, "不正解");
   assert.equal(outcome.name, state.questions[0].player.name);
@@ -1074,7 +1123,7 @@ test("回答: 不正解と「わからない」は 0 点で、その問は終わ
 
   const skipped = core.skip(state);
   assert.equal(skipped.phase, "answered");
-  assert.deepEqual(skipped.outcomes[0], { result: "skip", points: 0, opened: 1, chosenId: null, wikiNote: false });
+  assert.deepEqual(skipped.outcomes[0], { result: "skip", points: 0, opened: 1, openedBoxes: [0], chosenId: null, wikiNote: false });
   assert.equal(core.view(skipped).outcome.label, "わからない");
   assert.equal(core.view(skipped).outcome.chosen, null);
   assert.equal(core.LABELS.result.skip, "わからない");
@@ -1135,6 +1184,16 @@ test("Wikipedia のみ（開いた枠）: 開いた学校の枠が Wikipedia の
   assert.equal(revealed.outcome.wikiNote, false);
 });
 
+test("Wikipedia のみ（開いた枠）: 飛ばして開いた枠だけを見る。間の閉じた枠が Wikipedia のみでも false", () => {
+  // 小学・中学・高校の 3 枠。中学（2 枠目）だけが Wikipedia のみ
+  const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 3, wikiOnly: ["juniorHigh"] }));
+  const state = wikiRun(players, { mode: "school", target: "era2010" });
+  const skipped = core.openBox(state, 2);
+  assert.equal(core.answer(skipped, skipped.questions[0].player.id).outcomes[0].wikiNote, false, "高校だけ開いた");
+  const middle = core.openBox(state, 1);
+  assert.equal(core.answer(middle, middle.questions[0].player.id).outcomes[0].wikiNote, true, "中学を開いた");
+});
+
 test("Wikipedia のみ（開いた枠）: 学生時代のみでは、プロ経歴だけが Wikipedia のみの選手に出さない", () => {
   const players = Array.from({ length: 5 }, () => makePlayer({ stageCount: 2, pro: "北クラブ→京都", proWikiOnly: [0, 1] }));
   const state = wikiRun(players, { mode: "school", target: "era2010" });
@@ -1190,7 +1249,7 @@ test("結果: 合計点は各問の和。全部 1 枠目で当てれば 10 問�
   assert.equal(result.correct, 1);
   assert.equal(result.total, 10);
   assert.deepEqual(result.rows.map((row) => [row.number, row.result, row.points, row.opened, row.text]), [
-    [1, "correct", core.score(first.boxes.length, 2), 2, `${first.boxes.length}枠中2枠目で正解`],
+    [1, "correct", core.score(first.boxes.length, 2), 2, `${first.boxes.length}枠中2枠開いて正解`],
     [2, "incorrect", 0, 1, "不正解"],
     [3, "skip", 0, 3, "わからない"],
   ]);

@@ -827,19 +827,6 @@ body.is-playing .page-foot { display: none; }
   color: var(--muted);
 }
 
-/* その先の閉じた行。伏せた棒だけ（中身は DOM に無い） */
-.row.is-closed {
-  background: var(--tile);
-  opacity: 0.88;
-}
-.row-bar {
-  display: block;
-  height: 10px;
-  width: 60%;
-  border-radius: var(--radius-pill);
-  background: var(--track);
-}
-
 /* 値のある段どうしの間の空いた段（枠ではない）。地の上に薄く「記録なし」（UX 改善リスト 20） */
 .row.is-gap {
   min-height: 32px;
@@ -850,16 +837,17 @@ body.is-playing .page-foot { display: none; }
 .row.is-gap .row-label { color: var(--ink-dim-on-backdrop); }
 .row.is-gap .row-text { font-size: 0.78rem; font-weight: 400; }
 
-/* 次に開く行。行そのものがボタン（UX 改善リスト 3）。押すと開き、点は 1 段下がる */
-/* 行の 2 列の並びは中のボタンが持つ（li は箱だけ） */
-.row.is-next { display: block; padding: 0; }
+/* まだ開いていない行。どれも行そのものが 1 つのボタン（UX 改善リスト 3。2026-12-06 Kou「任意の行から開ける形に」で全部の閉じた行に）。
+   押すと開き、点が下がる。下がる点は行には書かず、固定バーの「いま当てると」の下に 1 か所だけ出す。
+   行の 2 列の並びは中のボタンが持つ（li は箱だけ）。中身は DOM に無い */
+.row.is-closed { display: block; padding: 0; }
 .row-open {
   display: grid;
   grid-template-columns: 3.6em 1fr;
   column-gap: 12px;
   align-items: center;
   width: 100%;
-  min-height: 52px;
+  min-height: var(--tap);
   padding: 8px 14px;
   border: 2px dashed var(--accent);
   border-radius: var(--radius-row);
@@ -877,16 +865,7 @@ body.is-playing .page-foot { display: none; }
   outline: 3px solid var(--focus-on-backdrop);
   outline-offset: 2px;
 }
-.row-open-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 12px;
-  font-size: 0.88rem;
-  line-height: 1.4;
-}
-.row-open-verb { font-weight: 700; color: var(--accent); }
-.row-open-cost { color: var(--ink); font-variant-numeric: tabular-nums; }
+.row-open-verb { font-size: 0.88rem; font-weight: 700; line-height: 1.4; color: var(--accent); }
 
 /* 公式で確かめていない経歴の印（答えたあとの経歴だけ）。読み上げでは「（公式で確かめていない経歴）」 */
 .wiki-mark {
@@ -1154,6 +1133,14 @@ body.is-playing .page-foot { display: none; }
 }
 .bar-now-label { font-weight: 400; margin-right: 4px; }
 .bar-now .num { font-size: 1.05rem; }
+/* 1 つ開くと何点下がるか（「1つ開くと−1点」）。「いま当てると」の下の小さい 1 行。出題中で、まだ開ける行があるときだけ */
+.bar-now-main,
+.bar-now-cost { display: block; }
+.bar-now-cost {
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--muted);
+}
 
 .skip-button { flex: none; padding: 0 12px; }
 

@@ -472,7 +472,7 @@
       });
     }
 
-    return { setting: normalized, questions, index: 0, opened: 1, phase: "question", outcomes: [] };
+    return { setting: normalized, questions, index: 0, opened: 1, openedBoxes: [0], phase: "question", outcomes: [] };
   }
 
   // ── 問の進み方 ──────────────────────────────────────────
@@ -482,15 +482,29 @@
     return state.questions[state.index];
   }
 
-  // 次のヒント。古い順に 1 枠ずつ開く。
+  // ヒント。閉じた枠を、どれからでも 1 枠ずつ開く（2026-12-06 Kou「任意の行から開ける形に」）。
+  // 1 枠目（いちばん古い枠）は、はじめから開いている。点は開いた枠の数だけで決まり、どの枠を開いたかでは変わらない。
+  // openedBoxes は開いた枠の番号（小さい順）。opened はその数。
+  function openBox(state, index) {
+    if (state.phase !== "question" || !Number.isInteger(index)) return state;
+    if (index < 0 || index >= currentQuestion(state).boxes.length || state.openedBoxes.includes(index)) return state;
+    const openedBoxes = state.openedBoxes.concat([index]).sort((a, b) => a - b);
+    return Object.assign({}, state, { opened: openedBoxes.length, openedBoxes });
+  }
+
+  // まだ開いていない枠のうち、いちばん古い枠を開く
   function openNext(state) {
-    if (state.phase !== "question" || state.opened >= currentQuestion(state).boxes.length) return state;
-    return Object.assign({}, state, { opened: state.opened + 1 });
+    if (state.phase !== "question") return state;
+    const count = currentQuestion(state).boxes.length;
+    for (let index = 0; index < count; index += 1) {
+      if (!state.openedBoxes.includes(index)) return openBox(state, index);
+    }
+    return state;
   }
 
   // 答えた時点で開いていた枠に Wikipedia のみがあるか（計測には使わない。結果の注記を出すかに使う）
-  function hasOpenedWikiOnly(question, opened) {
-    return question.boxes.slice(0, opened).some((box) => box.wikiOnly);
+  function hasOpenedWikiOnly(question, openedBoxes) {
+    return openedBoxes.some((index) => question.boxes[index].wikiOnly);
   }
 
   function finishQuestion(state, result, chosenId) {
@@ -499,8 +513,9 @@
       result,
       points: result === "correct" ? score(question.boxes.length, state.opened) : 0,
       opened: state.opened,
+      openedBoxes: state.openedBoxes.slice(),
       chosenId,
-      wikiNote: hasOpenedWikiOnly(question, state.opened),
+      wikiNote: hasOpenedWikiOnly(question, state.openedBoxes),
     };
     return Object.assign({}, state, { phase: "answered", outcomes: state.outcomes.concat([outcome]) });
   }
@@ -522,7 +537,7 @@
   function advance(state) {
     if (state.phase !== "answered") return state;
     if (state.index + 1 >= state.questions.length) return Object.assign({}, state, { phase: "finished" });
-    return Object.assign({}, state, { index: state.index + 1, opened: 1, phase: "question" });
+    return Object.assign({}, state, { index: state.index + 1, opened: 1, openedBoxes: [0], phase: "question" });
   }
 
   function totalScore(state) {
@@ -532,11 +547,13 @@
   // いまの問を、画面に出す形にする。出題中は、閉じた枠の中身と Wikipedia のみの印を渡さない。
   // 発表では全部の枠の中身と印を渡し、答えた時点で開いていたかどうかを open で伝える。
   // answered は答え終わった問の数（進行のリングに使う。UX 改善リスト 19）。
-  // points は、いま当てたときの点。nextPoints は、次の枠を開いてから当てたときの点（開ける枠が無ければ null）。
+  // points は、いま当てたときの点。nextPoints は、もう 1 枠開いてから当てたときの点（開ける枠が無ければ null）。
+  // どの枠を開いても nextPoints は同じ（点は開いた数だけで決まる）。canOpen は、まだ開ける枠があるか。
   function view(state) {
     const question = currentQuestion(state);
     const outcome = state.phase === "question" ? null : state.outcomes[state.index];
     const opened = outcome ? outcome.opened : state.opened;
+    const openedBoxes = outcome ? outcome.openedBoxes : state.openedBoxes;
     const count = question.boxes.length;
     const chosen =
       outcome && outcome.result === "incorrect" ? question.choices.find((choice) => choice.id === outcome.chosenId) : null;
@@ -549,7 +566,7 @@
       score: totalScore(state),
       // Wikipedia のみの印は、答えたあとだけ渡す（出題中は手がかりにならない印で気を散らさない。UX 改善リスト 12）
       boxes: question.boxes.map((box, index) => {
-        const open = index < opened;
+        const open = openedBoxes.includes(index);
         const entry = { key: box.key, label: box.label, open, text: open || outcome ? box.text : null, gapsBefore: box.gapsBefore.slice() };
         if (outcome) entry.wikiOnly = box.wikiOnly;
         return entry;
@@ -557,7 +574,7 @@
       opened,
       points: state.phase === "question" ? score(count, opened) : null,
       nextPoints: state.phase === "question" && opened < count ? score(count, opened + 1) : null,
-      canOpenNext: state.phase === "question" && state.opened < count,
+      canOpen: state.phase === "question" && state.opened < count,
       choices: question.choices.map((choice) => ({ id: choice.id, name: choice.name })),
       isLast: state.index + 1 >= state.questions.length,
       outcome: outcome
@@ -578,8 +595,9 @@
 
   // ── 結果とシェア ─────────────────────────────────────────
 
+  // 枠はどれからでも開けるので、「何枠目」ではなく「何枠開いて」と書く
   function resultText(result, boxCount, opened) {
-    if (result === "correct") return boxCount + "枠中" + opened + "枠目で正解";
+    if (result === "correct") return boxCount + "枠中" + opened + "枠開いて正解";
     return LABELS.result[result];
   }
 
@@ -707,6 +725,7 @@
     nationalityCoverage,
     score,
     start,
+    openBox,
     openNext,
     answer,
     skip,

@@ -490,14 +490,28 @@
     countUpFrame = window.requestAnimationFrame(step);
   }
 
-  // 読み上げ用の「開いた枠 2/14。いま当てると 8 点」と、固定バーの「いま当てると 8 点」
+  // 1 つ開くと何点下がるか。点は開いた数だけで決まるので、どの行を開いても同じ。開ける行が無ければ null。
+  // 下がる点は枠の数で変わる（2 枠なら 5 点、枠の多い問では 1〜2 点。下がらない枠もある）
+  function openCostText(view) {
+    if (!view.canOpen) return null;
+    const cost = view.points - view.nextPoints;
+    return cost > 0 ? `1つ開くと−${cost}点` : "1つ開いても点は同じ";
+  }
+
+  // 読み上げ用の「開いた枠 2/14。いま当てると 8 点。1つ開くと−1点」と、固定バーの「いま当てると 8 点」「1つ開くと−1点」。
+  // 開いたときに下がる点は、各行には書かず、ここ 1 か所にまとめる（2026-12-06 Kou）
   function renderStatus(view) {
     const count = view.boxes.length;
     let said = `開いた枠${view.opened}/${count}`;
     if (view.phase === "question") said += `。いま当てると${view.points}点`;
+    const cost = view.phase === "question" ? openCostText(view) : null;
+    if (cost) said += `。${cost}`;
     els.boxStatus.textContent = said;
     if (view.phase === "question") {
-      els.barNow.replaceChildren(make("span", "bar-now-label", "いま当てると"), num(view.points), "点");
+      const now = make("span", "bar-now-main");
+      now.append(make("span", "bar-now-label", "いま当てると"), num(view.points), "点");
+      els.barNow.replaceChildren(now);
+      if (cost) els.barNow.append(make("span", "bar-now-cost", cost));
     } else {
       els.barNow.replaceChildren(make("span", "bar-now-label", view.outcome.label), num(view.outcome.points), "点");
     }
@@ -520,29 +534,16 @@
     return "";
   }
 
-  // 次に開く行の文。「タップで開く　当てると 8→7 点」（UX 改善リスト 3）
-  function openRowText(view) {
-    const text = make("span", "row-open-text");
-    text.append(
-      make("span", "row-open-verb", finePointer() ? "クリックで開く" : "タップで開く"),
-      make("span", "row-open-cost")
-    );
-    // 枠が多い選手は、開いても点が下がらない枠がある（そのときは「→」で同じ数を並べない）
-    if (view.nextPoints === view.points) {
-      text.lastChild.append("開いても", num(view.points), "点のまま");
-    } else {
-      text.lastChild.append("当てると", num(view.points), "→", num(view.nextPoints), "点");
-    }
-    return text;
-  }
-
   // 経歴の縦の一覧（古い順。1 枠 1 行）。UX 改善リスト 1。
-  // 開いた行はラベルと中身。次に開く 1 行はボタン（押すと開く）。その先の閉じた行は伏せた棒だけ（中身は DOM に出さない）。
+  // 開いた行はラベルと中身。まだ開いていない行は、どれも行全体が 1 つのボタンで「タップで開く」（PC は「クリックで開く」）。
+  // どの行からでも開ける（2026-12-06 Kou「任意の行から開ける形に」。それまでは古い順に次の 1 行だけ）。
+  // ボタンは aria-expanded="false" で閉じていることを伝える。開いた行はボタンでなくなる（閉じ直しはできない）。
+  // 閉じた枠の中身は DOM に出さない。
   // 値のある学校段どうしの間の空いた段は、薄く「記録なし」（枠ではない。UX 改善リスト 20）。
   // cascade のとき（新しい問を出すとき）は、行を上から 1 行ずつ出す。間は CSS の --i と --row-step
   function renderCareer(view, newlyOpened, cascade) {
     const answered = view.phase !== "question";
-    const nextIndex = view.canOpenNext ? view.opened : -1;
+    const verb = finePointer() ? "クリックで開く" : "タップで開く";
     const items = [];
     view.boxes.forEach((box, index) => {
       for (const gap of box.gapsBefore) {
@@ -563,20 +564,13 @@
         items.push(row);
         return;
       }
-      if (index === nextIndex) {
-        const row = make("li", "row is-next");
-        const button = make("button", "row-open");
-        button.type = "button";
-        button.id = "open-next";
-        button.append(make("span", "row-label", box.label), openRowText(view));
-        row.append(button);
-        items.push(row);
-        return;
-      }
       const row = make("li", "row is-closed");
-      const bar = make("span", "row-bar");
-      bar.setAttribute("aria-hidden", "true");
-      row.append(make("span", "row-label", box.label), bar, make("span", "visually-hidden", "まだ見えません"));
+      const button = make("button", "row-open");
+      button.type = "button";
+      button.dataset.index = String(index);
+      button.setAttribute("aria-expanded", "false");
+      button.append(make("span", "row-label", box.label), make("span", "row-open-verb", verb));
+      row.append(button);
       items.push(row);
     });
     if (cascade) {
@@ -707,27 +701,28 @@
   // 押したあともフォーカスはこのボタンに残す（描き直さない）
   els.choicesToggle.addEventListener("click", () => setCollapsed(!choicesCollapsed));
 
-  // ── 次の枠を開く（一覧の中の、次に開く行のボタン） ────────────
+  // ── 枠を開く（一覧の中の、まだ開いていない行のボタン。どれからでも） ────────────
 
   els.career.addEventListener("click", (event) => {
     const button = event.target.closest("button.row-open");
     if (!button || !state || state.phase !== "question") return;
-    const before = state.opened;
-    state = Core.openNext(state);
-    if (state.opened === before) return;
-    const index = state.opened - 1;
+    const index = Number(button.dataset.index);
+    const next = Core.openBox(state, index);
+    if (next === state) return;
+    state = next;
     const view = renderPlay({ newlyOpened: index });
     const box = view.boxes[index];
-    announce(els.playLive, `${box.label}を開きました。${box.text}。いま当てると${view.points}点`);
-    // 続けて開けるよう、フォーカスは次の行のボタンへ。全部開いたら、開いた行へ（行き場をなくさない）
-    const next = document.getElementById("open-next");
+    const cost = openCostText(view);
+    announce(els.playLive, `${box.label}を開きました。${box.text}。いま当てると${view.points}点` + (cost ? `。${cost}` : ""));
+    // 続けて開けるよう、フォーカスは開いた行より後ろの、まだ開いていない行のボタンへ（無ければ前の行のボタン）。
+    // 全部開いたら、開いた行へ（行き場をなくさない）
+    const buttons = Array.from(els.career.querySelectorAll("button.row-open"));
+    const after = buttons.find((item) => Number(item.dataset.index) > index) || buttons[buttons.length - 1];
     const opened = els.career.querySelector(`.row[data-index="${index}"]`);
-    const target = next || opened;
-    if (target) {
-      target.focus({ preventScroll: true });
-      // 開いた行（と次のボタン）が、固定バーのすぐ上に見えるようにする（scroll-padding-bottom がバーの高さを持つ）
-      target.scrollIntoView({ block: "nearest", behavior: motionAllowed() ? "smooth" : "auto" });
-    }
+    const target = after || opened;
+    if (target) target.focus({ preventScroll: true });
+    // 開いた行が、固定バーのすぐ上に見えるようにする（scroll-padding-bottom がバーの高さを持つ）
+    if (opened) opened.scrollIntoView({ block: "nearest", behavior: motionAllowed() ? "smooth" : "auto" });
   });
 
   // ── 答える ──────────────────────────────────────────
