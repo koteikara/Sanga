@@ -156,6 +156,7 @@
         isPlainObject(player.eligible) &&
         typeof player.eligible.school === "boolean" &&
         typeof player.eligible.pro === "boolean" &&
+        (player.eligible.schoolAndPro === undefined || typeof player.eligible.schoolAndPro === "boolean") &&
         Number.isInteger(player.eligible.schoolStages) &&
         (player.nationality === undefined || isNationalityCode(player.nationality))
     ) && nationalityCoverage(data.players) !== "partial";
@@ -198,10 +199,18 @@
     return true;
   }
 
-  // そのヒントで出題できるか。プロのみは、学生時代＋プロで出せて、在籍したクラブが 2 つ以上ある選手
-  // （クラブが 1 つだけだと、最初の枠で答えが決まってしまうため）
+  // そのヒントで出題できるか。
+  //  - 学生時代のみ: eligible.school（学校段が 2 つ以上で、見分けられる段が 1 つ以上）
+  //  - 学生時代＋プロ: eligible.schoolAndPro（2026-12-06 Kou「枠が2つ以上」にゆるめた。プロ経歴があり、学校段とクラブを
+  //    合わせて 2 枠以上で、見分けられる枠が 1 つ以上）。このキーが無い前の形のデータでは eligible.pro
+  //  - プロのみ: eligible.pro（京都のほかのクラブがある）で、在籍したクラブが 2 つ以上
+  //    （クラブが 1 つだけだと、最初の枠で答えが決まってしまうため）
   function eligibleFor(player, mode) {
     if (mode === "proOnly") return player.eligible.pro === true && splitPro(player.stages && player.stages.pro).length >= 2;
+    if (mode === "pro") {
+      const schoolAndPro = player.eligible.schoolAndPro;
+      return typeof schoolAndPro === "boolean" ? schoolAndPro : player.eligible.pro === true;
+    }
     return player.eligible[mode] === true;
   }
 

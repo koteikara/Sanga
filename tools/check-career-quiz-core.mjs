@@ -388,6 +388,35 @@ test("プロのみ: 学生時代＋プロで出せて、在籍したクラブが
   assert.deepEqual(core.boxes(two, "pro").map((box) => box.label), ["小学", "中学", "高校", "プロ1", "プロ2"]);
 });
 
+test("学生時代＋プロ: eligible.schoolAndPro で決める（2026-12-06 に「枠が2つ以上」にゆるめた）。キーが無い前の形のデータでは eligible.pro", () => {
+  const pool = (player, mode) => core.pool([player], { mode, target: "all" }).length;
+  // 学校段 1 つ + プロ経歴が京都だけ（実データのデイビッジ・シルバ、福西範宏と同じ形）
+  const kyotoOnly = makePlayer({ stageCount: 1, pro: "京都" });
+  assert.equal(kyotoOnly.eligible.pro, false);
+  assert.equal(pool(kyotoOnly, "pro"), 0, "schoolAndPro が無ければ eligible.pro のまま");
+  kyotoOnly.eligible.schoolAndPro = true;
+  assert.equal(pool(kyotoOnly, "pro"), 1);
+  assert.equal(pool(kyotoOnly, "proOnly"), 0, "プロのみは eligible.pro のまま（京都のほかのクラブが要る）");
+  assert.equal(pool(kyotoOnly, "school"), 0, "学生時代のみは学校段 2 つ以上のまま");
+  assert.deepEqual(core.boxes(kyotoOnly, "pro").map((box) => box.text).slice(-1), ["京都"]);
+  assert.equal(core.boxes(kyotoOnly, "pro").length, 2);
+  // schoolAndPro が false なら、eligible.pro が真でも学生時代＋プロには出さない（キーがあればそちらを見る）
+  const withPro = makePlayer({ stageCount: 2, pro: "北クラブ→京都" });
+  withPro.eligible.schoolAndPro = false;
+  assert.equal(pool(withPro, "pro"), 0);
+  assert.equal(pool(withPro, "proOnly"), 1);
+  // 形: schoolAndPro は省くか真偽。ほかの値は受け付けない
+  const players = groupedLeague(4);
+  const good = { version: 1, generated: "test", quiz: "career-quiz", players };
+  assert.equal(core.isValidData(good), true);
+  const withFlag = players.map((player) => ({ ...player, eligible: { ...player.eligible, schoolAndPro: player.eligible.pro } }));
+  assert.equal(core.isValidData({ ...good, players: withFlag }), true);
+  for (const bad of ["true", 1, null]) {
+    const data = { ...good, players: withFlag.map((player, index) => (index === 0 ? { ...player, eligible: { ...player.eligible, schoolAndPro: bad } } : player)) };
+    assert.equal(core.isValidData(data), false, `schoolAndPro: ${JSON.stringify(bad)}`);
+  }
+});
+
 test("対象が 10 人未満ならその人数だけ出し、名前が 4 種類未満なら遊べない", () => {
   const setting = { mode: "school", target: "era2010" };
   const seven = Array.from({ length: 7 }, () => makePlayer({ stageCount: 2 }));
@@ -1471,17 +1500,20 @@ test("設定の面: 遊び方は 3 行の手順。ヒントの選択肢は 3 つ
 
 test("掲載選手の一覧: 出題できる選手（どれかのヒントで出せる人）だけ。人数を docs と合わせる", () => {
   const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
-  const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro);
+  const listed = data.players.filter((player) => player.eligible.school || player.eligible.pro || player.eligible.schoolAndPro);
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
-  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、どれにも出ない 21 人を調べ直して 12 人のプロ経歴を足した 314 人のデータ）。データを差し替えたら両方を直す
+  // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、どれにも出ない 21 人を調べ直し、学生時代＋プロの条件をゆるめた
+  // 314 人のデータ。どれにも出ない人はいなくなった）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 314, listed: 305, now: 42, ob: 263, neither: 9 }
+    { all: 314, listed: 314, now: 43, ob: 271, neither: 0 }
   );
-  // プロのみで出せる人は、学生時代＋プロで出せる人に含まれる（一覧の条件は変わらない）
+  // プロのみで出せる人は eligible.pro、eligible.pro の人は学生時代＋プロ（eligible.schoolAndPro）でも出せる（一覧の条件は変わらない）
   for (const player of data.players) {
     if (core.pool([player], { mode: "proOnly", target: "all" }).length) assert.ok(player.eligible.pro, player.id);
+    if (player.eligible.pro) assert.ok(player.eligible.schoolAndPro, player.id);
+    assert.equal(core.pool([player], { mode: "pro", target: "all" }).length === 1, player.eligible.schoolAndPro, player.id);
   }
   // 同じ登録名だった 2 人は、名前で区別する（2026-12-06 の決定。M398 は J リーグ公式の表記「パウリーニョ ボイア」から）。
   // いまのデータに同じ名前の選手はいない（同じ名前の扱いは、作り物の選手で確かめる）
@@ -1496,15 +1528,17 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
   for (const word of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "console."]) {
     assert.ok(!js.includes(word), `career-quiz.js に ${word} がある`);
   }
-  assert.match(js, /eligible\.school \|\| player\.eligible\.pro/, "一覧に載せる条件が変わった（ここと docs を直す）");
+  assert.match(js, /eligible\.school \|\| player\.eligible\.pro \|\| player\.eligible\.schoolAndPro === true/, "一覧に載せる条件が変わった（ここと docs を直す）");
   // いまの設定で出ない人は、薄い字だけでなく文字でも示す（2026-12-06 の案C。色だけに頼らない）
   assert.match(js, /Core\.pool\(players, currentSetting\(\)\)/, "一覧の印は、いまの設定の出題の対象から付ける");
   assert.ok(js.includes('"この設定では"') && js.includes('"出ません"'), "出ない人に「この設定では出ません」の文字を添える");
   assert.match(js, /function renderPool\(\)[\s\S]*?updatePlayerList\(\);[\s\S]*?\n  \}/, "設定を変えるたびに一覧の印も付け直す");
 
-  // 案C の人数（2026-12-06 のデータ。21 人の調べ直しのあと）。学生時代のみ・全員では 97 人が出ない
+  // 案C の人数（2026-12-06 のデータ。学生時代＋プロの条件をゆるめたあと）。学生時代のみ・全員では 104 人、学生時代＋プロ・全員では 3 人が出ない
   const inSchoolAll = new Set(core.pool(data.players, { mode: "school", target: "all" }).map((player) => player.id));
-  assert.equal(listed.filter((player) => !inSchoolAll.has(player.id)).length, 97);
+  assert.equal(listed.filter((player) => !inSchoolAll.has(player.id)).length, 104);
+  const inProAll = new Set(core.pool(data.players, { mode: "pro", target: "all" }).map((player) => player.id));
+  assert.equal(listed.filter((player) => !inProAll.has(player.id)).length, 3);
 });
 
 test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと合う。モーダルは見出しを持たず、画像にフォーカスできる", () => {
@@ -1531,12 +1565,13 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
   assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解と「わからない」の × の形");
 });
 
-// 実データの 30 通りの人数（2026-12-06、314 人のデータ。21 人の調べ直しのあと。在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
+// 実データの 30 通りの人数（2026-12-06、314 人のデータ。どれにも出ない 21 人の調べ直しと、学生時代＋プロの条件をゆるめたあと。
+// 在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
 // 2026/2027シーズンのチームと全員は、データの検査の件数（EXPECTED.eligible）からも数え直す。
 const REAL_POOLS = {
-  school: { current: 33, era1994: 11, era1995: 44, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 43, all: 208 },
-  proOnly: { current: 34, era1994: 16, era1995: 68, era2000: 50, era2005: 59, era2010: 58, era2015: 63, era2020: 74, era2025: 47, all: 285 },
-  pro: { current: 34, era1994: 16, era1995: 68, era2000: 50, era2005: 59, era2010: 58, era2015: 63, era2020: 74, era2025: 47, all: 285 },
+  school: { current: 33, era1994: 12, era1995: 46, era2000: 30, era2005: 38, era2010: 47, era2015: 53, era2020: 56, era2025: 43, all: 210 },
+  proOnly: { current: 34, era1994: 18, era1995: 71, era2000: 53, era2005: 59, era2010: 58, era2015: 63, era2020: 74, era2025: 47, all: 291 },
+  pro: { current: 43, era1994: 22, era1995: 80, era2000: 56, era2005: 60, era2010: 59, era2015: 65, era2020: 76, era2025: 56, all: 311 },
 };
 
 test("実データ: 30 通りの設定の人数。どれも 10 人以上で遊べる。2026/2027シーズンのチームと全員は検査の件数と合う", () => {
@@ -1550,11 +1585,12 @@ test("実データ: 30 通りの設定の人数。どれも 10 人以上で遊�
     assert.equal(info.size, REAL_POOLS[setting.mode][setting.target], settingKey(setting));
     assert.equal(info.playable, true, `${settingKey(setting)}: 四択が作れない`);
     assert.ok(info.size >= 10, `${settingKey(setting)}: 10 人未満（隣の年代とまとめる）`);
-    const eligibleMode = setting.mode === "proOnly" ? "pro" : setting.mode;
-    if (setting.target === "current") assert.equal(info.size, sum(EXPECTED.eligible[eligibleMode].now), settingKey(setting));
-    if (setting.target === "all") {
-      assert.equal(info.size, sum(EXPECTED.eligible[eligibleMode].now) + sum(EXPECTED.eligible[eligibleMode].ob), settingKey(setting));
-    }
+    // 学生時代＋プロ（値 pro）は eligible.schoolAndPro、プロのみ（proOnly）は eligible.pro で数える（2026-12-06 から）
+    const counted = { school: EXPECTED.eligible.school, proOnly: EXPECTED.eligible.pro }[setting.mode];
+    const nowCount = counted ? sum(counted.now) : EXPECTED.eligible.schoolAndPro.now;
+    const obCount = counted ? sum(counted.ob) : EXPECTED.eligible.schoolAndPro.ob;
+    if (setting.target === "current") assert.equal(info.size, nowCount, settingKey(setting));
+    if (setting.target === "all") assert.equal(info.size, nowCount + obCount, settingKey(setting));
   }
 });
 
