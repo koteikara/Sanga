@@ -613,13 +613,16 @@
     };
   }
 
-  // シェア文。選手の名前と偏差値は入れない。2 行目は副題。4 行目は設定（ヒント・対象）。
+  // シェア文（2026-12-06 に組み直し）。1 行目はタイトル（＼ ／ で挟む。全角の記号）、2 行目は副題と問数、
+  // 3 行目は点（🏆 と満点）、4 行目は正誤の並びと正解数、5 行目は出題の設定（ヒント・対象）。
+  // 選手の名前、称号、偏差値は入れない。
   function shareText(result, setting) {
     return [
-      NAME + " " + result.total + "問チャレンジ " + result.score + "点（" + result.correct + "/" + result.total + "）",
-      SUBTITLE,
-      result.rows.map((row) => SHARE_MARKS[row.result]).join(""),
-      settingLabel(setting),
+      "＼ " + NAME + " ／",
+      SUBTITLE + " " + result.total + "問チャレンジ",
+      "🏆 " + result.score + "点 / " + result.total * MAX_POINTS + "点",
+      result.rows.map((row) => SHARE_MARKS[row.result]).join("") + "（" + result.correct + "/" + result.total + "）",
+      "出題：" + settingLabel(setting),
       HASHTAG,
       PAGE_URL,
     ].join("\n");
