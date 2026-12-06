@@ -884,9 +884,20 @@ body.is-playing .page-foot { display: none; }
   margin: 8px 0 16px;
 }
 
+/* 上の段。左に正誤の札、右に「次の問題へ」（2026-12-06 Kou。それまではカードのいちばん下の幅いっぱいのボタン）。
+   答えると画面がこのカードの上へ移るので、押す所が目の前に来る */
+.answer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.answer-next { flex: none; }
+
 .answer-title {
   display: inline-block;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 2px 12px;
   border-radius: var(--radius-btn);
   font-size: 1.08rem;
@@ -978,7 +989,6 @@ body.is-playing .page-foot { display: none; }
 
 .wiki-note a { color: var(--check); }
 
-.answer .btn-primary { margin-top: 16px; }
 
 /* ---------------- 固定バー（リング・合計点・いま当てると何点・わからない・四択） ---------------- */
 
