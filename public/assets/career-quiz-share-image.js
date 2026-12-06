@@ -2,7 +2,7 @@
 //
 // 公開するのは window.CareerQuizShareImage = { render } だけ。
 // render({ summary, settingLabel, name, subtitle, hashtag, url }) は、1200×630 の PNG の Blob を返す Promise。
-//   summary       CareerQuizCore.summary() の戻り値（点、正解数、問数、各問の行）
+//   summary       CareerQuizCore.summary() の戻り値（点、正解数、問数、称号、各問の行）
 //   settingLabel  CareerQuizCore.settingLabel() の文
 //   name / subtitle / hashtag / url  CareerQuizCore の NAME / SUBTITLE / HASHTAG / PAGE_URL
 //
@@ -13,6 +13,7 @@
 // 白いカードは使わない。地・ブロブ・キャラの値は ogp-page.html から写した（変えるときは両方を見る）。
 // 同じ日の UX 改善リスト 21 で、上の段を「小さいキャラと SANGA TOOLBOX → 題 → 副題 → ハッシュタグと URL」、
 // 右にリング、その下に「設定」と「何問正解」の 1 行、という順に組み直した（ハッシュタグと URL は下から上へ）。
+// 同じ日の Kou「画像シェアにも大きく表示したいね」で、リングの左に称号を大きく足した（小さい「称号」と太字の称号）。
 (function () {
   "use strict";
 
@@ -54,6 +55,9 @@
   const BRAND_LEFT = MARGIN + 60;
   // 右上のリング（外径 144px、線 14px）
   const RING = { x: WIDTH - MARGIN - 72, y: 132, r: 65, line: 14 };
+  // リングの左の称号。右端をリングの外側から 28px 空けてそろえる。上に小さい「称号」、下に太字の称号（44px から、
+  // 入らなければ 32px まで小さくする）。左端は題（Career Path SANGA）の右から 40px 以上空ける
+  const RANK = { right: RING.x - RING.r - RING.line / 2 - 28, label: 128, title: 186, left: 640, size: 44, min: 32 };
   // 上の段の行の位置（文字のベースライン）
   const HEAD = { brand: 68, title: 150, subtitle: 192, tag: 234, setting: 272 };
   // 各問のリスト（2 列 × 5 行。5 行目の下は 300 + 5×44 + 4×8 = 552）
@@ -305,6 +309,26 @@
     );
   }
 
+  // リングの左の称号（2026-12-06 Kou。CareerQuizCore.summary() の rank。無ければ描かない）
+  function drawRank(ctx, summary) {
+    const title = summary && typeof summary.rank === "string" ? summary.rank : "";
+    if (!title) return;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "right";
+    ctx.fillStyle = COLOR.accent;
+    ctx.font = gothic(700, 22);
+    ctx.fillText("称号", RANK.right, RANK.label);
+    const maxWidth = RANK.right - RANK.left;
+    let size = RANK.size;
+    ctx.font = gothic(700, size);
+    while (size > RANK.min && ctx.measureText(title).width > maxWidth) {
+      size -= 2;
+      ctx.font = gothic(700, size);
+    }
+    ctx.fillStyle = COLOR.white;
+    ctx.fillText(title, RANK.right, RANK.title);
+  }
+
   // リストの上の 1 行。左に「10問チャレンジ　設定」、右に「8問正解 / 10問」
   function drawSettingLine(ctx, options, summary) {
     ctx.textBaseline = "alphabetic";
@@ -417,6 +441,7 @@
       drawMates(ctx);
       drawHeader(ctx, options);
       drawScore(ctx, summary);
+      drawRank(ctx, summary);
       drawSettingLine(ctx, options, summary);
       drawRows(ctx, summary.rows);
       drawFooter(ctx);

@@ -1234,7 +1234,7 @@ test("結果: 合計点は各問の和。全部 1 枠目で当てれば 10 問�
   const summary = core.summary(perfect);
   assert.deepEqual(
     { score: summary.score, correct: summary.correct, total: summary.total, finished: summary.finished, rank: summary.rank },
-    { score: 100, correct: 10, total: 10, finished: true, rank: "サンガ博士" }
+    { score: 100, correct: 10, total: 10, finished: true, rank: "サンガの生き証人" }
   );
 
   let state = core.start(LEAGUE, RUN_SETTING, seeded(21));
@@ -1262,20 +1262,20 @@ test("結果: 合計点は各問の和。全部 1 枠目で当てれば 10 問�
 });
 
 test("結果の称号: 得点 ÷ 満点の割合で 6 つ。境目はその帯に入る", () => {
-  assert.deepEqual(core.RANKS.map((rank) => rank.title), ["サンガ博士", "サンガ通", "スタジアムの常連", "ゴール裏の仲間", "観戦デビュー", "これから知っていこう"]);
+  assert.deepEqual(core.RANKS.map((rank) => rank.title), ["サンガの生き証人", "紫の生き字引", "紫の語り部", "ゴール裏の仲間", "紫の新星", "伸びしろ無限大"]);
   const cases = [
-    [100, 10, "サンガ博士"],
-    [99, 10, "サンガ通"],
-    [80, 10, "サンガ通"],
-    [79, 10, "スタジアムの常連"],
-    [60, 10, "スタジアムの常連"],
+    [100, 10, "サンガの生き証人"],
+    [99, 10, "紫の生き字引"],
+    [80, 10, "紫の生き字引"],
+    [79, 10, "紫の語り部"],
+    [60, 10, "紫の語り部"],
     [40, 10, "ゴール裏の仲間"],
-    [20, 10, "観戦デビュー"],
-    [19, 10, "これから知っていこう"],
-    [0, 10, "これから知っていこう"],
-    [70, 7, "サンガ博士"],
-    [56, 7, "サンガ通"],
-    [0, 0, "これから知っていこう"],
+    [20, 10, "紫の新星"],
+    [19, 10, "伸びしろ無限大"],
+    [0, 10, "伸びしろ無限大"],
+    [70, 7, "サンガの生き証人"],
+    [56, 7, "紫の生き字引"],
+    [0, 0, "伸びしろ無限大"],
   ];
   for (const [points, total, title] of cases) assert.equal(core.rankOf(points, total), title, `${points}/${total}`);
 });
@@ -1294,13 +1294,14 @@ function fakeResult(marks, score) {
   return { score, correct: rows.filter((row) => row.result === "correct").length, total: rows.length, rows };
 }
 
-test("シェア文: 形は決まった 7 行（タイトル、副題と問数、点、正誤の並びと正解数、出題）。選手の名前と偏差値は入れない", () => {
+test("シェア文: 形は決まった 8 行（タイトル、副題と問数、称号、点、正誤の並びと正解数、出題、ハッシュタグ、URL）。選手の名前と偏差値は入れない", () => {
   const text = core.shareText(fakeResult("ooxoooxooo", 73), { mode: "school", target: "era2010" });
   assert.equal(
     text,
     [
       "＼ Career Path SANGA ／",
       "サンガ選手の経歴クイズ 10問チャレンジ",
+      "称号：紫の語り部",
       "🏆 73点 / 100点",
       "🟣🟣❌🟣🟣🟣❌🟣🟣🟣（8/10）",
       "出題：学生時代のみ・2010〜2014年の選手",
@@ -1311,22 +1312,23 @@ test("シェア文: 形は決まった 7 行（タイトル、副題と問数、
   assert.ok(!text.includes("偏差値"));
 });
 
-test("シェア文: 問数が 10 未満ならその数で、満点も問数 × 10。「わからない」は ❌。5 行目は画面の設定の呼び名と同じ", () => {
+test("シェア文: 問数が 10 未満ならその数で、満点も問数 × 10。称号はその満点との割合。「わからない」は ❌。6 行目は画面の設定の呼び名と同じ", () => {
   const nine = core.shareText(fakeResult("oosoxoooo", 61), { mode: "pro", target: "current" }).split("\n");
   assert.equal(nine[0], "＼ Career Path SANGA ／");
   assert.equal(nine[1], "サンガ選手の経歴クイズ 9問チャレンジ");
-  assert.equal(nine[2], "🏆 61点 / 90点");
-  assert.equal(nine[3], "🟣🟣❌🟣❌🟣🟣🟣🟣（7/9）");
-  assert.equal(Array.from(nine[3].replace("（7/9）", "")).length, 9);
-  assert.equal(nine[4], "出題：学生時代＋プロ・2026/2027シーズンのチーム");
+  assert.equal(nine[2], "称号：紫の語り部");
+  assert.equal(nine[3], "🏆 61点 / 90点");
+  assert.equal(nine[4], "🟣🟣❌🟣❌🟣🟣🟣🟣（7/9）");
+  assert.equal(Array.from(nine[4].replace("（7/9）", "")).length, 9);
+  assert.equal(nine[5], "出題：学生時代＋プロ・2026/2027シーズンのチーム");
 
   for (const setting of core.settings()) {
-    const line = core.shareText(fakeResult("oooooooooo", 100), setting).split("\n")[4];
+    const line = core.shareText(fakeResult("oooooooooo", 100), setting).split("\n")[5];
     assert.equal(line, "出題：" + core.settingLabel(setting), settingKey(setting));
     for (const word of ["やさしい", "ふつう", "むずかしい", "混ぜる", "OB"]) assert.ok(!line.includes(word), `${settingKey(setting)}: ${word}`);
   }
-  assert.equal(core.shareText(fakeResult("oooooooooo", 100), { mode: "proOnly", target: "era1994" }).split("\n")[4], "出題：プロのみ・〜1994年の選手");
-  assert.equal(core.shareText(fakeResult("oooooooooo", 100), { mode: "school", target: "all" }).split("\n")[4], "出題：学生時代のみ・全員");
+  assert.equal(core.shareText(fakeResult("oooooooooo", 100), { mode: "proOnly", target: "era1994" }).split("\n")[5], "出題：プロのみ・〜1994年の選手");
+  assert.equal(core.shareText(fakeResult("oooooooooo", 100), { mode: "school", target: "all" }).split("\n")[5], "出題：学生時代のみ・全員");
 });
 
 // X の重み付きの文字数（twitter-text の規則の概算）。URL は 23、絵文字は 2、ラテン文字などの範囲は 1、ほかは 2。
@@ -1355,7 +1357,8 @@ test("シェア文: どの設定でも X の上限（280）に、ひとこと足
   for (const setting of core.settings()) {
     longest = Math.max(longest, xWeightedLength(core.shareText(fakeResult("ooooooooox", 100), setting)));
   }
-  assert.ok(longest <= 220, `いちばん長いシェア文が ${longest}（280 から 60 は残す）`);
+  // 2026-12-06 に称号の行（いちばん長い「称号：サンガの生き証人」で 23）を足したので、残す分を 60 から 55 にした
+  assert.ok(longest <= 225, `いちばん長いシェア文が ${longest}（280 から 55 は残す）`);
 });
 
 test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
@@ -1367,10 +1370,10 @@ test("シェア文: 遊んだ 1 回からそのまま作れる", () => {
   const lines = text.split("\n");
   assert.equal(lines[0], "＼ Career Path SANGA ／");
   assert.equal(lines[1], "サンガ選手の経歴クイズ 10問チャレンジ");
-  assert.equal(lines[2], `🏆 ${result.score}点 / 100点`);
-  assert.equal(lines[3], "🟣".repeat(10) + "（10/10）");
+  assert.equal(lines[2], "称号：" + result.rank, "称号は結果の画面と同じ");
+  assert.equal(lines[3], `🏆 ${result.score}点 / 100点`);
+  assert.equal(lines[4], "🟣".repeat(10) + "（10/10）");
   for (const question of finished.questions) assert.ok(!text.includes(question.player.name), "選手の名前を入れない");
-  assert.ok(!text.includes(result.rank), "称号はシェア文に入れない");
 });
 
 test("シェアのリンク: X は text だけ、LINE は本文を URL エンコード。追跡用のクエリを付けない", () => {
@@ -1605,6 +1608,8 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
   const width = Number((image.match(/const WIDTH = (\d+);/) || [])[1]);
   const height = Number((image.match(/const HEIGHT = (\d+);/) || [])[1]);
   assert.deepEqual([width, height], [1200, 630], "画像の大きさ（docs/design/career-sanga-DESIGN.md §5.9）");
+  // 称号を点の近く（リングの左）に大きく描く（2026-12-06 Kou）
+  assert.match(image, /\bdrawRank\(ctx, summary\);/, "結果の画像に称号を描く");
 
   const html = fs.readFileSync(path.join(repoRoot, "public", "career-quiz.html"), "utf8");
   const dialog = (html.match(/<dialog\b[^>]*id="share-dialog"[^>]*>[\s\S]*?<\/dialog>/) || [])[0];
