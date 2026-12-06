@@ -5,9 +5,8 @@ name: クイズの計測 Worker のデプロイ
 #
 # - main への push で workers/quiz-events/ が変わったとき（PR のマージを含む）に動く。
 #   PR や main 以外のブランチからは出さない。手動実行（workflow_dispatch）も main だけ。
-# - 要る secret は CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID の2つ。環境 cloudflare-workers の
-#   secret（デプロイできるブランチを main に絞る）に置く。リポジトリの secret に置いても動く。
-#   値はワークフローにもリポジトリにも書かない。
+# - 要る secret は CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID の2つ。リポジトリの secret
+#   （Settings → Secrets and variables → Actions）に置く。値はワークフローにもリポジトリにも書かない。
 # - サイトの本番反映（deploy-production.yml）とは別。こちらは public/ を上げない。
 # - 検査は package.json の check:workers を呼ぶ（AGENTS.md「基本検証」）。
 
@@ -31,7 +30,6 @@ jobs:
     name: Worker をデプロイ
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: cloudflare-workers
     steps:
       - name: mainブランチからの実行かを確認
         env:

@@ -23,7 +23,7 @@
 - secret が要る Worker を足すときは `wrangler secret put` で入れ、`.dev.vars*` / `.env*` はコミットしない（ルートと Worker の `.gitignore` で外している）。
 - **デプロイは GitHub Actions の `.github/workflows/deploy-quiz-events-worker.yml` から行う**（2026-12-06 の決定。それまでは手元からの `npx wrangler deploy` で、初回は同じ本体を Cloudflare API の PUT で上げた。下の「初回のデプロイ」）。main への push で `workers/quiz-events/` が変わったとき（PR のマージを含む）に自動で動き、Actions の画面から手で流すこともできる（main からだけ）。
 - **`workers/quiz-events/` を変える PR のマージは、そのまま本番の Worker のデプロイになる。** マージは Kou の指示があるときだけにする。サイトの本番反映（`deploy-production.yml`）は Worker を上げず、Worker のワークフローはサイト（`public/`）を上げない。サイトの本番デプロイの OK は、Worker のデプロイの OK にはならない。
-- Cloudflare の API トークンとアカウント ID は、GitHub の環境 `cloudflare-workers` の secret（`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）に置く。ワークフロー・リポジトリ・PR・ログに値を書かない。
+- Cloudflare の API トークンとアカウント ID は、GitHub のリポジトリの secret（`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）に置く（2026-12-06 の決定）。ワークフロー・リポジトリ・PR・ログに値を書かない。
 - workers.dev のサブドメインはアカウントに既にある `koteikara` を使う。新しく作らない・変えない。ダッシュボードでの操作（Analytics Engine の有効化、データセットの作成など）は Kou が行い、こちらからはしない。
 - 検査はルートの `npm run check:workers`（`check:static` から呼ぶ）。PR の CI は `wrangler` を入れずに、`node --check` と `node:test` だけで確かめる。`wrangler` を入れるのはデプロイのワークフローだけ（`workers/quiz-events/package-lock.json` の版を `npm ci` で入れる）。
 
@@ -99,13 +99,13 @@ npx wrangler dev
 ワークフローが使う secret を2つ作ります。値はチャット・PR・コミット・Issue に貼りません。
 
 1. **API トークン（`CLOUDFLARE_API_TOKEN`）。** Cloudflare のダッシュボードで、右上のアカウントのメニュー →「My Profile」→「API Tokens」→「Create Token」→ テンプレート「Edit Cloudflare Workers」。「Account Resources」は SANGA TOOLBOX を置いているアカウントだけを選び、「Zone Resources」もそのアカウントのゾーンに絞る。作ったトークンは1回しか表示されない。
-   - このトークンは、同じアカウントのほかの Worker（4つ）も書き換えられる。Cloudflare のトークンは Worker ごとには絞れないため。そのため、下の環境に置いて、main からのワークフローだけが読めるようにする。
+   - このトークンは、同じアカウントのほかの Worker（4つ）も書き換えられる。Cloudflare のトークンは Worker ごとには絞れないため。
 2. **アカウント ID（`CLOUDFLARE_ACCOUNT_ID`）。** ダッシュボードの「Workers & Pages」の概要の画面の右側に出る「Account ID」。ダッシュボードの URL の `dash.cloudflare.com/` のすぐ後ろの32文字も同じ値。`wrangler.jsonc` には書かない（このリポジトリは公開のため）。
-3. **GitHub の環境と secret。** リポジトリの「Settings」→「Environments」→「New environment」で `cloudflare-workers` を作る。「Deployment branches and tags」を「Selected branches and tags」にして `main` だけを足す。同じ画面の「Environment secrets」に、上の2つを `CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID` の名前で入れる。
-   - リポジトリの secret（「Secrets and variables」→「Actions」）に置いても動く。ただし、その場合は main 以外のブランチのワークフローからも読めるので、環境に置くほうをとる。
+3. **GitHub の secret。** リポジトリの「Settings」→「Secrets and variables」→「Actions」→「New repository secret」で、上の2つを `CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID` の名前で入れる（2026-12-06 の決定）。
+   - リポジトリの secret は、main 以外のブランチに置いたワークフローからも読める。読める範囲を main だけに絞りたくなったら、「Environments」で環境（例: `cloudflare-workers`）を作ってデプロイできるブランチを `main` だけにし、secret を環境の側へ移して、ワークフローの job に `environment:` を足す。
 4. Actions の画面で「クイズの計測 Worker のデプロイ」を `main` で1回流し、最後の確認まで通ることを見る。
 
-トークンを作り直したときは、環境の secret を入れ替えるだけでよい（ワークフローは変えない）。
+トークンを作り直したときは、secret の値を入れ替えるだけでよい（ワークフローは変えない）。
 
 ### 手元からのデプロイ（予備）
 
