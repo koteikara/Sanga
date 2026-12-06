@@ -22,13 +22,19 @@ const PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'wikiOnly', 'p
 const NATIONALITY_PATTERN = /^[a-z]{2}$/;
 const REQUIRED_PLAYER_KEYS = ['id', 'name', 'group', 'position', 'stages', 'eligible', 'kyotoYears'];
 const KYOTO_YEARS_KEYS = ['from', 'to'];
-// 在籍年度の下限。京都紫光クラブの時代（Kou の一覧にいる OB）も京都として数える。
-const KYOTO_YEARS_MIN = 1922;
+// 在籍年度の下限。京都パープルサンガになった 1994 年。前身の京都紫光クラブの時代は京都に含めない（2026-12-06 の決定）。
+const KYOTO_YEARS_MIN = 1994;
 const SCHOOL_STAGE_KEYS = ['elementary', 'juniorHigh', 'high', 'university'];
 const STAGE_KEYS = [...SCHOOL_STAGE_KEYS, 'pro'];
 const ELIGIBLE_KEYS = ['school', 'pro', 'schoolStages'];
 const GROUPS = ['now', 'ob'];
 const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
+// 京都での登録が年で違う選手は「DF/MF」のように併記する（2026-12-06 の決定）。GK → DF → MF → FW の順で、重ねない。
+function isPosition(value) {
+  if (typeof value !== 'string') return false;
+  const parts = value.split('/');
+  return parts.every((part, index) => POSITIONS.includes(part) && (index === 0 || POSITIONS.indexOf(parts[index - 1]) < POSITIONS.indexOf(part)));
+}
 const PRO_SOURCES = ['official', 'official_and_wiki', 'wiki', 'wikidata'];
 
 // 公開 JSON に入れない文字列。出典の URL や、出典サイトの名前を持ち込まないための網。
@@ -63,7 +69,8 @@ const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 
 const EXPECTED = {
   groups: { now: 42, ob: 271 },
   distinctNames: 312,
-  positions: { GK: 31, DF: 97, MF: 112, FW: 73 },
+  // 京都での登録が年で違う選手は併記（2026-12-06 の決定）。
+  positions: { GK: 31, DF: 90, MF: 100, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
   eligible: {
     school: {
       now: { easy: 28, normal: 4 },
@@ -410,8 +417,8 @@ function validatePlayer(player, index, seenIds, errors, baseYear) {
   if (!GROUPS.includes(player.group)) {
     errors.push(`${where}: group は ${GROUPS.join(' / ')} のどれかにしてください（${JSON.stringify(player.group)}）。`);
   }
-  if (!POSITIONS.includes(player.position)) {
-    errors.push(`${where}: position は ${POSITIONS.join(' / ')} のどれかにしてください（${JSON.stringify(player.position)}）。`);
+  if (!isPosition(player.position)) {
+    errors.push(`${where}: position は ${POSITIONS.join(' / ')} のどれか、または「DF/MF」のような併記（この順で、重ねない）にしてください（${JSON.stringify(player.position)}）。`);
   }
   if (player.nationality !== undefined && (typeof player.nationality !== 'string' || !NATIONALITY_PATTERN.test(player.nationality))) {
     errors.push(`${where}: nationality は ISO 3166-1 の 2 文字（小文字。日本は jp）にしてください（${JSON.stringify(player.nationality)}）。`);
@@ -525,7 +532,7 @@ function countPlayers(players) {
   for (const player of players) {
     const { school, pro, schoolStages } = player.eligible;
     counts.groups[player.group] += 1;
-    counts.positions[player.position] += 1;
+    counts.positions[player.position] = (counts.positions[player.position] || 0) + 1;
     if (school) counts.eligible.school[player.group][schoolTier(schoolStages)] += 1;
     if (pro) counts.eligible.pro[player.group][proTier(schoolStages)] += 1;
     if (school && pro) counts.overlap.both += 1;
@@ -627,6 +634,10 @@ function validateData(data, options = {}) {
   const counts = countPlayers(data.players);
   const beforeCounts = errors.length;
   compareCounts(EXPECTED, counts, '', errors);
+  // 併記の組み合わせは EXPECTED に無いものが出ても気づけるように、実データの側からも見る。
+  for (const position of Object.keys(counts.positions)) {
+    if (!(position in EXPECTED.positions)) errors.push(`件数: positions.${position} が ${counts.positions[position]} です（想定に無い組み合わせ）。`);
+  }
   if (errors.length > beforeCounts) {
     errors.push('件数: データを直したのなら、数を確かめてから tools/validate-career-quiz.js の EXPECTED と docs/career-quiz.md の表を直してください。');
   }
