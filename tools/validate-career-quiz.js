@@ -63,7 +63,7 @@ const FORBIDDEN_STORAGE_WORDS = ['localStorage', 'sessionStorage', 'indexedDB', 
 const EXPECTED = {
   groups: { now: 42, ob: 273 },
   distinctNames: 314,
-  positions: { GK: 31, DF: 101, MF: 111, FW: 72 },
+  positions: { GK: 31, DF: 98, MF: 113, FW: 73 },
   eligible: {
     school: {
       now: { easy: 28, normal: 4 },
@@ -75,8 +75,8 @@ const EXPECTED = {
     },
   },
   overlap: { both: 190, schoolOnly: 19, proOnly: 85, neither: 21 },
-  proSource: { official: 46, official_and_wiki: 64, wiki: 180, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 64, wiki: 180, wikidata: 2 },
+  proSource: { official: 49, official_and_wiki: 62, wiki: 179, wikidata: 2 },
+  proWikiOnly: { official_and_wiki: 62, wiki: 179, wikidata: 2 },
   nationality: {
     now: { jp: 31, foreign: 11 },
     ob: { jp: 236, foreign: 37 },
