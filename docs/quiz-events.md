@@ -9,7 +9,7 @@ Cloudflare Workers Analytics Engine に数える仕組みの現行仕様です�
 
 | 部分 | 状態 |
 | --- | --- |
-| 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」）。2026-12-06 にリポジトリの値の候補へヒント `proOnly` と対象の年代 `era1994`〜`era2025` を足した。**本番の Worker に出るのは次のデプロイのあと**（Kou の OK は 2026-12-06 に出ている。`docs/workers.md`「次からのデプロイ」） |
+| 受け口の Worker `workers/quiz-events/`（`sanga-quiz-events`） | **デプロイ済み**（2026-12-05 20:45 JST。`https://sanga-quiz-events.koteikara.workers.dev/`。経緯は `docs/workers.md`「初回のデプロイ」）。2026-12-06 にリポジトリの値の候補へヒント `proOnly` と対象の年代 `era1994`〜`era2025` を足した。**本番の Worker に出るのは次のデプロイのあと**（Kou の OK は 2026-12-06 に出ている。2026-12-06 からは GitHub Actions が出す。`docs/workers.md`「次からのデプロイ」） |
 | データセット `sanga_quiz_events` | ある（Kou がダッシュボードで Analytics Engine を有効にし、「Create Dataset」で作った）。入っているのは確かめの1行だけ（2026-12-05 20:47:27 JST、`runId` 10000）。本物の回答は0件 |
 | 送信ヘルパー `public/assets/quiz-events.js` | ある。読むのはクイズのページ `career-quiz.html`（Career Path SANGA）だけ。本番に出るのはサイトのデプロイのあとで、それまで本物の送信は無い |
 | `quiz_answered` / `quiz_share_clicked`（v1） | クイズのページ（Q3）が呼ぶ。答えたとき・「わからない」を押したとき（`result` は `skip`）に `quiz_answered`（2026-12-06 にクイズの難易度をなくしたので、`difficulty` は送らない）、結果画面の X・LINE・端末の共有・コピーで `quiz_share_clicked`。結果の画像のモーダル（2026-12-05）は、新しい種類を足さずに `native`（`navigator.share` で画像を渡したとき）と `x`（PC で画像を保存して X を開いたとき）を送る。画像のダウンロードとモーダルを開くだけでは送らない |
@@ -120,8 +120,8 @@ Analytics Engine の行には `dataset`・`timestamp`・`_sample_interval`・`in
 - 対象（`target`）は `current` / `era1994` / `era1995` / `era2000` / `era2005` / `era2010` / `era2015` / `era2020` / `era2025` / `all`。`ob` は使わなくなった（受け口の候補からは消さない。古い行を読むため）。
 - `difficulty` は送らない。
 - 送信ヘルパー `public/assets/quiz-events.js` と Worker の `workers/quiz-events/src/schema.js` の値の候補に、`proOnly` と年代の値を足した（2026-12-06）。クイズの設定（`career-quiz-core.js` の `MODES`・`TARGETS`）がすべて受け口の候補にあることを、`tools/check-quiz-events-client.mjs` が確かめる。
-- **本番の Worker は、次のデプロイまで前の候補のまま**です（Kou の OK は 2026-12-06 に出ている。手順は `docs/workers.md`「次からのデプロイ」）。いまのクイズは `quiz_finished` をまだ送らないので、デプロイまでに欠ける行はありません。Q4 で送り始める前にデプロイを済ませます。
-- 2030 年に年代 `era2030` を足すときは、クイズ・ヘルパー・受け口を同じ PR で直し、Worker をデプロイする（`docs/career-quiz.md`「設定」。直し忘れると上の検査が落ちる）。
+- **本番の Worker は、次のデプロイまで前の候補のまま**です（Kou の OK は 2026-12-06 に出ている。GitHub Actions からの最初のデプロイで出る。手順は `docs/workers.md`「次からのデプロイ」）。いまのクイズは `quiz_finished` をまだ送らないので、デプロイまでに欠ける行はありません。Q4 で送り始める前にデプロイを済ませます。
+- 2030 年に年代 `era2030` を足すときは、クイズ・ヘルパー・受け口を同じ PR で直す（マージで Worker も出る。`docs/career-quiz.md`「設定」。直し忘れると上の検査が落ちる）。
 
 ## runId
 
@@ -311,7 +311,7 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_
 - `workers/quiz-events/test/worker.test.mjs`: 受け口の応答（上の「受け口の動き」の表）を、作り物のバインディングで確かめる。`console` の `log`・`info`・`warn`・`debug`・`error` などを作り物に替え、204・403・400・413・429（ほかの 4xx も）では1回も呼ばないこと、500 の2つ（`E_NO_DATASET`・`E_WRITE`）とレート制限の例外（`E_RATELIMIT`）では固定のコードの `console.error` だけを出すことも確かめる。
 - `tools/check-quiz-events-client.mjs`: 送信ヘルパーを `vm` で読み、本番ホスト以外で送らないこと、正しい本文を決まった送り先へ1回だけ送ること、重複除外、規則外で送らないこと、`finished` の条件（`runId` がある、同じ `runId` は1回、2026/2027シーズンのチーム相当では `difficulty` 無し、指定なしでは `mixed`、2026-12-06 からのヒント `proOnly` と年代を送れる）。クイズの設定の値（`career-quiz-core.js` の `MODES`・`TARGETS`）がすべて受け口の値の候補にあること。値の候補と上限（`MODES`・`AUDIENCES`・`RESULTS`・`DIFFICULTIES`・`SHARE_TARGETS`・`MAX_QUESTION`・`MAX_RUN_ID`・`QUIZ_PATTERN`）が受け口の `src/schema.js`（`MAX_QUESTION` は `wrangler.jsonc` の vars とも）と同じであることを、ヘルパーのソースから `var 名前 = 値;` の行を読んで比べる（ヘルパーの公開 API は増やさない）。
 
-`tools/check-static-assets.mjs` は、`quiz-events.js` を読むページが `career-quiz.html` 以外に無いことを見ます。CI は `wrangler` を入れません。
+`tools/check-static-assets.mjs` は、`quiz-events.js` を読むページが `career-quiz.html` 以外に無いことを見ます。PR の CI は `wrangler` を入れません（入れるのは Worker のデプロイのワークフローだけ。`docs/workers.md`）。
 
 ### 手元での確かめ方（`wrangler dev`。デプロイではない）
 
@@ -331,7 +331,7 @@ curl -i -X POST http://localhost:8787/ -H 'Origin: https://sangasanga.stars.ne.j
 - 欄・値・列を変える: `workers/quiz-events/src/schema.js`、`public/assets/quiz-events.js`（同じ規則を書き直してある。値の候補と上限が揃っているかは `tools/check-quiz-events-client.mjs` が見る）、両方のテスト、この文書、`public/privacy.html`（記録する項目が変わるとき）。既にある列の意味は変えない。
 - クイズの名前が決まった: 識別子を変えるなら `wrangler.jsonc` の `ALLOWED_QUIZZES` と呼び出し側。画面に出す名前はこの仕組みでは扱わない。
 - 問題数の上限: `wrangler.jsonc` の `MAX_QUESTION` と `public/assets/quiz-events.js` の `MAX_QUESTION`。
-- Worker の設定を変えたら、デプロイするまで本番は変わらない（`docs/workers.md`）。
+- Worker の設定を変えても、main にマージしてデプロイのワークフローが通るまで本番は変わらない。マージすると出る（`docs/workers.md`）。
 
 ## 関連文書
 
