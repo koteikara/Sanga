@@ -181,7 +181,8 @@
   }
 
   // 画面を切り替える。出す面に入場の動きを付ける（動きを減らす設定では CSS が止める）。
-  // 固定バーは出題の間だけ出す。出題の間はフッターと非公式の一文を隠し、題を 1 行に縮める（CSS の body.is-playing）
+  // 固定バーは出題の間だけ出す。出題の間はフッター（非公式の一文を含む）と副題を隠し、題を 1 行に縮める（CSS の body.is-playing）。
+  // 結果の面も副題を隠す（body.is-result。2026-12-06）
   function show(section) {
     for (const node of [els.setup, els.play, els.result]) {
       const visible = node === section;
@@ -191,6 +192,7 @@
     const playing = section === els.play;
     els.playBar.hidden = !playing;
     document.body.classList.toggle("is-playing", playing);
+    document.body.classList.toggle("is-result", section === els.result);
     updateFixedHeights();
   }
 

@@ -56,8 +56,10 @@
   --track: #DDE1EE;
   --ink: #1B1F3B;
   --muted: #565B75;
-  --accent: #0E7490;
-  --accent-soft: #E3F4F8;
+  /* アクセントはほかのページと同じ紫（入口の --purple-lit、timeline.css の --accent と同じ値。2026-12-06 Kou）。
+     白い字が 6.4:1、--card の上 6.4:1、--tile の上 5.6:1、--accent-soft の上 5.5:1 */
+  --accent: #a8248c;
+  --accent-soft: #f8eaf4;
   --on-accent: #FFFFFF;
   --edge: #7C829F;
 
@@ -230,7 +232,8 @@ body {
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 16px 64px;
+  /* 下は 24px（2026-12-06。それまでの 64px とフッターの上の 20px が重なって空きすぎていた） */
+  padding: 0 16px 24px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
 }
@@ -238,7 +241,7 @@ body {
 /* 出題の間は、固定バーの高さぶん下を空ける（経歴の最後の行と答え合わせがバーに隠れないように） */
 body.is-playing .quiz { padding-bottom: calc(var(--bar-h, 0px) + 24px); }
 
-/* 紫の地の上に直接置く文字（タイトル、非公式の一文、出題の見出し、フッター） */
+/* 紫の地の上に直接置く文字（タイトル、出題の見出し、フッターと非公式の一文） */
 .page-head {
   padding: 28px 0 20px;
 }
@@ -310,9 +313,9 @@ body.is-playing .quiz { padding-bottom: calc(var(--bar-h, 0px) + 24px); }
 }
 :root[data-motion="off"] .mate-eye { animation: none; }
 
+/* 非公式の一文。フッターのリンクの上（2026-12-06）。地の上の小さい字なので白 72% ではなく白 */
 .unofficial {
-  margin: 8px 0 0;
-  font-size: 0.84rem;
+  margin: 0 0 2px;
   color: var(--ink-on-backdrop);
 }
 
@@ -327,12 +330,20 @@ body.is-playing .quiz { padding-bottom: calc(var(--bar-h, 0px) + 24px); }
   flex: none;
   width: min(100%, 40rem);
   margin-inline: auto;
-  padding: 20px 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
   padding-left: max(16px, env(safe-area-inset-left));
   font-size: 0.8rem;
   color: var(--ink-dim-on-backdrop);
 }
-.page-foot p { margin: 0; }
+/* リンクは区切りの「／」を置かず、間を空けて並べる（折り返したときに「／」が行の端に残らないように。2026-12-06） */
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .page-foot a {
   /* 地の上のリンクも押せる高さを取る（文中ではなく並べたリンクなので） */
   display: inline-flex;
@@ -719,10 +730,11 @@ body.is-playing .quiz { padding-bottom: calc(var(--bar-h, 0px) + 24px); }
 
 /* ---------------- 出題（紫の地の上に直接置く。大きな白いカードで包まない） ---------------- */
 
-/* 出題の間は、題を 1 行に縮め、副題と非公式の一文を隠す（UX 改善リスト 9。どちらも設定と結果の面には出る） */
+/* 出題の間は、題を 1 行に縮める（UX 改善リスト 9）。非公式の一文はフッターにあり、フッターごと隠れる */
 body.is-playing .page-head { padding: 12px 0 8px; }
+/* 副題は設定の面だけ。出題と結果の面は題だけにする（2026-12-06 Kou） */
 body.is-playing .page-subtitle,
-body.is-playing .unofficial { display: none; }
+body.is-result .page-subtitle { display: none; }
 body.is-playing .page-title-name { font-size: 1.2rem; }
 body.is-playing .mate-round { width: 24px; }
 
