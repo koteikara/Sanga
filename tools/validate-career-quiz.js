@@ -75,7 +75,7 @@ const EXPECTED = {
   positions: { GK: 32, DF: 90, MF: 101, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
   eligible: {
     school: {
-      now: { easy: 28, normal: 6 },
+      now: { easy: 29, normal: 5 },
       ob: { easy: 94, normal: 83 },
     },
     pro: {
