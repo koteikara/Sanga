@@ -89,8 +89,9 @@ const EXPECTED = {
   overlap: { both: 193, schoolOnly: 19, proOnly: 101, neither: 2 },
   // 掲載選手の一覧に載る人（どれかのヒントで出せる）と、どれにも出ない人
   listed: { listed: 315, none: 0 },
-  proSource: { official: 55, official_and_wiki: 82, wiki: 176, wikidata: 2 },
-  proWikiOnly: { official_and_wiki: 82, wiki: 176, wikidata: 2 },
+  // 京都の枠を公式にしたので（2026-12-07）、全部の枠が Wikipedia のみ（wiki / wikidata）の選手はいない
+  proSource: { official: 66, official_and_wiki: 249, wiki: 0, wikidata: 0 },
+  proWikiOnly: { official_and_wiki: 249, wiki: 0, wikidata: 0 },
   nationality: {
     now: { jp: 33, foreign: 11 },
     ob: { jp: 234, foreign: 37 },
@@ -352,6 +353,17 @@ function validateProWikiOnly(player, where, errors) {
           }
         }
       });
+    }
+  }
+
+  // 京都の枠（期限付きを含む）は公式で確かめた枠。公式クラブ史の年ごとの登録選手表と全員を突き合わせてある
+  // （2026-12-07 の決定）。proWikiOnly に入れない（答え合わせで ＊ を付けない）。
+  if (wellFormed && hasPro) {
+    const clubs = splitProClubs(player.stages.pro);
+    for (const position of positions) {
+      if (position < clubs.length && isHomeClub(clubs[position])) {
+        errors.push(`${where}: proWikiOnly に京都の枠（${position}）があります。京都の枠は公式で確かめた枠として扱います（2026-12-07 の決定）。`);
+      }
     }
   }
 
