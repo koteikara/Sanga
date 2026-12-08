@@ -1,7 +1,9 @@
 event_id,article_id,match_id,kind,label,starts_at,source_url,retrieved_at_jst
-news-22107-sec19-entry-1200,22107,sec19,応募の締切,応募の締切,2026-11-28T12:00:00+09:00,https://www.sanga-fc.jp/news/detail/22107,2026-12-02T20:32:02+09:00
-news-22107-sec20-entry-1200,22107,sec20,応募の締切,応募の締切,2026-11-28T12:00:00+09:00,https://www.sanga-fc.jp/news/detail/22107,2026-12-02T20:32:02+09:00
-news-22167-sec19-entry-2359,22167,sec19,応募の締切,応募の締切,2026-12-06T23:59:00+09:00,https://www.sanga-fc.jp/news/detail/22167,2026-12-02T20:32:02+09:00
-news-22170-sec19-entry-2359,22170,sec19,応募の締切,応募の締切,2026-12-06T23:59:00+09:00,https://www.sanga-fc.jp/news/detail/22170,2026-12-02T20:32:02+09:00
-news-22136-sec19-happening-1130,22136,sec19,場内の催し,催しの開始,2026-12-13T11:30:00+09:00,https://www.sanga-fc.jp/news/detail/22136,2026-12-02T20:32:02+09:00
-news-22142-sec20-happening-1000,22142,sec20,場内の催し,催しの開始,2026-12-19T10:00:00+09:00,https://www.sanga-fc.jp/news/detail/22142,2026-12-02T20:32:02+09:00
+news-22107-sec19-entry-1200,22107,sec19,応募の締切,応募の締切,2026-11-28T12:00:00+09:00,https://www.sanga-fc.jp/news/detail/22107,2026-12-09T08:55:39+09:00
+news-22107-sec20-entry-1200,22107,sec20,応募の締切,応募の締切,2026-11-28T12:00:00+09:00,https://www.sanga-fc.jp/news/detail/22107,2026-12-09T08:55:39+09:00
+news-22167-sec19-entry-2359,22167,sec19,応募の締切,応募の締切,2026-12-06T23:59:00+09:00,https://www.sanga-fc.jp/news/detail/22167,2026-12-09T08:55:39+09:00
+news-22170-sec19-entry-2359,22170,sec19,応募の締切,応募の締切,2026-12-06T23:59:00+09:00,https://www.sanga-fc.jp/news/detail/22170,2026-12-09T08:55:39+09:00
+news-22136-sec19-happening-1130,22136,sec19,場内の催し,催しの開始,2026-12-13T11:30:00+09:00,https://www.sanga-fc.jp/news/detail/22136,2026-12-09T08:55:39+09:00
+news-22190-sec20-entry-2359,22190,sec20,応募の締切,応募の締切,2026-12-13T23:59:00+09:00,https://www.sanga-fc.jp/news/detail/22190,2026-12-09T08:55:39+09:00
+news-22191-sec20-entry-2359,22191,sec20,応募の締切,応募の締切,2026-12-13T23:59:00+09:00,https://www.sanga-fc.jp/news/detail/22191,2026-12-09T08:55:39+09:00
+news-22142-sec20-happening-1000,22142,sec20,場内の催し,催しの開始,2026-12-19T10:00:00+09:00,https://www.sanga-fc.jp/news/detail/22142,2026-12-09T08:55:39+09:00
