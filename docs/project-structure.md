@@ -20,7 +20,7 @@
 
 ### `public/`
 
-本番公開物の正本です。日程・選手・ホテル索引JSON、CSS、JavaScript、ロゴ、背番号タイル、静的配置した `modern-screenshot` を含みます。`hotel-index.json` は現在0件で画面表示は未実装です。
+本番公開物の正本です。日程・選手・ホテル索引JSON、CSS、JavaScript、ロゴ、背番号タイル、静的配置した `modern-screenshot` を含みます。`hotel-index.json` は2026-12-10時点で33試合分あり、アウェイ遠征ガイドとホーム観戦ガイドがホテル候補を表示します（日程ページには出しません）。
 
 `public/googled046798270e9dd53.html` は Google Search Console の所有権確認用です。中身を変えたり消したりしないでください。消すと確認が外れます。
 
@@ -90,7 +90,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |
 | スカッド保存 | LocalStorage | 新`squad`形式を保存し、旧`bench`形式を読み込む |
-| ホテル索引 | `public/data/hotel-index.json` | 2026-10-15時点1件（豊田戦 sec14）。`hotels-sync.yml` が週1回更新 |
+| ホテル索引 | `public/data/hotel-index.json` | 2026-12-10時点33試合分（`meta.updated_at` 2026-11-30 18:23）。`hotels-sync.yml` が週1回取り直し、下書きPRで出す |
 | 会場 | `public/data/stadiums.json` | 18会場。座標は概算。最寄り駅は `docs/sheets/away-transport.csv` |
 | ホーム観戦ガイドの案内 | `public/data/home-guide.json` | 行き方・散策・そばの宿2軒・宿の検索区域を手で書く。2026-10-16作成 |
 | ホーム観戦ガイドの訳 | `public/data/home-guide.en.json`、`public/data/home-guide.ko.json` | 英語版・韓国語版の文言と、`home-guide.json` に重ねる訳。2026-10-28作成 |

@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-確認基準日: 2026-08-21
+確認基準日: 2026-08-21（ホテルの2行「ホテル提案」「ホテルデータ検証」は2026-12-10）
 
 ## 目的
 
@@ -42,6 +42,7 @@
 | 表記 | 作成者表記 | 本番反映済み | `README.md` | 非公式ページの作成者表記として扱う。 |
 | 表記 | 免責事項 | 本番反映済み | `README.md` | 正確な情報は公式情報を確認する前提。 |
 | 公開 | 過密日程カレンダー | 2026-09-08公開 | `docs/dense-schedule-calendar.md` | `public/calendar.html` として公開し、入口ページの現役グリッドへ追加した。日程は `matches.json` を年間スケジュールと共有する。 |
+| 公開 | ホテル提案（アウェイ遠征ガイド・ホーム観戦ガイドの宿の候補） | 運用済み | `docs/hotels-operation-flow.md` / `docs/hotels-data-schema.md` | 楽天トラベルAPIから、これからの国内アウェイ戦とサンガスタジアムのホーム戦の前泊・当日泊の候補を毎週月曜に取り直す（`.github/workflows/hotels-sync.yml`）。結果は下書きPRで出し、確認してからマージする（本番反映は別に手動デプロイ）。表示先はホーム観戦ガイド（`public/home.html`。英語版・韓国語版も）とアウェイ遠征ガイド（`public/away.html`）。リンクは楽天が返すアフィリエイトURL（`docs/hotels-operation-flow.md`）。チェックイン日が当日以前（Asia/Tokyo）の泊は取り直さず、前のリストを残す。利用状況（ホテルのリンクのクリック数など）は計測していない。2026-12-10確認。 |
 | UI | 公開ページ共通のトップバー | 2026-09-08実装 | `docs/site-index.md` | 入口ページ以外の6ページにバーを置き、アイコンからXへ、`SANGA TOOLBOX` から `index.html` へ戻れるようにした。画面には固定しない。正本は `public/assets/topbar.css`。 |
 | 確認 | GitHub Pages確認 | 運用済み | `docs/deploy-policy.md` / `docs/operation-flow.md` | 本番反映前の確認環境として使う。 |
 | デプロイ | 本番サーバー手動デプロイ運用 | 運用済み | `docs/deploy-policy.md` / `docs/operation-flow.md` | 自動デプロイではなく手動実行を基本にする。 |
@@ -64,7 +65,7 @@
 | SUPPORTER TIMELINE | 進行中 | Phase 1（タイムライン、MY予定、ICS書き出し）とPhase 2（会員種別・シーズンパスによる照合と強調）は `experiments/supporter-timeline/` で動作し、Android・iOSの実機確認も完了。次はチケット販売スケジュールのParserが有力。現在地と次の一手は `docs/supporter-timeline-design.md` の冒頭にある。 |
 | 求・譲 投稿ツールの作り直し | 進行中 | 現行ツールが使われていない原因（実在しないタグの出力、自由文入力）を特定済み。`experiments/trade-post/` でプロトタイプを検証中。設計は `docs/trade-post-design.md`。次は商品マスタの正式名称確認と実機確認。 |
 | サンガスタジアム 座席ビュー | 進行中 | 座席からの見え方を3Dで確かめられるかを `experiments/stadium-3d/` で検証中。公式の座席図から全21,215席の位置を起こし、列・席番号は座席図に印刷された番号を読み取って振る。ブロック・列・席番号で着席視点に移れ、見やすさ（C値）、試合の日時の日差し、前の観客を表示できる。床・屋根の高さと大型映像装置の位置は推定。次は高さの裏取り（席の分かる写真との照合）、Blender で光を焼き込んだモデルの別プロトタイプ、iPhone Safariと重い端末での確認。 |
-| ホテルデータ検証 | 確認中 | `tools/validate-hotels.js` は `npm run check:data` で常時実行中。索引は0件のため、空索引を正常扱いする経路だけが動いている。 |
+| ホテルデータ検証 | 確認中 | `tools/validate-hotels.js` は `npm run check:data` で常時実行中。`public/data/hotel-index.json` には33試合分が入っており（`meta.updated_at` 2026-11-30 18:23。2026-12-10確認）、実データで、`matches.json` との対応・試合ごとのファイルの有無・件数・日付・ホテル候補の項目を確かめている。週次の取り直し（`hotels-sync.yml`）も、下書きPRを作る前に `npm run check:static` で同じ検証を通す。次の確認は、週次の下書きPRで候補0件の試合が増えていないか、リンク先が楽天トラベルか（PR本文の確認項目）。 |
 | 実ブラウザ確認観点 | 確認中 | `docs/ai/BROWSER_CHECKLIST.md` に沿って、人間の目視確認を継続する。 |
 | Googleスプレッドシート運用 | 確認中 | 初期CSV、列定義、生成JSON、公開JSON反映手順を安全に運用する。 |
 | 本番デプロイ運用 | 確認中 | GitHub Pages確認後に手動デプロイし、本番URLで再確認する。 |
@@ -98,7 +99,6 @@
 | カレンダー連携 | 未着手 | 試合日程の個人カレンダー追加を検討する。ニュース由来イベントはニュース連動カレンダー側を基本にする。 |
 | 戦績更新 | 未着手 | 試合後の得点、結果、状態更新の運用を整理してから進める。公式メールの `Match Result` が試合当日夜に届くため、更新タイミングの起点に使える（`docs/news-extraction-research.md`）。 |
 | カップ戦・ACL戦追加 | 一部対応 | 現在の `matches.json` はJ1、天皇杯、ルヴァン杯を含み、天皇杯・ルヴァン杯は表示と大会フィルタに一部対応済み。ACLなど追加大会は要確認。日程決定は公式メールで通知されるため、更新の起点に使える。 |
-| ホテル提案 | 中断中 | 生成基盤（`tools/hotels/`、`public/data/hotel-index.json`、`tools/validate-hotels.js`、`docs/hotels-data-schema.md`）はPR #122で実装済み。実データ取得と公開ページ側の出口が未定のため止まっている。現状と再開条件は `docs/hotels-data-schema.md` と `docs/hotels-operation-flow.md`、出口候補は `docs/supporter-timeline-design.md`。アフィリエイトによる収益化は行わない方針。 |
 | 対戦相手別補助情報 | 未着手 | 会場、関連URL、観戦補助情報などの表示方針を先に整理する。 |
 | 共有URL機能 | 未着手 | フィルタ条件や表示モードの共有を検討する。個人メモなど私的情報は含めない。 |
 
