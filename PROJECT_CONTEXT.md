@@ -116,7 +116,7 @@ BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwr
 - **生成**: `npm run generate:timeline:public`（`calendar-events.json`、ICS、版数を更新）、`npm run docs:dom-inventory`、`npm run fix:asset-versions`（版数のあと `generate:seo` も実行）、`npm run generate:seo`（入口のカード、sitemap、robots、OGP・canonical）、`node tools/ogp/make-ogp.mjs`（ページ別OGP画像。Playwright必須）。
 - **ビルド**: なし。`public/` が配信物そのものです。
 - **デプロイ**: `main` へのpushでGitHub Pagesへ自動配置。本番は GitHub Actions「本番サーバー手動デプロイ」を `confirm=DEPLOY` で手動実行します。明示的な指示がある場合だけ実行します。クイズの計測 Worker は、main への push で `workers/quiz-events/` が変わったときに GitHub Actions「クイズの計測 Worker のデプロイ」が出します（2026-12-06から）。
-- **必要な環境変数名（GitHub Secrets）**: `STAR_SERVER_HOST`、`STAR_SERVER_USER`、`STAR_SERVER_PASSWORD`、`STAR_SERVER_PROTOCOL`、`STAR_SERVER_PORT`、`STAR_SERVER_REMOTE_DIR`、`BACKUP_PASSPHRASE`。クイズの計測 Worker のデプロイ用に `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（2026-12-06）。ホテルツールは `.env` に楽天API認証情報を置く想定です（`.env.example` は未確認）。値はリポジトリに書きません。
+- **必要な環境変数名（GitHub Secrets）**: `STAR_SERVER_HOST`、`STAR_SERVER_USER`、`STAR_SERVER_PASSWORD`、`STAR_SERVER_PROTOCOL`、`STAR_SERVER_PORT`、`STAR_SERVER_REMOTE_DIR`、`BACKUP_PASSPHRASE`。クイズの計測 Worker のデプロイ用に `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（2026-12-06）。ホテル候補の週次取得（`hotels-sync.yml`）用に `RAKUTEN_APP_ID`、`RAKUTEN_AFFILIATE_ID`、`RAKUTEN_ACCESS_KEY`。手元で動かすときは同じ名前を環境変数か `tools/hotels/.env` に置きます（設定例は `tools/hotels/.env.example`。許可サイトを変えるときだけ `RAKUTEN_ORIGIN`、任意で `RAKUTEN_REFERER`）。値はリポジトリに書きません。
 
 ## ForLLMとの関連
 
