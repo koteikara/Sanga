@@ -131,7 +131,7 @@ BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwr
 - **README と実装の不一致**: `README.md`（確認基準日 2026-08-26）は公開サイトを年間スケジュールと予想スカッドの2つとしていますが、`public/data/tools.json` と `docs/project-structure.md` では SUPPORTER TIMELINE、過密日程カレンダー、求・譲投稿フォーマット、入口ページも現役です。
 - **THIRD_PARTY_NOTICES と実装の不一致**: `THIRD_PARTY_NOTICES.md` は `public/assets/app.js` が `esm.sh` から modern-screenshot を読み込むと記載していますが、実装は `./vendor/modern-screenshot/modern-screenshot.mjs` を読み込んでいます。`public/experiments/` も既に削除済みです。
 - **リポジトリ直下の `undefined/` ディレクトリ**: 入口ページのスクリーンショットPNGが入っていますが、どの文書からも参照されていません。誤って生成された可能性があります。
-- **ホテル候補とアフィリエイトの方針**: 楽天トラベルAPIからの取得は週1回の運用に入っています（`hotels-sync.yml`。2026-12-10時点で `hotel-index.json` は33試合分）。一方、`docs/supporter-timeline-design.md` の「公式サイトの利用条件」には、公式サイトの規約（営利目的の行為の禁止）から「アフィリエイトによる収益化を行わない」と決めた記録が残っており、楽天・A8.net の提携リンクを出している今の運用と食い違います。どちらに合わせるかは未決定です（2026-12-10）。
+- **ホテル候補とアフィリエイトの方針（2026-12-10 解決済み）**: 楽天トラベルAPIからの取得は週1回の運用に入っています（`hotels-sync.yml`。2026-12-10時点で `hotel-index.json` は33試合分）。`docs/supporter-timeline-design.md` には、公式サイトの規約（営利目的の行為の禁止）から「アフィリエイトによる収益化を行わない」と決めた記録（2026-08-27）が残っていて、楽天・A8.net の提携リンクを出している運用と食い違っていました。2026-12-10 に Kou の判断で、提携（アフィリエイト）リンクを使う方針にそろえ、設計書の「利用規約から決めたこと」と「再開するときに決めること」を書き換えました。前の決定は「以前の判断」として残しています。公式サイト由来のもの（記事本文、画像、ロゴ）を使わない方針は変えていません。
 - **公式由来のロゴ・背番号加工物の利用許諾**: `docs/source-and-license.md` で未確認のままです。
 - **フレームワークやビルドツールを使わない判断の理由**: 文書に明示がなく、理由未確認です。
 - **ルート `LICENSE` がない**: README が明記しています。方針は未決定です。
