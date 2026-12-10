@@ -209,6 +209,23 @@ function parseHeading(dtHtml, season, years) {
   return heading;
 }
 
+/**
+ * 節番号が無く、販売表も案内文も無い見出しなら、その見出しの文字を返す。読み飛ばす対象。
+ * それ以外は null（今までどおり parseHeading に渡し、節番号が無ければ失敗させる）。
+ *
+ * 2026-12-09 から、公式ページに天皇杯の見出し（`２回戦` / `３回戦` / `ラウンド１６`）が載るようになった。
+ * 節番号が無く、`dt` は `no-ticket`、`dd` は空。これで解析全体が止まり、ほかの試合も取り込めなくなった。
+ *
+ * 読み飛ばすのは `dd` が空のときだけ。表（`<table`）や文字や画像があれば、販売のある試合を
+ * 黙って捨てないよう読み飛ばさない（知らない形は失敗させる）。
+ */
+function headingWithoutRound(dtHtml, ddHtml) {
+  const label = /<div class="label">([\s\S]*?)<\/div>/.exec(dtHtml);
+  if (!label || /第(\d+)節/.test(label[1])) return null;
+  if (/<(table|img)\b/i.test(ddHtml) || textOf(ddHtml) !== '') return null;
+  return textOf(label[1]);
+}
+
 // --- 販売表（dd）-----------------------------------------------------------
 
 /** 「7月25日(土)　11:00～」を ISO 8601 の日時にする。 */
@@ -294,7 +311,16 @@ function parseSchedule(html, options) {
   if (blocks.length === 0) throw new Error('試合ブロック（dt/dd）が1件も見つかりません');
 
   const rows = [];
+  const skipped = [];
+  let matchCount = 0;
   for (const block of blocks) {
+    const skippedHeading = headingWithoutRound(block[1], block[2]);
+    if (skippedHeading !== null) {
+      skipped.push(skippedHeading);
+      continue;
+    }
+    matchCount += 1;
+
     const heading = parseHeading(block[0], season, years);
     const context = `${heading.competition} 第${heading.round}節`;
     const sales = parseSaleTables(block[2], years, context);
@@ -337,7 +363,11 @@ function parseSchedule(html, options) {
       });
     }
   }
-  return { season, rows, matchCount: blocks.length };
+  // 全部を読み飛ばすと空のCSVになり、掲載済みの行が黙って消える。ここで止める。
+  if (matchCount === 0) throw new Error('行を作る試合が1件もありません（見出しはすべて節番号なし・販売表なしでした）');
+
+  // matchCount は行を作った試合の数。読み飛ばした見出し（skipped）は数えない。
+  return { season, rows, matchCount, skipped };
 }
 
 // --- CSV -------------------------------------------------------------------
@@ -484,6 +514,12 @@ function main(argv) {
     return 1;
   }
 
+  // 標準エラーに出す。標準出力はワークフローが tmp/parse-result.txt に残し、
+  // tools/build-import-pr-body.js が取り込みPRの本文（公式の変更一覧）に使うため。
+  for (const heading of result.skipped) {
+    console.error(`読み飛ばしました（節番号なし・販売表なし）: ${heading}`);
+  }
+
   const csv = toCsv(result.rows);
 
   if (options.check) {
@@ -523,4 +559,8 @@ function main(argv) {
   return 0;
 }
 
-process.exit(main(process.argv.slice(2)));
+if (require.main === module) {
+  process.exit(main(process.argv.slice(2)));
+}
+
+module.exports = { parseSchedule };
