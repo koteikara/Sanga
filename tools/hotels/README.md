@@ -8,9 +8,9 @@ Rakuten Travel API を使ったホテル候補データの生成基盤です。
 
 手順の正は `docs/hotels-operation-flow.md` の「アウェイ遠征ガイド」「ホーム観戦ガイド」の節です。ここには要点だけを書きます。
 
-- `build_match_hotels.py` は楽天トラベルの実API（VacantHotelSearch）から、試合ごとの前泊・当日泊のホテル候補を取る（`--match-id` / `--all-away` / `--all-home`）。`--all-away` は試合日が今日より先の国内アウェイ戦（ACLは除く）、`--all-home` はサンガスタジアムのホーム戦で、検索区域とそばの2軒は `public/data/home-guide.json` から読む。
+- `build_match_hotels.py` は楽天トラベルの実API（VacantHotelSearch）から、試合ごとの前泊・当日泊のホテル候補を取る（`--match-id` / `--all-away` / `--all-home`）。`--all-away` は試合日が今日より先の国内アウェイ戦（ACLは除く）、`--all-home` はサンガスタジアムのホーム戦で、検索区域とそばの2軒は `public/data/home-guide.json` から読む。どちらも `matches.json` で `is_visible: false`（非表示）にした試合は取らない（2026-12-10 から）。`--match-id` で明示した非表示の試合は取るが、標準エラーに `注意: {id} は is_visible: false（非表示）です` と出す。非表示にする前に取った公開JSONと索引の項目は自動では消さない（ガイド側が `is_visible` で除く）。
 - 書き出し先は `public/data/hotels/{match_id}.json` と `public/data/hotel-index.json`。表示先はアウェイ遠征ガイド（`public/away.html`）とホーム観戦ガイド（`public/home.html`、英語版・韓国語版）。2026-12-10 時点で索引には33試合分が入っている。
-- 取り直しは `.github/workflows/hotels-sync.yml` が毎週月曜に行う（cron は 10:00 JST）。`build_match_hotels.py --all-away --all-home` → `node tools/generate-away-guide.js` → `npm run fix:asset-versions` → `npm run check:static` の順に動き、`public/` に差分があれば下書きPRを作る。デプロイはしない。
+- 取り直しは `.github/workflows/hotels-sync.yml` が毎週月曜に行う（cron は 10:00 JST。GitHub 側の遅れで、実際の開始は夕方になることが多い）。`build_match_hotels.py --all-away --all-home` → `node tools/generate-away-guide.js` → `npm run fix:asset-versions` → `npm run check:static` の順に動き、`public/` に差分があれば下書きPRを作る。デプロイはしない。
 - ホテルのリンクは、楽天がアフィリエイトIDつきで返した `hotelInformationUrl` をそのまま使う。ホテルのリンクのクリックは計測していない。
 - 認証情報は環境変数 `RAKUTEN_APP_ID` / `RAKUTEN_AFFILIATE_ID` / `RAKUTEN_ACCESS_KEY`。ワークフローでは GitHub Secrets から渡し、手元では `tools/hotels/.env` に置ける（`rakuten_client.py` が `load_dotenv()` で読む）。API が許可サイトを判定する Origin ヘッダーは既定で `https://sangasanga.stars.ne.jp`、別ドメインなら `RAKUTEN_ORIGIN` で変える。`RAKUTEN_REFERER` は任意。
 
@@ -37,6 +37,7 @@ Rakuten Travel API を使ったホテル候補データの生成基盤です。
 - `investigate.py`: 調査・疎通確認用 CLI
 - `build_match_hotels.py`: 公開データ生成エントリポイント
 - `check_keep_past_nights.py`: 今日以前の泊を取り直さないことの確認（実APIなし）
+- `check_skip_hidden.py`: 非表示（`is_visible: false`）の試合を `--all-away` / `--all-home` で取らないことの確認（実APIなし）
 - `_bootstrap.py`: パッケージとして入れなくても各スクリプトを動かすための補助
 - `requirements.txt`: 依存（`requests`、`python-dotenv`）
 

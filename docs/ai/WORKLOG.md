@@ -39,6 +39,39 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-10 ホテル取得が非表示の試合を拾わないようにする（下書きPR）
+
+### 変更ファイル
+
+- `tools/hotels/build_match_hotels.py`（`is_hidden()` を足し、`upcoming_domestic_away()` と `upcoming_home()` の両方で使う。`--match-id` で非表示の試合を明示したら標準エラーに注意）
+- `tools/hotels/check_skip_hidden.py`（新規。実APIなし）、`package.json`（`check:away` の `py_compile` と実行に足した）
+- 文書: `docs/hotels-operation-flow.md`、`tools/hotels/README.md`。この WORKLOG の #474 の残課題に「解消済み」を付けた（元の記述は残した）
+
+### 変更内容
+
+`upcoming_domestic_away()` が `matches.json` の `is_visible` を見ていなかった（#474 の監査の nit）。ホームの `upcoming_home()` は前から除いていた。今の非表示7試合（sec42〜44、46〜49）は `home_away` が空で当たらず実害は無かったが、`home_away: "A"` の付いた枠を非表示にすると、週次の取得が楽天APIを叩き、公開JSONと索引に載せるところだった。
+判定は `match.get("is_visible") is False`（キーが無い試合は表示扱い）。アウェイ遠征ガイドの生成（`generate-away-guide.js`）とホーム観戦ガイド（`home-guide.js`）と同じ考え方。
+`--match-id` は今までどおり取る（止めない）。非表示にする前に取った公開JSONと索引の項目は自動では消さない（範囲外）。今の公開データには非表示の試合のホテルは無い。
+
+### 確認結果
+
+- 修正前のコードで `check_skip_hidden.py` は失敗した（`upcoming_domestic_away` が `away-hidden` を返す、`main --all-away --all-home` に `away-hidden` が渡る、`--match-id` の注意が出ない）。修正後は通る
+- `upcoming_home()` から非表示の除外を外す改変で、検査が落ちることを確かめて戻した
+- 本物の `matches.json`（2026-12-10 基準）: `upcoming_domestic_away()` と `upcoming_home()` で22試合が選ばれ、非表示の7試合は1件も入らない
+- `check_keep_past_nights.py` も通る。`npm run check:static` が成功。`public/` に差分なし
+
+### 未確認項目
+
+次の週次取得（2026-12-14 月曜）の結果。この変更では選ばれる試合は変わらないので、差分は出ないはず。
+
+### 残課題
+
+非表示にした試合の、すでにある `public/data/hotels/{match_id}.json` と索引の項目を消す仕組みは無い（今は該当なし）。
+
+### 人間が確認すべき点
+
+`--match-id` で非表示の試合を明示したときに、止めずに注意だけ出す扱いでよいか。
+
 ## 2026-12-10 ルヴァン杯 sec46〜sec49 の墓標に期限を付ける（下書きPR）
 
 ### 変更ファイル
@@ -70,7 +103,7 @@ sec46（2026-11-11）・sec47（2026-11-15）の墓標はこの生成で外れ�
 
 ### 残課題
 
-`tools/hotels/build_match_hotels.py` の `upcoming_domestic_away()` は `is_visible` を見ていない（戻した4行はホーム／アウェイが空なので対象外）。
+**解消済み（2026-12-10、「ホテル取得が非表示の試合を拾わないようにする」の記録）。** 当時の記述: `tools/hotels/build_match_hotels.py` の `upcoming_domestic_away()` は `is_visible` を見ていない（戻した4行はホーム／アウェイが空なので対象外）。
 
 ### 人間が確認すべき点
 

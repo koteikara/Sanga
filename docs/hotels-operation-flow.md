@@ -4,7 +4,7 @@
 
 ## 現在の運用（2026-12-10確認）
 
-- 楽天トラベルAPI（VacantHotelSearch）から、これから行われる国内アウェイ戦（ACLは除く）とサンガスタジアムのホーム戦の、前泊・当日泊のホテル候補を取る（`tools/hotels/build_match_hotels.py --all-away --all-home`）。
+- 楽天トラベルAPI（VacantHotelSearch）から、これから行われる国内アウェイ戦（ACLは除く）とサンガスタジアムのホーム戦の、前泊・当日泊のホテル候補を取る（`tools/hotels/build_match_hotels.py --all-away --all-home`）。`matches.json` で `is_visible: false`（非表示）にした試合は取らない（2026-12-10 から。「アウェイ遠征ガイド」の「更新」）。
 - `.github/workflows/hotels-sync.yml` が毎週月曜に取り直す（cron は 10:00 JST。2026-11〜12月の実際の開始は16〜18時台だった）。差分があれば下書きPRを作り、確認してからマージする。デプロイはしない（本番反映は手動デプロイ）。
 - 表示先はアウェイ遠征ガイド（`public/away.html`）とホーム観戦ガイド（`public/home.html`、英語版・韓国語版）。日程ページには出さない。
 - `public/data/hotel-index.json` には33試合分が入っている（`meta.updated_at` 2026-11-30 18:23）。試合ごとのファイルは `public/data/hotels/{match_id}.json`。
@@ -89,7 +89,7 @@ PR #122 時点で挙げた4点のうち、スタジアム座標と検索半径�
 
 ### 更新
 
-- 自動: `hotels-sync.yml`（毎週月曜 10:00 JST。`.github/workflows/`）。対象は試合日が今日より先の試合（`upcoming_domestic_away()` / `upcoming_home()`）。差分があれば下書きPR（`away-guide.json` が変わると `away-guide.js` / `away.html` の版数も変わるため、コミットは `public/` 全体）。デプロイはしない。`github.token` で作ったPRではCIが自動で動かないので、PR画面から閉じて開き直すか、手元で `npm run check` を確かめてからmergeする。
+- 自動: `hotels-sync.yml`（毎週月曜 10:00 JST の cron。実際の開始は夕方になることが多い。`.github/workflows/`）。対象は試合日が今日より先の試合（`upcoming_domestic_away()` / `upcoming_home()`）で、`is_visible: false` の試合は取らない（下の「非表示の試合」）。差分があれば下書きPR（`away-guide.json` が変わると `away-guide.js` / `away.html` の版数も変わるため、コミットは `public/` 全体）。デプロイはしない。`github.token` で作ったPRではCIが自動で動かないので、PR画面から閉じて開き直すか、手元で `npm run check` を確かめてからmergeする。
 - 手動: `python tools/hotels/build_match_hotels.py --all-away --all-home`（ワークフローと同じ。アウェイ戦だけなら `--all-away`）→ `node tools/generate-away-guide.js` → `npm run fix:asset-versions` → `npm run check:static`
 - API を呼ばない検証: `--response-file tools/fixtures/hotels/vacant-hotel-search.sample.json`（出力は公開データに含めない）
 - **泊ごとの取り直し（2026-11-24 から）。** 基準日 `today` は `--today YYYY-MM-DD`、無ければ実行時の Asia/Tokyo の日付。対象試合の選び方と、泊ごとの判定の両方に使う。
@@ -100,6 +100,10 @@ PR #122 時点で挙げた4点のうち、スタジアム座標と検索半径�
   - 残した泊は標準出力に「取り直していない（前回のリストN件を残した）」と出る。
   - 確認: `tools/hotels/check_keep_past_nights.py`（`npm run check:away` から呼ぶ。実APIなし、一時ディレクトリに書く）。今日・過去・未来の泊、前回なし、日付のずれ、前回0件を、ホームとアウェイの両方で見る。
   - 試合日を過ぎた試合は週次の対象から外れるので、問題になるのは試合前日（前泊のチェックイン当日）の実行と、`--match-id` で過ぎた試合を指定したとき。
+- **非表示の試合は取らない（2026-12-10 から）。** 敗退で消えた勝ち上がり枠などは、行を消さずに `matches.json` の `is_visible` を `false` にする（購読フィードの墓標の期限に使うため。`docs/operation-flow.md`）。`--all-away` / `--all-home` はその試合を選ばない（`is_hidden()`。`is_visible` が `false` のときだけ非表示で、キーが無い試合は表示扱い）。以前は `upcoming_home()` だけが除いていて、`upcoming_domestic_away()` は見ていなかった。`home_away: "A"` の付いた枠を非表示にすると、週次の取得が楽天APIを叩き、公開JSONと索引に載せるところだった（#474 の監査で発見。2026-12-10 時点の非表示7試合は `home_away` が空なので当たっていなかった）。
+  - `--match-id` で明示した試合は、非表示でも今までどおり取る。標準エラーに `注意: {id} は is_visible: false（非表示）です` と出す（止めない）。
+  - 非表示にする前に取った `public/data/hotels/{match_id}.json` と `hotel-index.json` の項目は、自動では消さない（この変更の範囲外）。アウェイ遠征ガイドの生成（`tools/generate-away-guide.js`）とホーム観戦ガイド（`public/assets/home-guide.js`）が `is_visible` で除くので、画面には出ない。2026-12-10 時点で、非表示の7試合（sec42〜44、46〜49）は `hotels/` にも索引にも無い。
+  - 確認: `tools/hotels/check_skip_hidden.py`（`npm run check:away` から呼ぶ。実APIなし）。作り物の試合で `upcoming_domestic_away()` / `upcoming_home()` と `main(["--all-away", "--all-home"])` に非表示の試合が渡らないこと、`--match-id` の注意、本物の `matches.json` で非表示の試合が選ばれないことを見る。
 
 ### 会場・交通の追加
 
@@ -161,4 +165,5 @@ PR #122 時点で挙げた4点のうち、スタジアム座標と検索半径�
 - 1泊ごとに `search_areas` の順に検索する。先頭は `stadium`（スタジアムから半径3km。そばの2軒はここで見つける）、次は `kameoka`（湯の花温泉から半径3km）。区域ごとに安い順で6件まで、重なりは先の区域に残す。
 - 並びは、そばの2軒（`featured_hotels` の順、`featured: true`、`area: "stadium"`）→ スタジアム周辺のほかの宿 → 湯の花温泉（`area: "kameoka"`）。1試合4回のAPI呼び出し。
 - そばの2軒が取得時点で空いていないときも、ページは2軒を先頭に「取得時点では2名の空室が見つかりませんでした」として出す（知りたいことなので隠さない）。
+- `is_visible: false` の試合は取らない（`upcoming_home()` は以前から除いていた。2026-12-10 にアウェイと同じ `is_hidden()` にまとめ、`check_skip_hidden.py` で固定した。「アウェイ遠征ガイド」の「更新」）。
 - `hotels-sync.yml` は `--all-away --all-home` で両方を週1回取り直す。チェックイン日が今日以前の泊は取り直さず前回のリストを残す規則（「アウェイ遠征ガイド」の「更新」）は、ホーム戦にも同じに効く。そばの2軒が「空室が見つかりませんでした」になっている前回も、そのまま残る。
