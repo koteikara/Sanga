@@ -367,6 +367,18 @@ function tombstonesFor(previous, liveUids, matches, now) {
 }
 
 /**
+ * 試合を引けない墓標。期限が決まらないので、放っておくといつまでも配られる
+ * （2026-10-06 に matches.json から行ごと消した `match-sec46`〜`match-sec49` は、
+ * 2026-12-10 まで残っていた）。試合日がまだ無い試合の墓標は、引けているので含めない。
+ *
+ * 試合を取りやめるときは、行を消さずに `is_visible: false` にする
+ * （docs/operation-flow.md「勝ち上がり枠が無くなったとき（敗退）」）。
+ */
+function orphanTombstones(specs, matches) {
+  return specs.filter((spec) => !matchOfUid(spec.uid, matches));
+}
+
+/**
  * 今回も載る予定の版を、前回のフィードより下げない。
  *
  * 版は `tools/generate-calendar-events.js` が**前回のJSON**と見比べて決める。JSONには
@@ -456,6 +468,9 @@ async function main(argv) {
     .map((spec) => keepSequenceUp(spec, previous.get(`${spec.uid}@${UID_DOMAIN}`), { toUtcStamp, toDateStamp }));
   const liveUids = new Set(live.map((spec) => `${spec.uid}@${UID_DOMAIN}`));
   const graves = tombstonesFor(previous, liveUids, matches, stamp);
+  const orphans = orphanTombstones(graves.specs, matches);
+  const orphanNote = (spec) => `    ${spec.uid} ${spec.summary}`;
+  const orphanHint = '  matches.json の行を消さず is_visible: false にしてください（docs/operation-flow.md「勝ち上がり枠が無くなったとき（敗退）」）。';
 
   const specs = live.concat(graves.specs);
 
@@ -468,6 +483,12 @@ async function main(argv) {
   });
 
   if (options.check) {
+    if (orphans.length) {
+      console.error(`試合を引けない墓標があります（${orphans.length}件）。期限が決まらず、いつまでも配られます:`);
+      orphans.forEach((spec) => { console.error(orphanNote(spec)); });
+      console.error(orphanHint);
+      return 1;
+    }
     if (!fs.existsSync(outputPath)) {
       console.error(`差分検出: ${path.relative(repoRoot, outputPath)} がありません。生成コマンドを実行してください。`);
       return 1;
@@ -492,6 +513,11 @@ async function main(argv) {
   if (graves.expired.length) {
     console.log(`  試合日から${TOMBSTONE_DAYS}日が過ぎたため落とした墓標: ${graves.expired.length}件`);
   }
+  if (orphans.length) {
+    console.warn(`  注意: 試合を引けない墓標が${orphans.length}件あります。期限が決まらず、いつまでも配られます（--check は失敗します）:`);
+    orphans.forEach((spec) => { console.warn(orphanNote(spec)); });
+    console.warn(orphanHint);
+  }
   if (skipped > 0) console.log(`  ${feed.skipNote(skipped)}`);
   console.log(`  日時が確定していない${all.length - all.filter(isDated).length}件も入れていません`);
   console.log('  このURLは変えないでください。購読者は最初に登録したURLを持ち続けます。');
@@ -502,4 +528,4 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((code) => process.exit(code));
 }
 
-module.exports = { matchOfUid, tombstoneExpiry, tombstonesFor };
+module.exports = { matchOfUid, tombstoneExpiry, tombstonesFor, orphanTombstones };

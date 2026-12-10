@@ -13,7 +13,7 @@
 
 確認基準日: 2026-08-26（年間スケジュールとホテルの行は2026-12-10）
 
-- 年間スケジュールは `public/data/matches.json` の試合を表示します（2026-12-10時点で53件、うち `is_visible: false` の3件を除いた50試合）。
+- 年間スケジュールは `public/data/matches.json` の試合を表示します（2026-12-10時点で57件、うち `is_visible: false` の7件を除いた50試合）。
 - 予想スカッドは `public/data/players.json` の44件を使い、9:16のPNGをブラウザ内で生成します。
 - ホテル候補は、楽天トラベルAPIから、これから行われる国内アウェイ戦とサンガスタジアムのホーム戦の前泊・当日泊を毎週月曜に取り直し（`.github/workflows/hotels-sync.yml`。差分は下書きPRで出し、確認してからマージ）、ホーム観戦ガイド（`public/home.html`）とアウェイ遠征ガイド（`public/away.html`）に表示しています。`public/data/hotel-index.json` は2026-12-10時点で33試合分です（`docs/hotels-operation-flow.md` の「現在の運用」）。
 - `experiments/` は公開前の検証用、`public/` は本番公開物の正本です。

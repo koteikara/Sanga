@@ -129,7 +129,7 @@ node tools/generate-matches-from-csv.js docs/sheets/schedule.initial.csv public/
 生成した `public/data/matches.json` を検証します。
 
 ```bash
-node tools/validate-generated-matches.js public/data/matches.json --expected-count 53
+node tools/validate-generated-matches.js public/data/matches.json --expected-count 57
 node tools/validate-matches.js
 ```
 
@@ -283,7 +283,7 @@ GitHub
 2026-12-10 の天皇杯（ラウンド16敗退で sec42〜sec44）から、この扱いにしています。
 
 * 行を消さず、`public/data/matches.json` のその試合の `is_visible` を `false` にします（スプレッドシートでは `表示フラグ` を `非表示`）。年間スケジュール・過密日程カレンダー・タイムライン・予想スカッドの試合選択・ガイドから消え、購読フィード（`public/timeline.ics`）では墓標（`STATUS:CANCELLED`、版+1）になります。
-* **行を消さない理由:** 購読フィードの墓標は、UID から試合を引いて「試合日+7日」の期限を決めます（`tools/build-ics-feed.js` の `tombstoneExpiry`）。行を消すと試合を引けず、墓標が期限なしで残り続けます。2026-10-06 に行を消したルヴァン杯の sec46〜sec49 の墓標は、このため今も残っています。
+* **行を消さない理由:** 購読フィードの墓標は、UID から試合を引いて「試合日+7日」の期限を決めます（`tools/build-ics-feed.js` の `tombstoneExpiry`）。行を消すと試合を引けず、墓標が期限なしで残り続けます。2026-10-06 に行を消したルヴァン杯の sec46〜sec49 の墓標がそうなっていたため、2026-12-10 に消す前の行（`git show e9a5466^:public/data/matches.json`）を戻して非表示にしました（件数は53→57）。試合を引けない墓標があると、`tools/build-ics-feed.js --check`（`npm run check:static`）が失敗します。
 * `matches.json` の件数は変わりません（`--expected-count` は直さない）。
 * `npm run generate:timeline` で calendar-events・購読フィード・版数を作り直します（`experiments/supporter-timeline/calendar-events.sample.json` も `public/data/matches.json` から作る生成物なので一緒に変わります）。
 * `tools/validate-calendar-events.js` が、非表示の試合だけに結び付く予定が calendar-events に残っていないかを確かめます。

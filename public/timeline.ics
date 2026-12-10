@@ -2204,36 +2204,6 @@ STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
-UID:match-sec46@sanga-timeline.invalid
-DTSTAMP:20261124T054541Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART;VALUE=DATE:20261110
-SUMMARY:ルヴァン杯 準々決勝 第1戦 キックオフ
-DESCRIPTION:2026/27 JリーグYBCルヴァンカップ 準々決勝 第1戦
- \nhttps://www.sanga-fc.jp/news/detail/21171\n※非公式のファンツ
- ールによる予定です。日程が変わっている場合があり
- ます。購入・応募の前に公式サイトで確認してくださ
- い。
-STATUS:CANCELLED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:match-sec47@sanga-timeline.invalid
-DTSTAMP:20261124T054541Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART;VALUE=DATE:20261114
-SUMMARY:ルヴァン杯 準々決勝 第2戦 キックオフ
-DESCRIPTION:2026/27 JリーグYBCルヴァンカップ 準々決勝 第2戦
- \nhttps://www.sanga-fc.jp/news/detail/21171\n※非公式のファンツ
- ールによる予定です。日程が変わっている場合があり
- ます。購入・応募の前に公式サイトで確認してくださ
- い。
-STATUS:CANCELLED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
 UID:match-sec48@sanga-timeline.invalid
 DTSTAMP:20261124T054541Z
 SEQUENCE:2
