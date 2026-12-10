@@ -2,8 +2,8 @@
 
 使い方:
   python tools/hotels/build_match_hotels.py --match-id sec14
-  python tools/hotels/build_match_hotels.py --all-away          # これから行われる国内アウェイ戦すべて
-  python tools/hotels/build_match_hotels.py --all-home          # これから行われるサンガスタジアムのホーム戦すべて
+  python tools/hotels/build_match_hotels.py --all-away          # これから行われる国内アウェイ戦すべて（非表示の試合は除く）
+  python tools/hotels/build_match_hotels.py --all-home          # これから行われるサンガスタジアムのホーム戦すべて（非表示の試合は除く）
   python tools/hotels/build_match_hotels.py --match-id sec14 --response-file FIXTURE.json  # APIを呼ばず検証
 
 チェックイン日が今日（Asia/Tokyo の暦日）以前の泊は、APIを呼ばずに前回の公開JSON
@@ -73,10 +73,21 @@ def match_day(match: dict) -> str:
     return match.get("match_date") or (match.get("date_candidates") or [""])[0]
 
 
+def is_hidden(match: dict) -> bool:
+    """matches.json で非表示（is_visible: false）にした試合か。キーが無い試合は表示扱い。
+
+    敗退で消えた勝ち上がり枠などは、行を消さずに非表示にする（購読フィードの墓標の期限に使うため）。
+    週1回の取得がその試合まで楽天APIを叩き、公開JSONと索引に載せないよう、--all-away / --all-home の対象から外す。
+    アウェイ遠征ガイドの生成（tools/generate-away-guide.js）とホーム観戦ガイドも同じ判定で除いている。
+    """
+    return match.get("is_visible") is False
+
+
 def upcoming_domestic_away(today: date) -> list[dict]:
+    """これから行われる国内アウェイ戦。ACL と非表示の試合は除く。"""
     result = []
     for match in load_matches():
-        if match.get("home_away") != "A" or match.get("competition") == "ACL":
+        if match.get("home_away") != "A" or match.get("competition") == "ACL" or is_hidden(match):
             continue
         day = match_day(match)
         if day and date.fromisoformat(day) > today:
@@ -89,10 +100,10 @@ def load_home_guide() -> dict:
 
 
 def upcoming_home(today: date, venues: list[str]) -> list[dict]:
-    """これから行われるサンガスタジアムのホーム戦。ACL もホームは国内なので含める。"""
+    """これから行われるサンガスタジアムのホーム戦。ACL もホームは国内なので含める。非表示の試合は除く。"""
     result = []
     for match in load_matches():
-        if match.get("home_away") != "H" or match.get("venue") not in venues or match.get("is_visible") is False:
+        if match.get("home_away") != "H" or match.get("venue") not in venues or is_hidden(match):
             continue
         day = match_day(match)
         if day and date.fromisoformat(day) > today:
@@ -518,6 +529,10 @@ def main(argv: list[str] | None = None) -> int:
 
     today = date.fromisoformat(args.today) if args.today else datetime.now(JST).date()
     matches = [find_match(i) for i in args.match_id]
+    # 明示した試合は今までどおり取る。非表示なら気付けるよう注意だけ出す（止めない）。
+    for match in matches:
+        if is_hidden(match):
+            print(f"注意: {match['id']} は is_visible: false（非表示）です", file=sys.stderr)
     if args.all_away:
         matches += upcoming_domestic_away(today)
     guide = load_home_guide()
