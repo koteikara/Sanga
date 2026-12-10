@@ -15,7 +15,7 @@
 
 - 年間スケジュールは `public/data/matches.json` の57試合を表示します。
 - 予想スカッドは `public/data/players.json` の44件を使い、9:16のPNGをブラウザ内で生成します。
-- `public/data/hotel-index.json` と `tools/hotels/` はホテル候補連携の基盤ですが、実データ公開と画面表示は未実装です。
+- ホテル候補は、楽天トラベルAPIから、これから行われる国内アウェイ戦とサンガスタジアムのホーム戦の前泊・当日泊を毎週月曜に取り直し（`.github/workflows/hotels-sync.yml`。差分は下書きPRで出し、確認してからマージ）、ホーム観戦ガイド（`public/home.html`）とアウェイ遠征ガイド（`public/away.html`）に表示しています。`public/data/hotel-index.json` は2026-12-10時点で33試合分です（`docs/hotels-operation-flow.md` の「現在の運用」）。
 - `experiments/` は公開前の検証用、`public/` は本番公開物の正本です。
 - GitHub Pagesは本番反映前の確認環境です。
 - 本番反映はGitHub Actionsの手動ワークフローから行い、自動デプロイはしません。
