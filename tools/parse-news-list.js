@@ -76,7 +76,9 @@ function readMatches(matchesPath) {
   const raw = JSON.parse(fs.readFileSync(matchesPath, 'utf8'));
   const matches = Array.isArray(raw) ? raw : raw.matches;
   if (!Array.isArray(matches)) throw new Error('matches.json の形式が想定と違います');
-  return matches.filter((m) => m.match_date);
+  // 非表示の試合（敗退で無くなった勝ち上がり枠）は候補にしない。月日が同じ試合があると
+  // 候補が2つになり、記事を本来の試合に結び付けられなくなる。
+  return matches.filter((m) => m.match_date && m.is_visible !== false);
 }
 
 /**

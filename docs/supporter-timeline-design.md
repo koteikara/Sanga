@@ -2301,7 +2301,9 @@ RFC 5545 3.1 の定めです。**日本語では簡単に超えます。** 1文�
 - **試合そのものが無くなったとき（勝ち上がり枠の敗退など）は、`matches.json` の行を消さずに
   `is_visible: false` にします（2026-12-10）。** 期限は UID から試合を引いて試合日から決めるので、
   行を消すと期限が付かず、墓標がいつまでも残ります。2026-10-06 に行を消したルヴァン杯
-  `sec46`〜`sec49` の墓標は、このため今も `public/timeline.ics` に残っています。
+  `sec46`〜`sec49` の墓標はこのため残り続けていたので、2026-12-10 に消す前の行を戻して非表示にしました
+  （`sec46`・`sec47` はそこで外れ、`sec48`・`sec49` は試合日+7日の 2027-03-31・2027-04-04 まで残る）。
+  試合を引けない墓標があると `tools/build-ics-feed.js --check`（`npm run check:static`）が失敗します。
   生成（`tools/generate-calendar-events.js`）は非表示の試合だけに結び付く予定を出さず、
   `tools/validate-calendar-events.js` がそれを確かめます。手順は `docs/operation-flow.md` の
   「勝ち上がり枠が無くなったとき」

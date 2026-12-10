@@ -789,7 +789,7 @@
   var guideP = getJson("data/home-guide.json?v=aa82e912");
   var trP = OVERLAY ? getJson(OVERLAY).catch(function () { return {}; }) : Promise.resolve({});
   var affP = getJson("data/affiliates.json?v=3ccbd3a2").catch(function () { return {}; });
-  var matchesP = getJson("data/matches.json?v=770a41b7");
+  var matchesP = getJson("data/matches.json?v=792b8619");
   var indexP = getJson("data/hotel-index.json?v=4567eb9e").catch(function () { return { matches: [] }; });
 
   Promise.all([guideP, affP, trP]).then(function (r) {

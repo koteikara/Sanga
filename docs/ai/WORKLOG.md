@@ -39,6 +39,43 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-10 ルヴァン杯 sec46〜sec49 の墓標に期限を付ける（下書きPR）
+
+### 変更ファイル
+
+- `public/data/matches.json`（2026-10-06 の e9a5466 で消した sec46〜sec49 の4行を、消す前の位置に戻した。値は `git show e9a5466^:public/data/matches.json` のまま、`is_visible` を `false`、`updated_at` を 2026-12-10 00:00 にした。件数は53→57）
+- 件数の期待値: `package.json`（`--expected-count 57`）、`tools/validate-matches.js`、`AGENTS.md`、`README.md`、`PROJECT_CONTEXT.md`、`docs/project-structure.md`、`docs/deploy-policy.md`、`docs/operation-flow.md`、`docs/sheets/schedule-template.md`、`docs/sheets/schedule-columns.md`
+- `tools/build-ics-feed.js`（試合を引けない墓標があると `--check` を失敗させ、生成では注意を出す）、`tools/check-tombstone-expiry.js`（その確認）
+- `tools/parse-news-list.js`（記事の見出しから試合を引くとき、非表示の試合を候補にしない）
+- 生成物: `public/timeline.ics`、版数（`npm run generate:timeline`）。`calendar-events.json` と `experiments/` の生成物は変わらない
+- 文書: `docs/operation-flow.md`、`docs/supporter-timeline-design.md`（墓標の項と、ホテル提案の節）
+
+### 変更内容
+
+10/3 の町田戦でルヴァン杯4回戦敗退となり、e9a5466 で準々決勝・準決勝（sec46〜sec49）の行を消した。墓標の期限は UID から試合を引いて「試合日+7日」で決めるため、行が無いと期限が付かず、4件の墓標が `public/timeline.ics` に残り続けていた。
+#472 の天皇杯と同じく、行を戻して `is_visible: false` にした（A案）。B案（行を戻さず、墓標自身の日付から期限を決める）は採らなかった。墓標の `DTSTART` は 9 月の生成で試合日より1日早くずれており（sec46 は試合日 11-11 に対して 20261110）、期限も1日ずれるため。期限の決め方を「試合日」の1つに保てる。
+sec46（2026-11-11）・sec47（2026-11-15）の墓標はこの生成で外れた。sec48（2027-03-24）・sec49（2027-03-28）は試合日がまだ先なので、期限の 2027-03-31・2027-04-04 の 23:59:59 まで墓標のまま残る。
+同じことが起きないよう、試合を引けない墓標があると `build-ics-feed.js --check` が失敗するようにした。
+
+### 確認結果
+
+- `npm run check`、`npm run check:squad:browser`（PR本文）
+- `public/timeline.ics` を main と UID ごとに比べた: 消えたのは `match-sec46` と `match-sec47`（どちらも墓標、SEQUENCE 2）だけ。残る145件は本文も SEQUENCE も同じ。`timeline-events.ics` は変化なし
+- main の `matches.json`（行を消したまま）を渡すと、`build-ics-feed.js --check` は sec46〜sec49 の4件を挙げて失敗する
+- Chromium（ローカル配信、幅390）: 年間スケジュール（50件）・過密日程カレンダー・タイムライン（試合選択を含む）・予想スカッドの試合選択に sec46〜sec49 は出ない。main と同じ表示。コンソールエラーなし
+
+### 未確認項目
+
+購読しているカレンダーアプリでの見え方（sec46・sec47 は以前から取り消し済みなので、外れても見た目は変わらないはず）。
+
+### 残課題
+
+`tools/hotels/build_match_hotels.py` の `upcoming_domestic_away()` は `is_visible` を見ていない（戻した4行はホーム／アウェイが空なので対象外）。
+
+### 人間が確認すべき点
+
+件数の期待値を57に戻したこと。sec48・sec49 の墓標が 2027-04 まで残ること。
+
 ## 2026-12-10 天皇杯ラウンド16敗退で、準々決勝以降（sec42〜sec44）を非表示にする（下書きPR）
 
 ### 変更ファイル

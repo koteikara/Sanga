@@ -11,7 +11,7 @@
  * 試合は作り物（`acl-md1` と、それに頭が重なる `acl-md10`、`sec19`）。実在の日程は使わない。
  */
 
-const { matchOfUid, tombstoneExpiry, tombstonesFor } = require('./build-ics-feed.js');
+const { matchOfUid, tombstoneExpiry, tombstonesFor, orphanTombstones } = require('./build-ics-feed.js');
 
 const DOMAIN = 'sanga-timeline.invalid';
 const matches = new Map([
@@ -93,9 +93,18 @@ const left = after.specs.map((spec) => spec.uid).sort();
 expect(JSON.stringify(left) === JSON.stringify(['news-90003-sec19-entry-1200', 'news-90005-sec99-entry-1200']),
   `期限の後に残るのは sec19 と、試合を引けないものだけのはず（${left.join(', ')}）`);
 
+// --- 試合を引けない墓標を拾う。--check はこれが1件でもあれば失敗する。
+// 試合日がまだ無い試合（sec20）の墓標は、引けているので拾わない。
+const orphans = orphanTombstones(
+  [...after.specs, { uid: 'match-sec20', summary: '' }, { uid: 'match-sec98', summary: '' }],
+  matches,
+).map((spec) => spec.uid).sort();
+expect(JSON.stringify(orphans) === JSON.stringify(['match-sec98', 'news-90005-sec99-entry-1200']),
+  `試合を引けない墓標は sec98 と sec99 のものだけのはず（${orphans.join(', ')}）`);
+
 if (failures.length) {
   console.error(`墓標の期限の確認に失敗しました（${failures.length}件）`);
   failures.forEach((line) => { console.error(`  ${line}`); });
   process.exit(1);
 }
-console.log('墓標の期限の確認OK: 記事由来のUIDからも試合を引き、試合日+7日を過ぎた墓標を落とす。match-* / ticket-* の期限は変わらない。');
+console.log('墓標の期限の確認OK: 記事由来のUIDからも試合を引き、試合日+7日を過ぎた墓標を落とす。match-* / ticket-* の期限は変わらない。試合を引けない墓標を拾う。');
