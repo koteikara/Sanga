@@ -986,6 +986,14 @@ function build(options) {
 
   const matchIndex = buildMatchIndex(options.matchesPath);
 
+  // **非表示の試合（`is_visible: false`）の予定は出さない。** 敗退で無くなった勝ち上がり枠は、
+  // matches.json の行を消さずに非表示にする。行を消すと、購読フィードの墓標が試合を引けず
+  // 期限（試合日+7日）が付かないまま残り続けるため（tools/build-ics-feed.js の tombstoneExpiry）。
+  // 索引には残すので、販売CSVなどに試合IDが残っていても止まらない。落とすのは最後にまとめて。
+  const hiddenMatchIds = new Set(Array.from(matchIndex.values())
+    .filter((match) => match.is_visible === false)
+    .map((match) => match.id));
+
   // 同期時点。過ぎた判定と、版の「変わった時刻」に使う。CSVを取り直した時刻を1つだけ使い、
   // 行ごとには持たない。読めなければ止める（実行時刻にしない）。
   const syncAt = syncTimeOf(options, records);
@@ -1153,6 +1161,13 @@ function build(options) {
     skipped = samples.skipped || [];
   }
 
+  // 非表示の試合だけに結び付く予定を落とす（冒頭の hiddenMatchIds の説明）。
+  hiddenMatchIds.forEach((id) => { rounds.delete(id); });
+  const shownEvents = events.filter((event) => {
+    const ids = Array.isArray(event.match_ids) ? event.match_ids : [];
+    return !(ids.length && ids.every((id) => hiddenMatchIds.has(id)));
+  });
+
   return {
     awayUnmatched,
     awaySaleProblems,
@@ -1175,7 +1190,7 @@ function build(options) {
       ics_template_version: ICS_TEMPLATE_VERSION,
       updated_at: checkedAt,
     },
-    events: applyVersions(sortEvents(events), syncAt, readPrevious(options.outputPath)),
+    events: applyVersions(sortEvents(shownEvents), syncAt, readPrevious(options.outputPath)),
     skipped,
     away_tickets: awayTickets,
     news,

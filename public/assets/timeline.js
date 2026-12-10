@@ -15,8 +15,8 @@
  */(function () {
   "use strict";
 
-  var EVENTS_URL = "data/calendar-events.json?v=d914580d";
-  var MATCHES_URL = "data/matches.json?v=905fb9b8";
+  var EVENTS_URL = "data/calendar-events.json?v=141b683d";
+  var MATCHES_URL = "data/matches.json?v=770a41b7";
   var STORAGE_KEY = "sanga-timeline-personal-events-v1";
   var PROFILE_KEY = "sanga-timeline-profile-v1";
   var BENEFIT_KEY = "sanga-timeline-benefit-tickets-v1";
@@ -413,7 +413,7 @@
   /** これから開催されるホーム戦。日程未定・候補日も引き換えられる機会として数える。 */
   function upcomingHomeMatches(now) {
     return state.matches.filter(function (match) {
-      if (match.home_away !== "H") return false;
+      if (match.home_away !== "H" || match.is_visible === false) return false;
       if (!match.match_date) return true;
       return new Date(match.match_date + "T23:59:59+09:00").getTime() >= now.getTime();
     });
@@ -1214,7 +1214,8 @@
   function renderMatchOptions() {
     var select = document.getElementById("my-match");
     state.matches.forEach(function (match) {
-      if (!match.match_date) return;
+      // 非表示の試合（敗退で無くなった勝ち上がり枠など）は選ばせない。
+      if (!match.match_date || match.is_visible === false) return;
       var option = document.createElement("option");
       option.value = match.id;
       option.textContent = matchName(match) + "（" + match.match_date + "）";

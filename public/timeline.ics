@@ -1565,51 +1565,6 @@ STATUS:CONFIRMED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
-UID:match-sec42@sanga-timeline.invalid
-DTSTAMP:20261124T054541Z
-SEQUENCE:2
-LAST-MODIFIED:20261108T180927Z
-DTSTART;VALUE=DATE:20261223
-SUMMARY:天皇杯 準々決勝 キックオフ
-DESCRIPTION:天皇杯 JFA 第106回全日本サッカー選手権大会 準
- 々決勝\nhttps://www.sanga-fc.jp/news/detail/20976\n※非公式のフ
- ァンツールによる予定です。日程が変わっている場合
- があります。購入・応募の前に公式サイトで確認して
- ください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:match-sec43@sanga-timeline.invalid
-DTSTAMP:20261124T054541Z
-SEQUENCE:2
-LAST-MODIFIED:20261108T180927Z
-DTSTART;VALUE=DATE:20261227
-SUMMARY:天皇杯 準決勝 キックオフ
-DESCRIPTION:天皇杯 JFA 第106回全日本サッカー選手権大会 準
- 決勝\nhttps://www.sanga-fc.jp/news/detail/20976\n※非公式のファ
- ンツールによる予定です。日程が変わっている場合が
- あります。購入・応募の前に公式サイトで確認してく
- ださい。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:match-sec44@sanga-timeline.invalid
-DTSTAMP:20261124T054541Z
-SEQUENCE:2
-LAST-MODIFIED:20261108T180927Z
-DTSTART;VALUE=DATE:20270101
-SUMMARY:天皇杯 決勝 キックオフ
-DESCRIPTION:天皇杯 JFA 第106回全日本サッカー選手権大会 決
- 勝\nhttps://www.sanga-fc.jp/news/detail/20976\n※非公式のファン
- ツールによる予定です。日程が変わっている場合があ
- ります。購入・応募の前に公式サイトで確認してくだ
- さい。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
 UID:ticket-acl-md7-season@sanga-timeline.invalid
 DTSTAMP:20261124T054541Z
 SEQUENCE:1
@@ -2201,6 +2156,51 @@ DESCRIPTION:第38節 神戸戦\nhttps://www.jleague.jp/news/article/34406/\
  っている場合があります。購入・応募の前に公式サイ
  トで確認してください。
 STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:match-sec42@sanga-timeline.invalid
+DTSTAMP:20261124T054541Z
+SEQUENCE:3
+LAST-MODIFIED:20261124T054541Z
+DTSTART;VALUE=DATE:20261223
+SUMMARY:天皇杯 準々決勝 キックオフ
+DESCRIPTION:天皇杯 JFA 第106回全日本サッカー選手権大会 準
+ 々決勝\nhttps://www.sanga-fc.jp/news/detail/20976\n※非公式のフ
+ ァンツールによる予定です。日程が変わっている場合
+ があります。購入・応募の前に公式サイトで確認して
+ ください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:match-sec43@sanga-timeline.invalid
+DTSTAMP:20261124T054541Z
+SEQUENCE:3
+LAST-MODIFIED:20261124T054541Z
+DTSTART;VALUE=DATE:20261227
+SUMMARY:天皇杯 準決勝 キックオフ
+DESCRIPTION:天皇杯 JFA 第106回全日本サッカー選手権大会 準
+ 決勝\nhttps://www.sanga-fc.jp/news/detail/20976\n※非公式のファ
+ ンツールによる予定です。日程が変わっている場合が
+ あります。購入・応募の前に公式サイトで確認してく
+ ださい。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:match-sec44@sanga-timeline.invalid
+DTSTAMP:20261124T054541Z
+SEQUENCE:3
+LAST-MODIFIED:20261124T054541Z
+DTSTART;VALUE=DATE:20270101
+SUMMARY:天皇杯 決勝 キックオフ
+DESCRIPTION:天皇杯 JFA 第106回全日本サッカー選手権大会 決
+ 勝\nhttps://www.sanga-fc.jp/news/detail/20976\n※非公式のファン
+ ツールによる予定です。日程が変わっている場合があ
+ ります。購入・応募の前に公式サイトで確認してくだ
+ さい。
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT

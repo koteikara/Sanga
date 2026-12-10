@@ -39,6 +39,46 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-10 天皇杯ラウンド16敗退で、準々決勝以降（sec42〜sec44）を非表示にする（下書きPR）
+
+### 変更ファイル
+
+- `public/data/matches.json`（sec42〜sec44 の `is_visible` を `false`、その3行と `meta` の `updated_at`。件数は53のまま）
+- `public/assets/app.js`（年間スケジュールで `is_visible: false` を出さない）、`public/assets/timeline.js`（自分の予定の試合選択と、これからのホーム戦の数えで同じ）
+- `tools/generate-calendar-events.js`（非表示の試合だけに結び付く予定を出さない）、`tools/validate-calendar-events.js`（それを確かめる）
+- 生成物: `public/data/calendar-events.json`、`public/timeline.ics`、`experiments/supporter-timeline/calendar-events.sample.json`、版数（`npm run generate:timeline`）
+- 文書: `docs/operation-flow.md`、`docs/data-schema.md`、`docs/sheets/schedule-columns.md`、`docs/supporter-timeline-design.md`。同じPRで、ロードマップとホテルの文書を今の運用に合わせた（PR本文）
+
+### 変更内容
+
+2026-12-09 の天皇杯ラウンド16（sec41、対サンフレッチェ広島）に 1-2 で敗れた。出典: Jリーグ公式の試合ページ https://www.jleague.jp/match/emperor/2026/120907/ （2026-12-10確認）。
+勝ち上がり前提で載せていた準々決勝 sec42（2026-12-23）・準決勝 sec43（12-27）・決勝 sec44（2027-01-01）を公開画面から外した。sec39〜sec41 は行った試合なので残す。sec41 の結果欄は空のまま。
+
+行は消さずに非表示にした。購読フィードの墓標は UID から試合を引いて「試合日+7日」の期限を決めるため、行を消すと期限が付かない。
+2026-10-06 に行を消したルヴァン杯 sec46〜sec49 の墓標は、実際に期限なしで `public/timeline.ics` に残っている。
+`is_visible: false` は、過密日程カレンダー・予想スカッド・ガイドは前から守っていたが、年間スケジュールとタイムラインの生成は見ていなかったので直した。
+
+`docs/sheets/schedule.initial.csv` は書き換えていない。2026-06-22 時点のスナップショット（`AGENTS.md`）で、今の `matches.json` と45試合で中身が違い、ACL の8試合が無く、ルヴァン杯 sec46〜sec49 が残っている。ここから `generate-matches-from-csv.js` で作り直すと日程が壊れるため、`matches.json` の3行だけを直した。
+
+### 確認結果
+
+- `npm run check` が成功（`check:static` と `check:squad`）
+- `public/timeline.ics`: `match-sec42/43/44` が `STATUS:CANCELLED`、`SEQUENCE` 2→3（1回だけ）。`tools/build-ics-feed.js` の `tombstoneExpiry` / `tombstonesFor` を実データで呼び、期限が 2026-12-30・2027-01-03・2027-01-08 の 23:59:59 で、その直後に落ちることを確かめた（墓標が落ちるのは、その時刻より新しい予定の変更を含む生成のとき）
+- `tools/validate-calendar-events.js` は、変更前の `calendar-events.json` で sec42〜sec44 の3件を検出して落ちる
+- Chromium（ローカル配信、幅390）: 年間スケジュールのカードは53→50で天皇杯は sec39〜sec41 だけ、過密日程カレンダーとタイムラインに 12/23・12/27・1/1 の天皇杯が出ない、自分の予定の試合選択から sec42〜sec44 が消えた、コンソールエラーなし。変更前の `public/` では3ページとも出ることも確かめた
+
+### 未確認項目
+
+GitHub Pages（ステージング）での表示（マージ後）。購読しているカレンダーアプリで実際に消えるか。
+
+### 残課題
+
+ルヴァン杯 sec46〜sec49 の墓標が期限なしで残っている（別PR）。`docs/operation-flow.md` の「CSVから作り直す」手順が、スナップショット扱いの CSV と食い違っている。
+
+### 人間が確認すべき点
+
+行を残して非表示にする扱いでよいか。`experiments/` の生成物（`calendar-events.sample.json`）が変わったこと（手で触ってはいない。検証が `public/data/matches.json` から作り直して突き合わせるため）。
+
 ## 2026-12-03 サポーター仲間のツールにも画面のサムネイルを載せる（同じ下書きPR）
 
 ### 変更ファイル
