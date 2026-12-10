@@ -187,6 +187,21 @@ function checkEvent(event, index, matchIds) {
 /** クラブの販売スケジュールで売る大会。先行5段階＋特典引換3件の8件規則の対象。 */
 const EIGHT_STAGE_COMPETITIONS = new Set(['J1', 'ACL']);
 
+/**
+ * 非表示の試合（matches.json の `is_visible: false`）だけに結び付く予定は出さない。
+ * 敗退で無くなった勝ち上がり枠は、行を残して非表示にする（tools/generate-calendar-events.js）。
+ * 出してしまうと、年間スケジュールから消えた試合がタイムラインと購読フィードに残る。
+ */
+function checkHiddenMatches(events, hiddenMatchIds) {
+  events.forEach((event, index) => {
+    const ids = event && Array.isArray(event.match_ids) ? event.match_ids : [];
+    if (ids.length && ids.every((id) => hiddenMatchIds.has(id))) {
+      const location = `events[${index}]${event.id ? ` (${event.id})` : ''}`;
+      addError(location, `非表示の試合（is_visible: false）の予定です: ${ids.join(', ')}`);
+    }
+  });
+}
+
 function checkTicketStages(events, matchesById) {
   // 1試合の販売は先行5段階と特典チケット引換3件。段階が欠けたり重複したら知らせる。
   // この8件はJ1とACLのホーム戦（クラブが売る）に限る。天皇杯はJFAが売り、段階の構成が違う。
@@ -441,6 +456,7 @@ function main(argv) {
     }
   });
 
+  checkHiddenMatches(data.events, new Set(matches.filter((match) => match.is_visible === false).map((match) => match.id)));
   checkTicketStages(data.events, new Map(matches.map((match) => [match.id, match])));
   checkAwaySales(data.events, awayMatchIds);
   checkAwayTickets(data.away_tickets, awayMatchIds, matchIds);

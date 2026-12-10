@@ -6,7 +6,7 @@
     "ticket_checked_at": "2026-11-09",
     "ticket_csv": "docs/sheets/ticket-sales.current.csv",
     "matches_source": "public/data/matches.json",
-    "match_count": 45,
+    "match_count": 42,
     "ics_template_version": 2,
     "updated_at": "2026-11-09"
   },
@@ -3661,72 +3661,6 @@
       "title": "岡山戦 キックオフ（サンガスタジアム）",
       "calendar_sequence": 2,
       "calendar_last_modified": "2026-09-09T03:13:17Z"
-    },
-    {
-      "id": "match-sec42",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec42"
-      ],
-      "source_url": "https://www.sanga-fc.jp/news/detail/20976",
-      "source_checked_at": "2026-06-22",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "2026-12-23T00:00:00+09:00",
-      "date_precision": "date",
-      "date_candidates": [],
-      "title": "天皇杯 準々決勝 キックオフ",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-11-08T18:09:27Z"
-    },
-    {
-      "id": "match-sec43",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec43"
-      ],
-      "source_url": "https://www.sanga-fc.jp/news/detail/20976",
-      "source_checked_at": "2026-06-22",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "2026-12-27T00:00:00+09:00",
-      "date_precision": "date",
-      "date_candidates": [],
-      "title": "天皇杯 準決勝 キックオフ",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-11-08T18:09:27Z"
-    },
-    {
-      "id": "match-sec44",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec44"
-      ],
-      "source_url": "https://www.sanga-fc.jp/news/detail/20976",
-      "source_checked_at": "2026-06-22",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "2027-01-01T00:00:00+09:00",
-      "date_precision": "date",
-      "date_candidates": [],
-      "title": "天皇杯 決勝 キックオフ",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-11-08T18:09:27Z"
     },
     {
       "id": "ticket-acl-md7-season",

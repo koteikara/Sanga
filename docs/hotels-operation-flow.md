@@ -2,13 +2,25 @@
 
 `Sanga` 本体でホテル JSON を配布するまでの運用メモです。
 
+## 現在の運用（2026-12-10確認）
+
+- 楽天トラベルAPI（VacantHotelSearch）から、これから行われる国内アウェイ戦（ACLは除く）とサンガスタジアムのホーム戦の、前泊・当日泊のホテル候補を取る（`tools/hotels/build_match_hotels.py --all-away --all-home`）。
+- `.github/workflows/hotels-sync.yml` が毎週月曜に取り直す（cron は 10:00 JST。2026-11〜12月の実際の開始は16〜18時台だった）。差分があれば下書きPRを作り、確認してからマージする。デプロイはしない（本番反映は手動デプロイ）。
+- 表示先はアウェイ遠征ガイド（`public/away.html`）とホーム観戦ガイド（`public/home.html`、英語版・韓国語版）。日程ページには出さない。
+- `public/data/hotel-index.json` には33試合分が入っている（`meta.updated_at` 2026-11-30 18:23）。試合ごとのファイルは `public/data/hotels/{match_id}.json`。
+- ホテルのリンクは、楽天がアフィリエイトIDつきで返した `hotelInformationUrl` をそのまま使う（「アウェイ遠征ガイド」）。
+- チェックイン日が今日（Asia/Tokyo の暦日）以前の泊は取り直さず、前回のリストを残す（「アウェイ遠征ガイド」の「更新」）。
+- このサイトでは、ホテルのリンクのクリック数など利用状況を計測していない（`away-guide.js` / `home-guide.js` にクリックの計測は無い。ページの閲覧数だけ、サイト全体のアクセス解析で数える。`docs/site-index.md`「アクセス解析」）。
+
+手順の正は「アウェイ遠征ガイド」「ホーム観戦ガイド」の節です。「PR #122 時点の到達点」は経緯として残しており、現在の挙動ではありません。
+
 ## 基本方針
 
 - API 調査は `jleague_hotel_` で継続する
 - 本番掲載向けの整形と配置は `Sanga/tools/hotels` に寄せる
 - フロントエンドは `public/data/` の静的 JSON を読む
 
-## PR #122 時点の到達点
+## PR #122 時点の到達点（履歴。現在の挙動ではない）
 
 - `public/data/hotel-index.json` を空索引として追加した。
 - PR #122 時点では公開ページにホテルデータ件数と更新情報を表示する小さなプレビュー枠を追加していたが、2026-07-09 の見直しで、スケジュールと直接関係しない情報を表示しない方針に戻した。
@@ -23,28 +35,28 @@
 4. `public/data/hotels/{match_id}.json` を出力する
 5. `public/data/hotel-index.json` を更新する
 
-PR #122 時点の `build_match_hotels.py` は、楽天 API の実取得ではなくダミー候補を出力する。実運用データを公開する前に、宿泊日ルール、スタジアム座標、料金表示、アフィリエイトリンク表記を確認する。
+`build_match_hotels.py` は楽天 API から実データを取る（ダミー候補を出していたのは PR #122 時点の足場で、今は無い）。宿泊日（前泊と当日泊）、スタジアムと駅の座標、料金の出し方、アフィリエイトリンクの表記は「アウェイ遠征ガイド」の節を正とする。
 
 ## 手動確認コマンド
 
+取り直しの手順は「アウェイ遠征ガイド」の「更新」を正とする。API を呼ばずに確かめるだけなら次のとおり（どれも `npm run check:data` / `npm run check:away` から呼ばれる）。
+
 ```bash
-python tools/hotels/build_match_hotels.py --match-id sec01
 node tools/validate-hotels.js
-python -m py_compile tools/hotels/*.py
-node --check public/assets/app.js
+python3 -m py_compile tools/hotels/build_match_hotels.py tools/hotels/rakuten_client.py tools/hotels/check_keep_past_nights.py
+python3 tools/hotels/check_keep_past_nights.py
 ```
 
-`build_match_hotels.py` は `public/data/hotel-index.json` と `public/data/hotels/{match_id}.json` を更新するため、実行後は差分を確認し、ダミーデータを公開対象に含めない。
+`build_match_hotels.py` は `public/data/hotel-index.json` と `public/data/hotels/{match_id}.json` を書き換えるため、手で実行したら差分を確かめる。
 
-`node tools/validate-hotels.js` は、空の `hotel-index.json` を正常扱いしつつ、索引に試合が追加された場合は `matches.json` の `id` との対応、`data/hotels/{match_id}.json` の存在、件数、日付、ホテル候補の基本フィールドを確認する。
+`node tools/validate-hotels.js` は、索引の各試合について `matches.json` の `id` との対応、`data/hotels/{match_id}.json` の存在、件数、日付、ホテル候補の基本フィールドを確認する。
 
 
 ## 今後の実装ポイント
 
-- スタジアム座標と検索半径の定義
-- 人数パターン別の価格比較
-- 更新日時と生成元のメタデータ付与
-- フロントエンド側の読み込み導線追加
+PR #122 時点で挙げた4点のうち、スタジアム座標と検索半径（`stadiums.json`、スタジアムから3km・駅から1km）、更新日時と生成元のメタデータ（`meta.updated_at` / `meta.source`）、フロントエンドの読み込み導線（アウェイ遠征ガイド・ホーム観戦ガイド）は実装済み。残るのは次の1点。
+
+- 人数パターン別の価格比較（今は2名・1泊だけ）
 
 ## アウェイ遠征ガイド（2026-10 実装）
 
@@ -78,7 +90,7 @@ node --check public/assets/app.js
 ### 更新
 
 - 自動: `hotels-sync.yml`（毎週月曜 10:00 JST。`.github/workflows/`）。対象は試合日が今日より先の試合（`upcoming_domestic_away()` / `upcoming_home()`）。差分があれば下書きPR（`away-guide.json` が変わると `away-guide.js` / `away.html` の版数も変わるため、コミットは `public/` 全体）。デプロイはしない。`github.token` で作ったPRではCIが自動で動かないので、PR画面から閉じて開き直すか、手元で `npm run check` を確かめてからmergeする。
-- 手動: `python tools/hotels/build_match_hotels.py --all-away` → `node tools/generate-away-guide.js` → `npm run fix:asset-versions` → `npm run check:static`
+- 手動: `python tools/hotels/build_match_hotels.py --all-away --all-home`（ワークフローと同じ。アウェイ戦だけなら `--all-away`）→ `node tools/generate-away-guide.js` → `npm run fix:asset-versions` → `npm run check:static`
 - API を呼ばない検証: `--response-file tools/fixtures/hotels/vacant-hotel-search.sample.json`（出力は公開データに含めない）
 - **泊ごとの取り直し（2026-11-24 から）。** 基準日 `today` は `--today YYYY-MM-DD`、無ければ実行時の Asia/Tokyo の日付。対象試合の選び方と、泊ごとの判定の両方に使う。
   - チェックイン日 > `today`: これまでどおり取り直す。

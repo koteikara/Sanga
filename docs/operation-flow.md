@@ -278,6 +278,16 @@ GitHub
 * 状態を `確定` / `未確定` で更新します。
 * 根拠URLと確認日を更新します。
 
+### 勝ち上がり枠が無くなったとき（敗退）
+
+2026-12-10 の天皇杯（ラウンド16敗退で sec42〜sec44）から、この扱いにしています。
+
+* 行を消さず、`public/data/matches.json` のその試合の `is_visible` を `false` にします（スプレッドシートでは `表示フラグ` を `非表示`）。年間スケジュール・過密日程カレンダー・タイムライン・予想スカッドの試合選択・ガイドから消え、購読フィード（`public/timeline.ics`）では墓標（`STATUS:CANCELLED`、版+1）になります。
+* **行を消さない理由:** 購読フィードの墓標は、UID から試合を引いて「試合日+7日」の期限を決めます（`tools/build-ics-feed.js` の `tombstoneExpiry`）。行を消すと試合を引けず、墓標が期限なしで残り続けます。2026-10-06 に行を消したルヴァン杯の sec46〜sec49 の墓標は、このため今も残っています。
+* `matches.json` の件数は変わりません（`--expected-count` は直さない）。
+* `npm run generate:timeline` で calendar-events・購読フィード・版数を作り直します（`experiments/supporter-timeline/calendar-events.sample.json` も `public/data/matches.json` から作る生成物なので一緒に変わります）。
+* `tools/validate-calendar-events.js` が、非表示の試合だけに結び付く予定が calendar-events に残っていないかを確かめます。
+
 ### キックオフ時刻追加
 
 * `キックオフ時刻` は `HH:MM` 形式で入力します。

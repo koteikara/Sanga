@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-12-06
+updated: 2026-12-10
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -78,6 +78,7 @@ flowchart LR
 - **公式サイトへの負荷を抑える**: `robots.txt` の `Crawl-delay: 10` に従い、1日1回・1リクエスト、ステップ間に `sleep 10` を置きます（`ticket-sales-sync.yml` のコメント、`docs/supporter-timeline-design.md`「公式サイトの利用条件」）。`PAUSE_OFFICIAL_SANGA_FETCH=true` のあいだ、日次ジョブは公式サイトへリクエストを送りません（2026-10-27〜2026-11-06は停止。現在は `false`）。
 - **ニュース本文の応募締切は、書いてある年を動かさない**: 年が無い月日だけ、記事の公開日から補う。公開日より前の月日を翌年にするのは、翌年のその日が公開日から45日以内のときだけ。同じ行の期間に年があるときは、その範囲から年を決める。ファンクラブの入会期間（「ご入会」「入会(決済完了)」）は応募の締切にしない（2026-11-17。記事22119が、2026-09-30の入会期限を2027-09-30の応募締切にしていた）。
 - **記事から読んだ過ぎた日時は公開しない**: 同期時点（取り込んだCSVの `retrieved_at_jst` の最新。実行時刻ではない）で過ぎた news-times の行は公開JSONに出さず、購読フィードでは墓標（`STATUS:CANCELLED`）のままにする。フィードの `SEQUENCE` は前回のフィードより下げない（2026-11-24。記事22070の締切が、本文の再取得で `CONFIRMED`・版0に戻っていた）。同期時点がどの入力からも決められなければ生成を止め、実行時刻では進めない。記事由来の墓標も試合日+7日で外す（2026-11-24）。
+- **無くなった試合は行を消さずに非表示にする**: 勝ち上がり枠が敗退で無くなったら、`matches.json` の行を残して `is_visible: false` にする（2026-12-10、天皇杯 sec42〜sec44）。購読フィードの墓標は UID から試合を引いて「試合日+7日」の期限を決めるので、行を消すと期限が付かず残り続ける（2026-10-06 に行を消したルヴァン杯 sec46〜sec49 がそうなっている）。年間スケジュール・タイムラインの生成・過密日程カレンダー・予想スカッド・ガイドは `is_visible: false` を出さない。手順は `docs/operation-flow.md`「勝ち上がり枠が無くなったとき」。
 - **公式サイトのTLS検証は切らない**: `www.sanga-fc.jp` は葉だけを送る（2026-10-04から取得が `UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。中間証明書 Cybertrust Japan SureServer CA G4 を `tools/certs/cybertrust-japan-sureserver-ca-g4.pem` に置き、`ticket-sales-sync.yml` が `NODE_EXTRA_CA_CERTS` で読む。フィンガープリントは `tools/check-sanga-ca.js` が公開値と突き合わせる。
 - **失敗を沈黙させない**: アウェイとホーム戦（Jリーグチケット）の取り込みは `continue-on-error` で本流を止めない一方、最後のステップでジョブを失敗させます。2026-08-31から10日間の失敗に気付けなかった経緯が根拠です。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、サイトが壊れていた2026-10-27〜2026-11-06は取得自体を止めていました（`PAUSE_OFFICIAL_SANGA_FETCH=true`。現在は `false`）。これは失敗の握りつぶしではなく、壊れた取得先へ毎日取りに行かないための停止です。停止中はジョブを赤くせず、Issueの連続失敗にも足しません。`false` に戻したあとの解析失敗は、これまでどおりジョブの失敗になります。
 - **本番デプロイは手動のみ**: 自動デプロイは行わず、`main` かつ `DEPLOY` 入力を要求します。デプロイ前に暗号化バックアップを必須にします（公開リポジトリのアーティファクトは誰でも取得できるため）。
@@ -115,7 +116,7 @@ BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwr
 - **生成**: `npm run generate:timeline:public`（`calendar-events.json`、ICS、版数を更新）、`npm run docs:dom-inventory`、`npm run fix:asset-versions`（版数のあと `generate:seo` も実行）、`npm run generate:seo`（入口のカード、sitemap、robots、OGP・canonical）、`node tools/ogp/make-ogp.mjs`（ページ別OGP画像。Playwright必須）。
 - **ビルド**: なし。`public/` が配信物そのものです。
 - **デプロイ**: `main` へのpushでGitHub Pagesへ自動配置。本番は GitHub Actions「本番サーバー手動デプロイ」を `confirm=DEPLOY` で手動実行します。明示的な指示がある場合だけ実行します。クイズの計測 Worker は、main への push で `workers/quiz-events/` が変わったときに GitHub Actions「クイズの計測 Worker のデプロイ」が出します（2026-12-06から）。
-- **必要な環境変数名（GitHub Secrets）**: `STAR_SERVER_HOST`、`STAR_SERVER_USER`、`STAR_SERVER_PASSWORD`、`STAR_SERVER_PROTOCOL`、`STAR_SERVER_PORT`、`STAR_SERVER_REMOTE_DIR`、`BACKUP_PASSPHRASE`。クイズの計測 Worker のデプロイ用に `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（2026-12-06）。ホテルツールは `.env` に楽天API認証情報を置く想定です（`.env.example` は未確認）。値はリポジトリに書きません。
+- **必要な環境変数名（GitHub Secrets）**: `STAR_SERVER_HOST`、`STAR_SERVER_USER`、`STAR_SERVER_PASSWORD`、`STAR_SERVER_PROTOCOL`、`STAR_SERVER_PORT`、`STAR_SERVER_REMOTE_DIR`、`BACKUP_PASSPHRASE`。クイズの計測 Worker のデプロイ用に `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（2026-12-06）。ホテル候補の週次取得（`hotels-sync.yml`）用に `RAKUTEN_APP_ID`、`RAKUTEN_AFFILIATE_ID`、`RAKUTEN_ACCESS_KEY`。手元で動かすときは同じ名前を環境変数か `tools/hotels/.env` に置きます（設定例は `tools/hotels/.env.example`。許可サイトを変えるときだけ `RAKUTEN_ORIGIN`、任意で `RAKUTEN_REFERER`）。値はリポジトリに書きません。
 
 ## ForLLMとの関連
 
@@ -130,7 +131,7 @@ BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwr
 - **README と実装の不一致**: `README.md`（確認基準日 2026-08-26）は公開サイトを年間スケジュールと予想スカッドの2つとしていますが、`public/data/tools.json` と `docs/project-structure.md` では SUPPORTER TIMELINE、過密日程カレンダー、求・譲投稿フォーマット、入口ページも現役です。
 - **THIRD_PARTY_NOTICES と実装の不一致**: `THIRD_PARTY_NOTICES.md` は `public/assets/app.js` が `esm.sh` から modern-screenshot を読み込むと記載していますが、実装は `./vendor/modern-screenshot/modern-screenshot.mjs` を読み込んでいます。`public/experiments/` も既に削除済みです。
 - **リポジトリ直下の `undefined/` ディレクトリ**: 入口ページのスクリーンショットPNGが入っていますが、どの文書からも参照されていません。誤って生成された可能性があります。
-- **ホテル候補連携**: `tools/hotels/` はサンプル出力のみで、`public/data/hotel-index.json` は0件です。楽天API連携を進めるか止めるかは未決定です。
+- **ホテル候補とアフィリエイトの方針（2026-12-10 解決済み）**: 楽天トラベルAPIからの取得は週1回の運用に入っています（`hotels-sync.yml`。2026-12-10時点で `hotel-index.json` は33試合分）。`docs/supporter-timeline-design.md` には、公式サイトの規約（営利目的の行為の禁止）から「アフィリエイトによる収益化を行わない」と決めた記録（2026-08-27）が残っていて、楽天・A8.net の提携リンクを出している運用と食い違っていました。2026-12-10 に Kou の判断で、提携（アフィリエイト）リンクを使う方針にそろえ、設計書の「利用規約から決めたこと」と「再開するときに決めること」を書き換えました。前の決定は「以前の判断」として残しています。公式サイト由来のもの（記事本文、画像、ロゴ）を使わない方針は変えていません。
 - **公式由来のロゴ・背番号加工物の利用許諾**: `docs/source-and-license.md` で未確認のままです。
 - **フレームワークやビルドツールを使わない判断の理由**: 文書に明示がなく、理由未確認です。
 - **ルート `LICENSE` がない**: README が明記しています。方針は未決定です。

@@ -976,7 +976,7 @@ import { domToPng } from './vendor/modern-screenshot/modern-screenshot.mjs?v=ddf
 
   async function fetchJsonPreviewData(){
     // ?v= は tools/asset-versions.mjs が matches.json の内容ハッシュへ書き換える。
-    const dataPath='data/matches.json?v=905fb9b8';
+    const dataPath='data/matches.json?v=770a41b7';
     const response=await fetch(dataPath);
     if(!response.ok) throw new Error(`HTTP ${response.status}`);
     const data=await response.json();
@@ -988,7 +988,9 @@ import { domToPng } from './vendor/modern-screenshot/modern-screenshot.mjs?v=ddf
     if(!jsonPreviewList) return;
     try{
       const {data, dataPath}=await fetchJsonPreviewData();
-      const matches=Array.isArray(data.matches) ? data.matches : [];
+      // is_visible が false の試合（敗退で無くなった勝ち上がり枠など）は出さない。
+      // 行は matches.json に残す（購読フィードの墓標の期限を試合日から決めるため）。
+      const matches=(Array.isArray(data.matches) ? data.matches : []).filter(match=>match.is_visible!==false);
       jsonPreviewList.replaceChildren(...createJsonPreviewItems(matches));
       jsonPreviewList.removeAttribute('aria-busy');
       initializeMatchStates(jsonPreviewList);

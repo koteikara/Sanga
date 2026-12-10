@@ -9,8 +9,19 @@
 
 この方針により、API キーや外部 API 制約をフロントエンドへ持ち込まずに、既存の `public/data/` ベース運用と整合させる。
 
+## 現在の状態（2026-12-10確認）
 
-## 0. PR #122 時点の実装状況
+- `public/data/hotel-index.json` には33試合分が入っている（`meta.updated_at` 2026-11-30 18:23）。試合ごとの詳細は `public/data/hotels/{match_id}.json`。
+- 作るのは `tools/hotels/build_match_hotels.py`（楽天トラベルAPI の実データ。ダミー出力は無い）。`.github/workflows/hotels-sync.yml` が毎週月曜に取り直し、差分を下書きPRで出す。確認してからマージする。
+- 宿泊は前泊（試合前日チェックイン。`hotels` / `checkin_date`）と当日泊（試合の日チェックイン。`same_day_hotels` / `same_day_checkin_date`）の2通り、どちらも2名・1泊。チェックイン日が今日（Asia/Tokyo）以前の泊は取り直さず、前回のリストを残す（4.2 の末尾）。
+- 表示先はアウェイ遠征ガイド（`public/away.html`）とホーム観戦ガイド（`public/home.html`、英語版・韓国語版）。試合の欄を開いたときに、その試合の詳細 JSON だけを読む。日程ページには出さない。
+- 検証は `tools/validate-hotels.js`（`npm run check:data`）。
+- 運用の手順は `docs/hotels-operation-flow.md`。
+
+下の「0. PR #122 時点の実装状況」「9. 次の実装ステップ」「10. PR #122 時点で確認が必要な差分」は経緯として残しており、現在の状態ではない。
+
+
+## 0. PR #122 時点の実装状況（履歴）
 
 PR #122 では、ホテル候補データ連携の初期スキャフォールドとして次の構成が追加された。
 
@@ -29,9 +40,9 @@ PR #122 では、ホテル候補データ連携の初期スキャフォールド
 1. `hotel-index.json`
 2. `hotels/{match_id}.json`
 
-`hotel-index.json` は「どの試合にホテルデータがあるか」を示す軽量な一覧であり、将来の存在確認に使う。現時点の公開ページでは、スケジュールと直接関係しないホテル情報は表示しない。
+`hotel-index.json` は「どの試合にホテルデータがあるか」を示す軽量な一覧である。ホーム観戦ガイド（`home-guide.js`）が読み、アウェイ遠征ガイド用の `away-guide.json` の生成（`tools/generate-away-guide.js`）にも使う。日程ページ（年間スケジュール・タイムライン）にはホテル情報を出さない。
 
-`hotels/{match_id}.json` は、各試合に紐づくホテル候補の詳細データである。必要になった試合だけを遅延読み込みする前提とする。PR #122 時点では詳細ファイルのフロントエンド遅延読み込みは未実装で、生成ツールの足場だけがある。
+`hotels/{match_id}.json` は、各試合に紐づくホテル候補の詳細データである。ガイドのページは、試合の欄を開いたときにその試合のファイルだけを読む（版数なし、`cache: "no-store"`）。
 
 ## 2. 配置場所
 
@@ -171,7 +182,7 @@ public/
 | `parking_raw_text` | string or null | 任意 | 駐車場情報の原文 |
 | `accommodation_type_tag` | string | 必須 | `hotel` / `ryokan` / `unknown` |
 | `hotel_class_code_raw` | string or null | 任意 | 宿タイプ判定の元データ |
-| `affiliate_url` | string | 必須 | 楽天アフィリエイト URL |
+| `affiliate_url` | string | 任意 | 楽天がアフィリエイトIDつきで返した `hotelInformationUrl`。空なら項目ごと落とす（`public_schema.py`）。`validate-hotels.js` も任意項目として扱い、ページは https のときだけリンクにする |
 | `stadium_proximity` | boolean or null | 任意 | 近さ重視の補助判定 |
 | `sightseeing_friendly` | boolean or null | 任意 | 観光向き補助判定 |
 | `gourmet_area_note` | string or null | 任意 | 補助メモ |
@@ -244,7 +255,9 @@ public/
 - API キーや `.env` 情報を `public/` 近くへ置く
 - フロントエンドから楽天 API を直接叩く前提で設計する
 
-## 9. 次の実装ステップ
+## 9. 次の実装ステップ（PR #122 時点。履歴）
+
+2026-12-10 時点で、1・2・4・5 は実装済み（宿泊日は前泊と当日泊、ダミー出力は楽天の実取得に置き換え済み、表示はガイドのページで広告表記つき）。6 は `app.js` ではなく、アウェイ遠征ガイド（`away-guide.js`）とホーム観戦ガイド（`home-guide.js`）が開いた試合の分だけ読む形で実装した。3（必須項目の不足が分かる変換）は `public_schema.py` には入っておらず、公開後の形は `validate-hotels.js` が確かめている。以下は当時の記録。
 
 このスキーマを採用する場合、次の順で進める。
 
@@ -255,7 +268,9 @@ public/
 5. 実データ公開前に、ホテル名・料金・駐車場情報・アフィリエイト URL の表示方針と免責文を確認する
 6. `public/assets/app.js` から必要な試合のホテル詳細を遅延読み込みする
 
-## 10. PR #122 時点で確認が必要な差分
+## 10. PR #122 時点で確認が必要な差分（履歴）
+
+2026-12-10 時点で、4点とも決着している。宿泊日は前泊（`checkin_date` が試合前日、`checkout_date` が試合日）と当日泊（`same_day_*`）の2通り。`stadium_id` は、アウェイ戦は `public/data/stadiums.json` の `id`（`matches.json` の `venue` 略称で引く）、ホーム戦は `public/data/home-guide.json` の `stadium.id`。`affiliate_url` は任意扱い（4.2 の表をこれに合わせた）。ホテル情報は日程ページではなくアウェイ遠征ガイドとホーム観戦ガイドに出し、広告表記とリンクの文言は `docs/hotels-operation-flow.md`。以下は当時の記録。
 
 - `build_match_hotels.py` の `checkin_date` / `checkout_date` は、現状どちらも `match_date` を仮設定している。実運用前に「前泊」「当日泊」「連泊」のどれを採用するか決める。
 - `stadium_id` は現状 `matches.json` の `venue` を仮流用している。公開スキーマ上は安定した識別子を想定するため、会場名とは別のスタジアムマスタが必要になる。
