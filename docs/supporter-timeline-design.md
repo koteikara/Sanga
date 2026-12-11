@@ -1727,6 +1727,9 @@ CSVの列は `article_id,published_on,category,match_ids,source_url,retrieved_at
 いまの行は記事22105（12/1 ブリーラム戦）の「入場開始」の1件。記事の「開門時間 17:15」は現地（タイ、UTC+7）の時刻で、
 JSTでは19:15。`tools/parse-news-times.js` の `readGateOpen()` が現地時刻にそのまま `+09:00` を付けていた
 （ACLアウェイの時差の扱いは別件で未対応）。出典: https://www.sanga-fc.jp/news/detail/22105（2026-11-30 確認）。
+時差の直し方の案（記事の「HH:MMキックオフ(日本時間 HH:MM)」から時差を求めて JST へずらし、「日本時間」の併記が無ければ行を出さない）は、
+当時の指示書 `docs/archive/instructions/acl-md6-gate-1915.md` の §5 に残っています。2026-12-11 時点で未対応で、
+次に同じ形になりうるのは acl-md8（2027-02-16、タイでのアウェイ）です。
 
 #### 画面で確かさの違いを示す
 
@@ -2808,6 +2811,10 @@ SHA-256 は `83:46:92:2C:B8:73:0B:B6:AE:71:AB:03:BF:C4:24:62:F4:16:04:23:D9:07:9
 
 `.github/workflows/ticket-sales-sync.yml` が毎日22:00 JSTに動き、差分があればdraft PRを作ります。
 手動実行もできます。
+
+**定期実行は遅れて始まることがあります。** 2026-11-22〜12-01 の実測では、22:00 JST の分が翌日の 05:03〜12:22 JST
+（7〜14時間あと）に始まり、12-01 の分は22時間28分遅れました（GitHub 側の遅れ。手動実行や再試行ではない。
+監査メモ `docs/archive/audits/pr425.md`、`pr427.md`）。締切の直前の取り込みは当てにしないでください。
 
 **公式サイト（sanga-fc.jp）からの取得は、2026-11-06に再開しました（`PAUSE_OFFICIAL_SANGA_FETCH: 'false'`）。**
 2026-11-06 09:08 JST ごろ、取得元 `https://www.sanga-fc.jp/ticket/schedule` が 200 を返し、

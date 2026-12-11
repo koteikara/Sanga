@@ -39,6 +39,56 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-11 GrokBot の指示書・監査メモをアーカイブへ整理する（下書きPR）
+
+### 変更ファイル
+
+`docs/archive/instructions/`（14件）、`docs/archive/audits/`（21件）、`docs/archive/research/`（3件）、
+`docs/archive/design/`（1件）を新規。`docs/archive/README.md`、`docs/site-index.md`、`docs/deploy-policy.md`、
+`docs/supporter-timeline-design.md`、`docs/ai/WORKLOG.md`。
+
+### 変更内容
+
+運営者から受け取った zip（GrokBot が 2026-11-23〜12-10 に書いた指示書・監査メモ・調査・デザインメモ 58件）を、
+現行文書と突き合わせて仕分けた。現行文書に無い情報（判断の理由、却下した案、未対応の課題、運用の実測）を含む39件を
+`docs/archive/` に置き、既存のアーカイブと同じ `> [!NOTE]` の冒頭（状態・現行の参照先・移動元・アーカイブ日）を付けた。
+中身が現行文書や git 履歴と重なる19件は入れず、理由を `docs/archive/README.md` に書いた。
+
+公開リポジトリなので、次を伏せ字にした: 運営者の別サイトのドメインと同じ Cloudflare アカウントの別 Worker の名前、
+相手の X アカウントの表示名・数値 ID・自己紹介、学校の公式サイトの URL（出典 URL を公開しない決まり）、
+非公開の出典メモの中身の要約。Cloudflare のアカウント名（メールアドレス）を含んでいた `quiz-events-worker.md` は、中身が現行文書と重なるので入れていない。
+
+アーカイブにしか無かった運用の情報は、現行文書へ要点と参照先を足した。
+
+- `docs/site-index.md`「フォーム側の設定（Google の管理画面）」: `privacy.html` が前提にしている Google フォームの設定
+- `docs/deploy-policy.md`: 本番はスターサーバーのフリープランで、3か月ごとに更新の手続きが要ること
+- `docs/supporter-timeline-design.md`: チケット同期の定期実行が7〜22時間遅れて始まった実測と、ACL アウェイの時差の直し方の案のありか
+
+公開物（`public/` 配下）の変更はない。
+
+### 確認結果
+
+`npm run check` の結果は PR に書く。伏せ字の対象（メールアドレス、別プロジェクトの名前、相手の数値 ID・表示名、学校の URL）が
+`docs/archive/` に残っていないことを grep で確かめた。
+
+### 未確認項目
+
+フォームの実際の設定（Google の画面）は見ていない。手順書どおりに作ったという前提で書いた。
+
+### 残課題
+
+監査メモにあって、いまも直っていない主なもの（2026-12-11 に main 3f4032a で確認）:
+
+- ACL アウェイ戦の開門時刻の時差（`parse-news-times.js` の `readGateOpen` / `atMatchDate`）。次は acl-md8（2027-02-16、タイ）
+- 非表示にした試合の `match_date` を空にすると、墓標が期限なしで残り `--check` も通る。`operation-flow.md` に注記が無い（`audits/pr474.md`）
+- 購読フィードの DTSTAMP と新しい墓標の LAST-MODIFIED が巻き戻ることがある（`build-ics-feed.js` の `stampOf`。`audits/pr422.md`）
+- クイズの結果の面のフッターのリンクが同じタブで開き、結果が消える。`.bar-toggle` の高さが 36px（`audits/career-quiz-live.md`）
+- リポジトリ直下に `undefined/`（PNG 6枚。#413 のマージコミット `cae60f8` で入った）が残っている
+
+### 人間が確認すべき点
+
+入れなかった19件の判断（必要なら zip から足せる）。伏せ字の範囲。
+
 ## 2026-12-10 ホテル取得が非表示の試合を拾わないようにする（下書きPR）
 
 ### 変更ファイル
