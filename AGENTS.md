@@ -137,6 +137,35 @@ class名、id名、data属性の参照箇所は、文書を読むよりこの一
 
 PRタイトル、本文、Summary、Testing、作業後の報告は日本語で記載します。ドキュメントのみのPRでは `public/` を変更しません。本番反映はPRマージと分けます。
 
+## PR・マージ・確認の決まり
+
+過去の指示書（2026-11〜12）が毎回書いていた決まりを、2026-12-11 にここへまとめました。
+括弧の中は根拠です。`docs/archive/` のものは当時の記録で、現行仕様ではありません。
+
+### PRとマージ
+
+1. PRは下書き（Draft）で出す。Ready にするのは運営者のOKのあと（`docs/archive/instructions/career-sanga-quiz.md`、`docs/archive/instructions/fix-past-deadline-ics-revival.md`）。
+2. マージにも運営者の明示的なOKが要る。本番デプロイのOKとは別に取る。`workers/quiz-events/` を変えるPRでは、マージのOKがそのまま Worker の本番デプロイのOKになる。自分でマージしてよいと言われても、そのPRに限る（`docs/archive/instructions/supporter-tools-listing.md`、`docs/archive/instructions/career-quiz-followup-1.md` の §0）。
+3. 明示的な指示なしに GitHub Actions のワークフローを起動しない。`workflow_dispatch` も再実行も同じ（チケット販売の取り込み、ホテルの取得、本番デプロイ、Pages）（`docs/archive/instructions/supporter-tools-listing.md`、`docs/archive/instructions/career-sanga-quiz.md`）。
+4. 自動取り込みのPR（`automation/*` のブランチ）と、ほかの作業のPRに触れない。ブランチの更新、クローズ、コメント、中身の取り込みをしない。直すときは `main` から別のブランチ・別のPRにする（`docs/archive/instructions/fix-past-deadline-ics-revival.md`、`docs/archive/instructions/sync-followups-4.md`）。
+5. マージは merge commit で行い、squash と rebase は使わない。確かめた先頭のコミットを指定する（`gh pr merge <番号> --merge --match-head-commit <SHA>`）（`docs/archive/instructions/career-quiz-followup-1.md` の §0、`docs/archive/audits/pr427.md`）。
+
+### 監査
+
+6. 監査役は読むだけにする。コメント、push、Ready、マージ、デプロイ、Cloudflare への書き込みをしない。運営者が決めることは監査役が決めず、「【運営者判断】」と書いて申し送る（当時の記録では「【Kou判断】」）（`docs/archive/audits/pr438-r2.md`、`docs/archive/instructions/pre-q3-cleanup.md`、`docs/archive/audits/pr437.md`）。
+
+### 確認
+
+7. 本番反映のあとは、変えた公開ファイルを本番から `?t=<時刻>` を付けて取り、マージ後の `main` の同じファイルと sha256 で照合する。ブラウザでの確認（`docs/deploy-policy.md` の `tools/check-production-pages.mjs`）とは別に行う（`docs/archive/instructions/release-pr428.md`、`docs/archive/audits/pr427.md`）。
+8. スクリーンショットは `docs/ai/screenshots/<日付>-<名前>/` に置く。PR本文には `https://raw.githubusercontent.com/koteikara/Sanga/<SHA>/<パス>` で画像として埋め込む。`github.com/…/blob/…?raw=true` や、バッククォートで囲んだURLは画像として出ない（`docs/archive/audits/pr428.md`、`docs/archive/audits/pr438.md`）。
+9. 実機確認のために手元のサーバーをトンネルで外へ出すときは、`./public` だけを配る。手元のリポジトリの根には、コミットしない非公開の資料を置くことがあるので配らない。終わったら、自分で起こしたサーバーとトンネルだけを止める（`docs/archive/instructions/career-sanga-quiz-redesign.md`）。
+10. 検査を足すPRでは、直す前のコード、またはわざと壊したコピーで、その検査が落ちることを確かめる。結果はPR本文に書き、コピーはコミットしない（`docs/parallel-work-policy.md` の 3、`docs/archive/instructions/pre-q3-cleanup.md`、`docs/archive/instructions/career-quiz-school-names.md`）。
+
+### Career Path SANGA のデータ
+
+11. `public/data/career-quiz.json` は1選手1行で、`id` の番号順に並べる（差分を読みやすくするため。`docs/career-quiz.md` の「形」、`docs/archive/audits/q1-json.md`）。
+12. 学校名は `docs/career-quiz.md` の「学校名の表記」に従う。規則の境目にある学校（`北海道札幌あすかぜ高校`、`岡山県作陽高校`、`梅村学園三重高校`、`静岡学園高校`）は、決めた形を変えない。理由は同じ節に書いてある（`docs/archive/instructions/career-quiz-school-names.md` の §10）。
+
 ## プロジェクト文脈の同期
 
 作業開始時に `PROJECT_CONTEXT.md` を読み、技術構成、設計判断、ForLLM Vaultとの関係を確認します。
