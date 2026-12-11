@@ -1,0 +1,5 @@
+event_id,article_id,match_id,kind,label,starts_at,source_url,retrieved_at_jst
+news-90029-smp07-advance-0100,90029,smp07,アウェイ席の前売,アウェイ席 前売の発売,2026-08-11T01:00:00+09:00,https://www.sanga-fc.jp/news/detail/90029,2030-07-01T10:00:00+09:00
+news-90031-smp08-entry-1700,90031,smp08,応募の締切,応募の締切,2026-08-12T17:00:00+09:00,https://www.sanga-fc.jp/news/detail/90031,2030-07-01T10:00:00+09:00
+news-90029-smp07-flow-1715,90029,smp07,当日の流れ,入場開始,2026-08-15T17:15:00+09:00,https://www.sanga-fc.jp/news/detail/90029,2030-07-01T10:00:00+09:00
+news-90029-smp07-sameday-1715,90029,smp07,当日券,アウェイ席 当日券の発売,2026-08-15T17:15:00+09:00,https://www.sanga-fc.jp/news/detail/90029,2030-07-01T10:00:00+09:00

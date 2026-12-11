@@ -39,6 +39,45 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-11 ACLアウェイの記事の時刻を、キックオフの「日本時間」の併記から JST に直す（下書きPR）
+
+### 変更ファイル
+
+`tools/parse-news-times.js`、`tools/check-news-times-acl-away.mjs`（新規）、`package.json`（`check:news`）、
+`tools/fixtures/news-articles/90015.html`・`90029.html`〜`90031.html`、`tools/fixtures/news-matches.sample.json`（smp07・smp08）、
+`tools/fixtures/news-acl-away.sample.csv`・`news-acl-away-times.sample.csv`（新規）、`docs/supporter-timeline-design.md`、本ファイル。
+
+### 変更内容
+
+- 運営者の決定（2026-12-11）: ACLアウェイ戦の開門時刻のずれは、試合ごとの手入力ではなくパーサーで直す。
+- ACLアウェイの試合に結び付いた記事は、キックオフの行の `HH:MM…(日本時間 HH:MM)` から時差を求め、
+  現地の時刻で書かれた行（入場開始・当日券・前売など）を JST に直す。応募の締切はずらさない。
+- 併記が無い・食い違う・15分刻みでない・日付をまたぐときは、ずらさずに行を出さず、標準エラーに警告する
+  （GitHub Actions では `::warning::`）。出力は止めない。
+- 記事のキックオフ（日本時間）が `matches.json` の `kickoff_time` と違えば、記事の時差でずらして警告だけ出す。
+- イベントIDの時刻は JST に直したあとの時刻になる。
+- 既存の作り物 90015（smp06）に `(日本時間 19:00)` を足した。日本と同じ時間帯の会場の形で、出力は変わらない。
+
+### 確認結果
+
+- 新しいテスト（`tools/check-news-times-acl-away.mjs`）は、直す前の `parse-news-times.js` で4つ中3つ落ち、
+  新しい期待値（`news-acl-away-times.sample.csv`）との `--check` も「一致しません」で落ちた。直したあとは通る。
+- 記事22105 の手の行（`news-22105-acl-md6-flow-1715`）は、あってもなくても `calendar-events.json` の生成結果が同じ
+  （2026-12-11、`tmp/` に書いて比べた）。フィードの墓標も期限切れで、`timeline-events.ics` に22105の UID は無い。
+- `npm run check` が通る。公開JSON・ICS・`news-times.current.csv`・`news-times.manual.csv` は書き換えていない。
+
+### 未確認項目
+
+- 実際の公式記事での読み取り（取り込みで本文を取るのは次の同期。acl-md8 の記事はまだ出ていない）。
+
+### 残課題
+
+- 記事22105 の `add` 行を残すか消すか（運営者判断）。
+
+### 人間が確認すべき点
+
+- acl-md8 の案内が出たら、取り込みPRの `news-times.current.csv` で入場開始などが JST（現地 + 2時間）で出ているか。
+
 ## 2026-12-11 GrokBot の指示書・監査メモをアーカイブへ整理する（下書きPR）
 
 ### 変更ファイル
