@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // アウェイ遠征ガイド用の公開JSON public/data/away-guide.json を作る。
-// 入力: public/data/matches.json / stadiums.json / hotel-index.json と docs/sheets/away-transport.csv
+// 入力: public/data/matches.json / stadiums.json / hotel-index.json / hotels/{id}.json と docs/sheets/away-transport.csv
+// ホテルの宿泊日（前泊＝試合日の前日、当日泊＝試合日）がいまの日程と合わない試合は hotels_path を空にし、
+// ページでは「準備中」と出す（試合日が動いた・未定になった試合。判定は public/assets/hotel-nights.js）。
 // 使い方: node tools/generate-away-guide.js [--check]
 const fs = require('fs');
 const path = require('path');
@@ -12,6 +14,7 @@ const csvPath = path.join(root, 'docs', 'sheets', 'away-transport.csv');
 const check = process.argv.includes('--check');
 
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(dataDir, name), 'utf8'));
+const hotelNights = require(path.join(root, 'public', 'assets', 'hotel-nights.js'));
 
 function parseCsv(text) {
   const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() !== '').map((l) => l.split(','));
@@ -25,6 +28,15 @@ const hotelIndex = readJson('hotel-index.json');
 const transport = Object.fromEntries(parseCsv(fs.readFileSync(csvPath, 'utf8')).map((r) => [r.stadium_id, r]));
 const byVenue = Object.fromEntries(stadiums.map((s) => [s.venue, s]));
 const hotelById = Object.fromEntries((hotelIndex.matches || []).map((m) => [m.match_id, m]));
+
+// 試合のホテルJSONの宿泊日が、いまの試合日と合っているときだけ載せる。
+function currentHotelsPath(match, entry) {
+  if (!entry || !entry.data_path) return '';
+  const file = path.join(root, 'public', entry.data_path);
+  if (!fs.existsSync(file)) return '';
+  const meta = JSON.parse(fs.readFileSync(file, 'utf8')).meta || {};
+  return hotelNights.isCurrent(match, entry) && hotelNights.isCurrent(match, meta) ? entry.data_path : '';
+}
 
 const entries = matches
   .filter((m) => m.home_away === 'A' && m.competition !== 'ACL' && m.is_visible !== false)
@@ -57,7 +69,7 @@ const entries = matches
       access_note: t ? t.access_note : '',
       transport_label: t ? t.transport_label : '',
       transport_url: t ? t.transport_url : '',
-      hotels_path: h ? h.data_path : '',
+      hotels_path: currentHotelsPath(m, h),
     };
   });
 

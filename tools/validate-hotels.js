@@ -8,6 +8,7 @@ const publicDataDir = path.join(repoRoot, 'public', 'data');
 const matchesPath = path.join(publicDataDir, 'matches.json');
 const hotelIndexPath = path.join(publicDataDir, 'hotel-index.json');
 const hotelsDir = path.join(publicDataDir, 'hotels');
+const hotelNights = require(path.join(repoRoot, 'public', 'assets', 'hotel-nights.js'));
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const allowedPriceTiers = new Set(['budget', 'standard', 'premium']);
 const allowedParkingTags = new Set(['available_free', 'available_paid', 'none', 'unknown']);
@@ -427,6 +428,23 @@ function collectHotelDetailFiles() {
     .sort();
 }
 
+// 試合日が動いた・未定になったのに、宿泊日が古いままの試合（ガイドには出さない。public/assets/hotel-nights.js）。
+// 日程の取り込みは週次のホテル取得より先に入るので、ずれは止めずに警告だけ出す。
+function warnStaleNights(indexedDetails) {
+  const data = readJsonFile(matchesPath, 'matches.json');
+  const matches = isPlainObject(data) && Array.isArray(data.matches) ? data.matches : [];
+  matches.forEach((match) => {
+    if (!isPlainObject(match) || match.is_visible === false || !indexedDetails.has(match.id)) return;
+    const file = path.join(hotelsDir, `${match.id}.json`);
+    const doc = fs.existsSync(file) ? readJsonFile(file, `hotels/${match.id}.json`) : null;
+    const meta = isPlainObject(doc) && isPlainObject(doc.meta) ? doc.meta : {};
+    if (hotelNights.isCurrent(match, meta)) return;
+    const nights = hotelNights.expectedNights(match);
+    const want = nights ? `前泊 ${nights.before}・当日泊 ${nights.same}` : '試合日が未定';
+    addWarning(`hotels/${match.id}.json`, `宿泊日（前泊 ${meta.checkin_date}・当日泊 ${meta.same_day_checkin_date}）がいまの日程（${want}）と合わないため、ガイドには出しません。${nights ? '' : '試合日が決まれば、'}週次の取得で取り直されます`);
+  });
+}
+
 function main() {
   const matchIds = loadMatchIds();
   const indexedDetails = validateHotelIndex(matchIds);
@@ -443,6 +461,8 @@ function main() {
       addError('hotel-index.json', `${detail.dataPath} が hotels ディレクトリのJSON一覧に含まれていません`);
     }
   });
+
+  warnStaleNights(indexedDetails);
 
   warnings.forEach((warning) => console.warn(`WARNING: ${warning}`));
 
