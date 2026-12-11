@@ -1722,111 +1722,6 @@ STATUS:CONFIRMED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
-UID:ticket-sec23-season@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270130T020000Z
-DTEND:20270130T021500Z
-SUMMARY:東京V戦 シーズンパス先行受付 開始
-DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec23-platinum@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270201T030000Z
-DTEND:20270201T031500Z
-SUMMARY:東京V戦 プラチナ先行販売 開始
-DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec23-gold@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270203T030000Z
-DTEND:20270203T031500Z
-SUMMARY:東京V戦 ゴールド先行販売 開始
-DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec23-regular@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270205T030000Z
-DTEND:20270205T031500Z
-SUMMARY:東京V戦 レギュラー・キッズ先行販売 開始
-DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec24-season@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270206T020000Z
-DTEND:20270206T021500Z
-SUMMARY:FC東京戦 シーズンパス先行受付 開始
-DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec23-general@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270206T030000Z
-DTEND:20270206T031500Z
-SUMMARY:東京V戦 一般販売 開始
-DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec24-platinum@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270208T030000Z
-DTEND:20270208T031500Z
-SUMMARY:FC東京戦 プラチナ先行販売 開始
-DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
 UID:match-acl-md7@sanga-timeline.invalid
 DTSTAMP:20261210T054417Z
 SEQUENCE:1
@@ -1839,51 +1734,6 @@ DESCRIPTION:MD7 全北現代モータース戦\nhttps://www.sanga-fc.jp/new
  s/detail/21321\n※非公式のファンツールによる予定です。
  日程が変わっている場合があります。購入・応募の前
  に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec24-gold@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270210T030000Z
-DTEND:20270210T031500Z
-SUMMARY:FC東京戦 ゴールド先行販売 開始
-DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec24-regular@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270212T030000Z
-DTEND:20270212T031500Z
-SUMMARY:FC東京戦 レギュラー・キッズ先行販売 開始
-DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec24-general@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270213T030000Z
-DTEND:20270213T031500Z
-SUMMARY:FC東京戦 一般販売 開始
-DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
- anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
- 定です。日程が変わっている場合があります。購入・
- 応募の前に公式サイトで確認してください。
 STATUS:CONFIRMED
 TRANSP:TRANSPARENT
 END:VEVENT
@@ -1978,81 +1828,6 @@ DESCRIPTION:第24節 FC東京戦\nhttps://www.sanga-fc.jp/news/detail/22212
  \n※非公式のファンツールによる予定です。日程が変わ
  っている場合があります。購入・応募の前に公式サイ
  トで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec28-season@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270306T020000Z
-DTEND:20270306T021500Z
-SUMMARY:長崎戦 シーズンパス先行受付 開始
-DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
- ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
- です。日程が変わっている場合があります。購入・応
- 募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec28-platinum@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270308T030000Z
-DTEND:20270308T031500Z
-SUMMARY:長崎戦 プラチナ先行販売 開始
-DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
- ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
- です。日程が変わっている場合があります。購入・応
- 募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec28-gold@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270310T030000Z
-DTEND:20270310T031500Z
-SUMMARY:長崎戦 ゴールド先行販売 開始
-DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
- ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
- です。日程が変わっている場合があります。購入・応
- 募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec28-regular@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270312T030000Z
-DTEND:20270312T031500Z
-SUMMARY:長崎戦 レギュラー・キッズ先行販売 開始
-DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
- ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
- です。日程が変わっている場合があります。購入・応
- 募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:ticket-sec28-general@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:2
-LAST-MODIFIED:20260909T031317Z
-DTSTART:20270313T030000Z
-DTEND:20270313T031500Z
-SUMMARY:長崎戦 一般販売 開始
-DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
- ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
- です。日程が変わっている場合があります。購入・応
- 募の前に公式サイトで確認してください。
 STATUS:CONFIRMED
 TRANSP:TRANSPARENT
 END:VEVENT
@@ -2341,6 +2116,231 @@ DESCRIPTION:第38節 神戸戦\nhttps://www.sanga-fc.jp/news/detail/22212\n
  っている場合があります。購入・応募の前に公式サイ
  トで確認してください。
 STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec23-season@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270130T020000Z
+DTEND:20270130T021500Z
+SUMMARY:東京V戦 シーズンパス先行受付 開始
+DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec23-platinum@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270201T030000Z
+DTEND:20270201T031500Z
+SUMMARY:東京V戦 プラチナ先行販売 開始
+DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec23-gold@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270203T030000Z
+DTEND:20270203T031500Z
+SUMMARY:東京V戦 ゴールド先行販売 開始
+DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec23-regular@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270205T030000Z
+DTEND:20270205T031500Z
+SUMMARY:東京V戦 レギュラー・キッズ先行販売 開始
+DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec24-season@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270206T020000Z
+DTEND:20270206T021500Z
+SUMMARY:FC東京戦 シーズンパス先行受付 開始
+DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec23-general@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270206T030000Z
+DTEND:20270206T031500Z
+SUMMARY:東京V戦 一般販売 開始
+DESCRIPTION:第23節 東京V戦（試合日 2/28（日））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec24-platinum@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270208T030000Z
+DTEND:20270208T031500Z
+SUMMARY:FC東京戦 プラチナ先行販売 開始
+DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec24-gold@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270210T030000Z
+DTEND:20270210T031500Z
+SUMMARY:FC東京戦 ゴールド先行販売 開始
+DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec24-regular@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270212T030000Z
+DTEND:20270212T031500Z
+SUMMARY:FC東京戦 レギュラー・キッズ先行販売 開始
+DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec24-general@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270213T030000Z
+DTEND:20270213T031500Z
+SUMMARY:FC東京戦 一般販売 開始
+DESCRIPTION:第24節 FC東京戦（試合日 3/5（金））\nhttps://www.s
+ anga-fc.jp/ticket/schedule\n※非公式のファンツールによる予
+ 定です。日程が変わっている場合があります。購入・
+ 応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec28-season@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270306T020000Z
+DTEND:20270306T021500Z
+SUMMARY:長崎戦 シーズンパス先行受付 開始
+DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
+ ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
+ です。日程が変わっている場合があります。購入・応
+ 募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec28-platinum@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270308T030000Z
+DTEND:20270308T031500Z
+SUMMARY:長崎戦 プラチナ先行販売 開始
+DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
+ ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
+ です。日程が変わっている場合があります。購入・応
+ 募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec28-gold@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270310T030000Z
+DTEND:20270310T031500Z
+SUMMARY:長崎戦 ゴールド先行販売 開始
+DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
+ ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
+ です。日程が変わっている場合があります。購入・応
+ 募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec28-regular@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270312T030000Z
+DTEND:20270312T031500Z
+SUMMARY:長崎戦 レギュラー・キッズ先行販売 開始
+DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
+ ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
+ です。日程が変わっている場合があります。購入・応
+ 募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:ticket-sec28-general@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:3
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20270313T030000Z
+DTEND:20270313T031500Z
+SUMMARY:長崎戦 一般販売 開始
+DESCRIPTION:第28節 長崎戦（試合日 4/4（日））\nhttps://www.san
+ ga-fc.jp/ticket/schedule\n※非公式のファンツールによる予定
+ です。日程が変わっている場合があります。購入・応
+ 募の前に公式サイトで確認してください。
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
