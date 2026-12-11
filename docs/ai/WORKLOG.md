@@ -78,6 +78,43 @@
 
 - acl-md8 の案内が出たら、取り込みPRの `news-times.current.csv` で入場開始などが JST（現地 + 2時間）で出ているか。
 
+## 2026-12-11 Career Path SANGA の出典 URL を文書から外し、90 ハウスの英語名の決定を残す（下書きPR）
+
+### 変更ファイル
+
+`docs/career-quiz.md`、`docs/squad-builder.md`、`docs/players-data-schema.md`、`docs/ai/WORKLOG.md`。
+
+### 変更内容
+
+運営者が 2026-12-11 に、GrokBot の監査で残っていた判断待ちのうち 2 件を決めた。
+
+- Career Path SANGA の出典 URL は「公開しない」に揃える。`docs/career-quiz.md` の「正本」は URL を公開しないと書いていたが、
+  「データの作り方」の 2 か所（`M474` の加入内定のお知らせ、`M220` の柏レイソルのお知らせ）に URL があった。URL を外し、
+  発行元と日付だけを残した。「正本」に、この文書にも URL を書かないことを足した。
+- 予想スカッドの 90 ハウスの英語名は `HAUS` のまま。公式の選手一覧の英語 `HALLS` との食い違いを、運営者がクラブ公式の
+  ユニフォーム販売サイトの選択肢で `HAUS` と確かめた。理由を `docs/squad-builder.md` の「選手データについて」に書き、
+  `docs/players-data-schema.md` の `nameEn` の行から参照した。`players.json` とタイル画像は変えていない。
+
+公開物（`public/` 配下）の変更はない。
+
+### 確認結果
+
+現行の文書・公開データ（`docs/archive/` と過去の WORKLOG を除く）で、クイズの出典 URL が残っていないことを grep で確かめた。
+`public/data/career-quiz.json` は、もとから検査（`tools/validate-career-quiz.js`）で URL を受け付けない。
+`docs/archive/` にもクイズの出典 URL は無かった。`npm run check` の結果は PR に書く。
+
+### 未確認項目
+
+外した URL は git の履歴には残る。履歴の書き換えはしていない。
+
+### 残課題
+
+ACL アウェイの開門時刻の時差（パーサーを直す方針。運営者が 2026-12-11 に決めた）は別の PR。
+
+### 人間が確認すべき点
+
+出典の書き方（発行元と日付だけで、記事番号も書かない）でよいか。
+
 ## 2026-12-11 GrokBot の指示書・監査メモをアーカイブへ整理する（下書きPR）
 
 ### 変更ファイル
