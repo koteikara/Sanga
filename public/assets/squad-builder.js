@@ -270,8 +270,8 @@ async function loadMatchOptions() {
   const select = $("#field-match");
   if (!select) return;
   const candidates = [
-    "/data/matches.json?v=792b8619",
-    "data/matches.json?v=792b8619",
+    "/data/matches.json?v=b9ea32c6",
+    "data/matches.json?v=b9ea32c6",
   ];
   for (const url of candidates) {
     try {

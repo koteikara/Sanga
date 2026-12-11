@@ -6,7 +6,7 @@
     "ticket_checked_at": "2026-11-09",
     "ticket_csv": "docs/sheets/ticket-sales.current.csv",
     "matches_source": "public/data/matches.json",
-    "match_count": 42,
+    "match_count": 50,
     "ics_template_version": 2,
     "updated_at": "2026-11-09"
   },
@@ -4605,6 +4605,28 @@
       "calendar_last_modified": "2026-09-09T03:13:17Z"
     },
     {
+      "id": "match-sec21",
+      "ends_at": "2027-02-13T15:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec21"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-02-13T13:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "横浜FM戦 キックオフ（サンガスタジアム）",
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
       "id": "match-acl-md8",
       "ends_at": "2027-02-16T21:00:00+09:00",
       "type": "match",
@@ -4625,6 +4647,94 @@
       "title": "ポートFC戦 キックオフ（パトゥムターニー・スタジアム（True BGスタジアム））",
       "calendar_sequence": 3,
       "calendar_last_modified": "2026-11-24T05:45:41Z"
+    },
+    {
+      "id": "match-sec22",
+      "ends_at": "2027-02-20T16:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec22"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-02-20T14:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "清水戦 キックオフ（アイスタ）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "match-sec25",
+      "ends_at": "2027-02-24T21:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec25"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-02-24T19:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "柏戦 キックオフ（三協F柏）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "match-sec23",
+      "ends_at": "2027-02-28T17:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec23"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-02-28T15:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "東京V戦 キックオフ（サンガスタジアム）",
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "match-sec24",
+      "ends_at": "2027-03-05T21:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec24"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-03-05T19:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "FC東京戦 キックオフ（サンガスタジアム）",
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "ticket-sec28-season",
@@ -4839,6 +4949,72 @@
       "calendar_last_modified": "2026-09-09T03:13:17Z"
     },
     {
+      "id": "match-sec27",
+      "ends_at": "2027-03-20T17:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec27"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-03-20T15:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "C大阪戦 キックオフ（ハナサカ）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "match-sec28",
+      "ends_at": "2027-04-04T18:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec28"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-04-04T16:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "長崎戦 キックオフ（サンガスタジアム）",
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "match-sec29",
+      "ends_at": "2027-04-10T18:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec29"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-04-10T16:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "千葉戦 キックオフ（フクアリ）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
       "id": "match-sec16",
       "ends_at": "2027-04-14T21:00:00+09:00",
       "type": "match",
@@ -4849,16 +5025,16 @@
       "match_ids": [
         "sec16"
       ],
-      "source_url": "https://sanga-fc.jp/news/detail/21194",
-      "source_checked_at": "2026-08-25",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
       "status": "confirmed",
       "is_visible": true,
       "starts_at": "2027-04-14T19:00:00+09:00",
       "date_precision": "datetime",
       "date_candidates": [],
       "title": "神戸戦 キックオフ（サンガスタジアム）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "ticket-sec35-season",
@@ -4884,6 +5060,28 @@
       "is_visible": true,
       "calendar_sequence": 2,
       "calendar_last_modified": "2026-09-09T03:13:17Z"
+    },
+    {
+      "id": "match-sec30",
+      "ends_at": "2027-04-17T18:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec30"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-04-17T16:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "水戸戦 キックオフ（水戸信ス）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "ticket-sec35-benefit-platinum",
@@ -5071,6 +5269,28 @@
       "is_visible": true,
       "calendar_sequence": 2,
       "calendar_last_modified": "2026-09-09T03:13:17Z"
+    },
+    {
+      "id": "match-sec31",
+      "ends_at": "2027-04-24T17:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec31"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "tentative",
+      "is_visible": true,
+      "starts_at": "2027-04-24T15:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "鹿島戦 キックオフ（メルスタ）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "ticket-sec37-season",
@@ -5285,8 +5505,52 @@
       "calendar_last_modified": "2026-09-09T03:13:17Z"
     },
     {
+      "id": "match-sec34",
+      "ends_at": "2027-05-09T16:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec34"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-05-09T14:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "福岡戦 キックオフ（ベススタ）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "match-sec36",
+      "ends_at": "2027-05-22T18:00:00+09:00",
+      "type": "match",
+      "source": "official",
+      "action_type": "information",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec36"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
+      "is_visible": true,
+      "starts_at": "2027-05-22T16:00:00+09:00",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "title": "浦和戦 キックオフ（埼玉）",
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
       "id": "match-sec38",
-      "ends_at": "",
+      "ends_at": "2027-06-06T16:00:00+09:00",
       "type": "match",
       "source": "official",
       "action_type": "information",
@@ -5295,91 +5559,16 @@
       "match_ids": [
         "sec38"
       ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
-      "status": "tentative",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
+      "status": "confirmed",
       "is_visible": true,
-      "starts_at": "2027-06-06T00:00:00+09:00",
-      "date_precision": "date",
+      "starts_at": "2027-06-06T14:00:00+09:00",
+      "date_precision": "datetime",
       "date_candidates": [],
       "title": "神戸戦 キックオフ（ノエスタ）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-11-08T18:09:27Z"
-    },
-    {
-      "id": "match-sec21",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec21"
-      ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "",
-      "date_precision": "candidates",
-      "date_candidates": [
-        "2027-02-13",
-        "2027-02-14"
-      ],
-      "title": "横浜FM戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
-    },
-    {
-      "id": "match-sec23",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec23"
-      ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "",
-      "date_precision": "candidates",
-      "date_candidates": [
-        "2027-02-27",
-        "2027-02-28"
-      ],
-      "title": "東京V戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
-    },
-    {
-      "id": "match-sec24",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec24"
-      ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "",
-      "date_precision": "candidates",
-      "date_candidates": [
-        "2027-03-06",
-        "2027-03-07"
-      ],
-      "title": "FC東京戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "match-sec26",
@@ -5392,8 +5581,8 @@
       "match_ids": [
         "sec26"
       ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
       "status": "tentative",
       "is_visible": true,
       "starts_at": "",
@@ -5403,33 +5592,8 @@
         "2027-03-14"
       ],
       "title": "川崎F戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
-    },
-    {
-      "id": "match-sec28",
-      "ends_at": "",
-      "type": "match",
-      "source": "official",
-      "action_type": "information",
-      "audience": {},
-      "interest_tags": [],
-      "match_ids": [
-        "sec28"
-      ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
-      "status": "tentative",
-      "is_visible": true,
-      "starts_at": "",
-      "date_precision": "candidates",
-      "date_candidates": [
-        "2027-04-03",
-        "2027-04-04"
-      ],
-      "title": "長崎戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "match-sec32",
@@ -5442,18 +5606,16 @@
       "match_ids": [
         "sec32"
       ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
       "status": "tentative",
       "is_visible": true,
       "starts_at": "",
-      "date_precision": "candidates",
-      "date_candidates": [
-        "2027-04-29"
-      ],
-      "title": "G大阪戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "date_precision": "unknown",
+      "date_candidates": [],
+      "title": "G大阪戦 キックオフ（試合日が未定）",
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "match-sec33",
@@ -5466,19 +5628,16 @@
       "match_ids": [
         "sec33"
       ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
       "status": "tentative",
       "is_visible": true,
       "starts_at": "",
-      "date_precision": "candidates",
-      "date_candidates": [
-        "2027-05-03",
-        "2027-05-04"
-      ],
-      "title": "町田戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 0,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "date_precision": "unknown",
+      "date_candidates": [],
+      "title": "町田戦 キックオフ（試合日が未定）",
+      "calendar_sequence": 1,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "match-sec35",
@@ -5491,8 +5650,8 @@
       "match_ids": [
         "sec35"
       ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
       "status": "tentative",
       "is_visible": true,
       "starts_at": "",
@@ -5502,8 +5661,8 @@
         "2027-05-16"
       ],
       "title": "広島戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "match-sec37",
@@ -5516,8 +5675,8 @@
       "match_ids": [
         "sec37"
       ],
-      "source_url": "https://www.jleague.jp/news/article/34406/",
-      "source_checked_at": "2026-07-09",
+      "source_url": "https://www.sanga-fc.jp/news/detail/22212",
+      "source_checked_at": "2026-12-11",
       "status": "tentative",
       "is_visible": true,
       "starts_at": "",
@@ -5527,8 +5686,8 @@
         "2027-05-30"
       ],
       "title": "名古屋戦 キックオフ（開催日が候補のまま）",
-      "calendar_sequence": 2,
-      "calendar_last_modified": "2026-09-09T03:13:17Z"
+      "calendar_sequence": 3,
+      "calendar_last_modified": "2026-12-10T05:44:17Z"
     },
     {
       "id": "ticket-sec16-unscheduled",
