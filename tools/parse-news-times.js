@@ -27,6 +27,8 @@
  * - 事務局や店舗の営業時間、駅の発着は落とす。語彙が閉じていて増えない
  * - 意味の分からない行は捨てる。時刻だけあっても役に立たない
  * - ファンクラブの入会期間（「ご入会」「入会(決済完了)」）は応募の締切にしない
+ * - ACLアウェイの記事は現地の時刻で書く。キックオフの「日本時間」の併記から時差を求めて JST に直し、
+ *   併記が無ければ行を出さずに警告する（`readTimeOffset()`、2026-12-11）
  *
  * **本文とタイトルは保存も転載もしない。** 出すのは日時と、こちらの語彙のラベルだけ。
  */
@@ -379,6 +381,109 @@ function isAclAway(match) {
 }
 
 /**
+ * ACLアウェイの記事に書かれた時刻は、現地の時刻。
+ *
+ * 記事22105（12/1 ブリーラム戦、タイ UTC+7）は「開門時間 17:15」と書き、それは JST の 19:15 だった。
+ * そのまま `+09:00` を付けると2時間早く出る（2026-11-30 発覚、そのときは手入力で直した）。
+ *
+ * **時差は記事自身から求める。** ACLアウェイの記事は日時を
+ * `2026年12月1日(火)19:15キックオフ(日本時間 21:15)` の形で書く。キックオフの行の
+ * 現地の時刻と日本時間の差が、その記事の時刻を JST に直す量になる。
+ *
+ * 日本時間の併記が無い記事は**ずらさず、行も出さない**（呼び出し側が警告する）。
+ * 現地か日本時間か分からない時刻を出すより、出さないほうを選ぶ。
+ *
+ * 返すのは `{ offsetMinutes, local, jst }` か `{ problem }`。`offsetMinutes` は JST − 現地（分）。
+ */
+const KICKOFF_WORD = /キックオフ|KICK\s*OFF|試合開始/i;
+const KICKOFF_WITH_JST = /(\d{1,2})[:：](\d{2})[^\d（(]{0,12}[（(]\s*日本時間\s*[:：]?\s*(\d{1,2})[:：](\d{2})\s*[）)]/;
+
+function readTimeOffset(lines) {
+  const found = [];
+  lines.forEach((line) => {
+    if (!KICKOFF_WORD.test(line)) return;
+    const m = line.match(KICKOFF_WITH_JST);
+    if (!m) return;
+    const local = Number(m[1]) * 60 + Number(m[2]);
+    const jst = Number(m[3]) * 60 + Number(m[4]);
+    if (Number(m[1]) > 23 || Number(m[2]) > 59 || Number(m[3]) > 23 || Number(m[4]) > 59) return;
+    found.push({ local, jst });
+  });
+  if (!found.length) return { problem: 'キックオフの「日本時間」の併記が無い' };
+
+  const offsets = new Set();
+  const results = found.map(({ local, jst }) => {
+    // 差は -12時間〜+12時間に収める。現地 22:30 → 日本時間 0:30 は +2時間。
+    let offset = ((jst - local) % 1440 + 1440) % 1440;
+    if (offset > 720) offset -= 1440;
+    offsets.add(offset);
+    return { offsetMinutes: offset, local, jst };
+  });
+  if (offsets.size > 1) return { problem: 'キックオフの「日本時間」の併記が行によって食い違う' };
+
+  const result = results[0];
+  // 時差は15分刻み。それ以外は書き間違いか読み違いと見なす。
+  if (result.offsetMinutes % 15 !== 0) return { problem: `時差が15分刻みでない（${result.offsetMinutes}分）` };
+  // 現地と日本で試合の日付が変わる（現地 22:30 → 日本時間 翌0:30）と、記事の時刻をどの日に置くかが
+  // matches.json の match_date（日本時間の日付）からは決まらない。ずらさず出さない。
+  const jstOfKickoff = result.local + result.offsetMinutes;
+  if (jstOfKickoff < 0 || jstOfKickoff >= 1440) return { problem: '現地と日本時間でキックオフの日付が変わる' };
+  return result;
+}
+
+/** `YYYY-MM-DDTHH:MM:00+09:00` に現地の時刻として書かれたものを、JST に直す。 */
+function shiftToJst(startsAt, offsetMinutes) {
+  const m = startsAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+09:00$/);
+  if (!m) return '';
+  const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  const at = new Date(wall + offsetMinutes * 60000);
+  return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`
+    + `T${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}:00+09:00`;
+}
+
+/** 日本時間で書かれる種類。日本のクラブや旅行会社への申込の締切で、現地の時刻ではない。 */
+const JST_ALREADY_KINDS = new Set(['応募の締切']);
+
+/** `HH:MM` を分にする。 */
+function minutesOf(hhmm) {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** 分を `HH:MM` にする。 */
+function hhmmOf(minutes) {
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/**
+ * ACLアウェイの記事から読んだ行を JST に直す。
+ *
+ * 現地の時刻で書かれた行（入場開始・当日券・前売など）だけをずらす。応募の締切はずらさない。
+ * 日本時間の併記が無い・読めないときは、ずらすべき行を出さずに `warnings` に理由を足す。
+ * 記事の日本時間と matches.json の `kickoff_time` が違うときは、記事の時差でずらしたうえで警告だけ出す
+ * （時差は記事の中で閉じているので正しく、matches.json のほうが古い可能性がある）。
+ */
+function toJstForAclAway(items, lines, match, articleId, warnings) {
+  const local = items.filter((item) => !JST_ALREADY_KINDS.has(item.kind));
+  if (!local.length) return items;
+  const offset = readTimeOffset(lines);
+  const where = `記事${articleId}（${match.id}）`;
+  if (offset.problem) {
+    warnings.push(`${where}: ACLアウェイの記事で${offset.problem}ため、現地の時刻らしい${local.length}件を出しません`);
+    return items.filter((item) => JST_ALREADY_KINDS.has(item.kind));
+  }
+  const expected = minutesOf(match.kickoff_time);
+  if (expected !== null && expected !== offset.jst) {
+    warnings.push(`${where}: 記事のキックオフ（日本時間 ${hhmmOf(offset.jst)}）が matches.json の ${match.kickoff_time} と違います。記事の時差でずらしました`);
+  }
+  return items.map((item) => {
+    if (JST_ALREADY_KINDS.has(item.kind)) return item;
+    const startsAt = shiftToJst(item.starts_at, offset.offsetMinutes);
+    return startsAt ? { ...item, starts_at: startsAt } : null;
+  }).filter(Boolean);
+}
+
+/**
  * ACLアウェイのチケット。
  *
  * **当日発売は試合当日**、**前売は行に書かれた日付**です。前売の日付は
@@ -469,6 +574,7 @@ function build(options) {
   );
   const rows = [];
   const seen = new Set();
+  const warnings = [];
   let read = 0;
 
   articles.forEach((article) => {
@@ -495,7 +601,10 @@ function build(options) {
       // **手で入れたアウェイ席があれば、記事から読んだチケットは出さない。**
       // 人がクラブ公式を見て決めたもののほうが確かで、同じ時刻が2件並ぶのも困る。
       const covered = options.manualAwayMatchIds.has(matchId);
-      extract(article, match, lines).forEach((item) => {
+      let items = extract(article, match, lines);
+      // ACLアウェイの記事の時刻は現地の時刻。記事の「日本時間」の併記から JST に直す。
+      if (isAclAway(match)) items = toJstForAclAway(items, lines, match, article.article_id, warnings);
+      items.forEach((item) => {
         if (covered && TICKET_LIKE_KINDS.has(item.kind)) return;
         // 同じ記事・同じ試合・同じ種類・同じ時刻は1つにする。販売場所と受取場所で
         // 同じ時間が2度書かれる例がある。**種類を入れないと別のイベント同士がぶつかる。**
@@ -521,7 +630,7 @@ function build(options) {
   rows.sort((a, b) => (a.starts_at === b.starts_at
     ? (a.event_id < b.event_id ? -1 : 1)
     : (a.starts_at < b.starts_at ? -1 : 1)));
-  return { rows, read };
+  return { rows, read, warnings };
 }
 
 function toCsv(rows, retrievedAt) {
@@ -573,6 +682,10 @@ function main(argv) {
     return 1;
   }
 
+  // 警告は出力を止めない。GitHub Actions では注釈にして、実行の一覧から見えるようにする。
+  const annotate = process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : '警告: ';
+  built.warnings.forEach((message) => { console.warn(`${annotate}${message}`); });
+
   const csv = toCsv(built.rows, retrievedAt);
   const existing = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8') : null;
 
@@ -602,4 +715,6 @@ function main(argv) {
   return 0;
 }
 
-process.exit(main(process.argv.slice(2)));
+if (require.main === module) process.exit(main(process.argv.slice(2)));
+
+module.exports = { readTimeOffset, shiftToJst, toJstForAclAway, bodyLines, build };
