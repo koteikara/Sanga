@@ -4,13 +4,14 @@ Rakuten Travel API を使ったホテル候補データの生成基盤です。
 
 このディレクトリは `Sanga` 本体に同居する生成ツール置き場です。`public/data/` に載せるホテル候補の取得・整形を受け持ちます。API 仕様の確認には別リポジトリ `jleague_hotel_` を使ってきました。
 
-## 現在の状態（2026-12-10確認）
+## 現在の状態（2026-12-11確認）
 
 手順の正は `docs/hotels-operation-flow.md` の「アウェイ遠征ガイド」「ホーム観戦ガイド」の節です。ここには要点だけを書きます。
 
 - `build_match_hotels.py` は楽天トラベルの実API（VacantHotelSearch）から、試合ごとの前泊・当日泊のホテル候補を取る（`--match-id` / `--all-away` / `--all-home`）。`--all-away` は試合日が今日より先の国内アウェイ戦（ACLは除く）、`--all-home` はサンガスタジアムのホーム戦で、検索区域とそばの2軒は `public/data/home-guide.json` から読む。どちらも `matches.json` で `is_visible: false`（非表示）にした試合は取らない（2026-12-10 から）。`--match-id` で明示した非表示の試合は取るが、標準エラーに `注意: {id} は is_visible: false（非表示）です` と出す。非表示にする前に取った公開JSONと索引の項目は自動では消さない（ガイド側が `is_visible` で除く）。
 - 書き出し先は `public/data/hotels/{match_id}.json` と `public/data/hotel-index.json`。表示先はアウェイ遠征ガイド（`public/away.html`）とホーム観戦ガイド（`public/home.html`、英語版・韓国語版）。2026-12-10 時点で索引には33試合分が入っている。
 - 取り直しは `.github/workflows/hotels-sync.yml` が毎週月曜に行う（cron は 10:00 JST。GitHub 側の遅れで、実際の開始は夕方になることが多い）。`build_match_hotels.py --all-away --all-home` → `node tools/generate-away-guide.js` → `npm run fix:asset-versions` → `npm run check:static` の順に動き、`public/` に差分があれば下書きPRを作る。デプロイはしない。
+- 試合日が動いた・未定になった試合で、宿泊日（前泊＝前日、当日泊＝試合日）が日程と合わない宿はガイドに出さない（2026-12-11 から。判定は `public/assets/hotel-nights.js`、生成は `tools/generate-away-guide.js`、ホームは `home-guide.js`）。ファイルは消さず、週次の取得が正しい日付で書き直すとまた出る。試合日も候補日も無い試合は `--all-away` / `--all-home` の対象外で、日付が入った次の週次で載る。詳しくは `docs/hotels-operation-flow.md` の「宿泊日が日程と合わない宿は出さない」。
 - ホテルのリンクは、楽天がアフィリエイトIDつきで返した `hotelInformationUrl` をそのまま使う。ホテルのリンクのクリックは計測していない。
 - 認証情報は環境変数 `RAKUTEN_APP_ID` / `RAKUTEN_AFFILIATE_ID` / `RAKUTEN_ACCESS_KEY`。ワークフローでは GitHub Secrets から渡し、手元では `tools/hotels/.env` に置ける（`rakuten_client.py` が `load_dotenv()` で読む）。API が許可サイトを判定する Origin ヘッダーは既定で `https://sangasanga.stars.ne.jp`、別ドメインなら `RAKUTEN_ORIGIN` で変える。`RAKUTEN_REFERER` は任意。
 

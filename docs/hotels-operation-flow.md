@@ -2,9 +2,10 @@
 
 `Sanga` 本体でホテル JSON を配布するまでの運用メモです。
 
-## 現在の運用（2026-12-10確認）
+## 現在の運用（2026-12-11確認）
 
 - 楽天トラベルAPI（VacantHotelSearch）から、これから行われる国内アウェイ戦（ACLは除く）とサンガスタジアムのホーム戦の、前泊・当日泊のホテル候補を取る（`tools/hotels/build_match_hotels.py --all-away --all-home`）。`matches.json` で `is_visible: false`（非表示）にした試合は取らない（2026-12-10 から。「アウェイ遠征ガイド」の「更新」）。
+- 宿泊日（前泊＝試合日の前日、当日泊＝試合日）がいまの `matches.json` と合わない試合の宿は、ガイドに出さず「準備中」にする（2026-12-11 から。試合日が動いた・未定になった試合。「アウェイ遠征ガイド」の「更新」の「宿泊日が日程と合わない宿は出さない」）。
 - `.github/workflows/hotels-sync.yml` が毎週月曜に取り直す（cron は 10:00 JST。2026-11〜12月の実際の開始は16〜18時台だった）。差分があれば下書きPRを作り、確認してからマージする。デプロイはしない（本番反映は手動デプロイ）。
 - 表示先はアウェイ遠征ガイド（`public/away.html`）とホーム観戦ガイド（`public/home.html`、英語版・韓国語版）。日程ページには出さない。
 - `public/data/hotel-index.json` には33試合分が入っている（`meta.updated_at` 2026-11-30 18:23）。試合ごとのファイルは `public/data/hotels/{match_id}.json`。
@@ -70,7 +71,7 @@ PR #122 時点で挙げた4点のうち、スタジアム座標と検索半径�
 | 楽天トラベル VacantHotelSearch | `public/data/hotels/{match_id}.json` と `hotel-index.json` |
 | `docs/sheets/away-transport.csv`（最寄り駅・アクセス・任意の交通リンク） | `public/data/away-guide.json`（`tools/generate-away-guide.js`） |
 
-- 対象は国内のアウェイ戦（ACL は除く）。宿泊は前泊（試合前日チェックイン）と当日泊（試合の日チェックイン）の2通りで、どちらも2名・1泊。1泊ごとにスタジアムから半径3kmと最寄り駅から半径1kmの2回検索し、それぞれ安い順に6件まで、重なりを除いて最大12件を安い順に並べる（1試合4回のAPI呼び出し、1秒1回）。日程未定の試合は候補日の早いほう。
+- 対象は国内のアウェイ戦（ACL は除く）。宿泊は前泊（試合前日チェックイン）と当日泊（試合の日チェックイン）の2通りで、どちらも2名・1泊。1泊ごとにスタジアムから半径3kmと最寄り駅から半径1kmの2回検索し、それぞれ安い順に6件まで、重なりを除いて最大12件を安い順に並べる（1試合4回のAPI呼び出し、1秒1回）。日程未定の試合は候補日の早いほう。試合日も候補日も無い試合は取らない（`match_day()` が空になり、`--all-away` / `--all-home` の対象から外れる）。
 - 最寄り駅は `stadiums.json` の `station_name` / `station_latitude` / `station_longitude`。座標は「国土数値情報（鉄道データ）」（国土交通省、CC-BY-4.0）を OpenPOI API（https://openpoiapi.com/）で駅名とスタジアム周辺15kmで検索し、いちばん近い同名の駅を採った（2026-10-16確認。出典は `stadiums.json` の `meta.station_source`）。`tools/validate-stadiums.js` が名前の形と、スタジアムから15km以内であることを確かめる。
 - 最寄り駅の周りに宿がほとんど無いスタジアムには「宿泊の拠点駅」`hub_name` / `hub_latitude` / `hub_longitude` / `hub_note`（行き方）を置き、駅周辺の検索をそこで行う（2026-10-16）。選び方は、スタジアムへ乗り換えなしか少ない乗り換えで行けて、OpenPOI API で「ホテル」を半径1kmで検索した件数が多い駅。現在: パナスタ→新大阪、メルスタ→東京（高速バス。スタジアム周辺にも駅周辺にも宿が少ないため、遠征の宿泊地として多い東京駅を採る）、埼スタ→浦和、水戸信ス→水戸、フクアリ→千葉、味スタ→調布、ノエスタ→神戸、ハナサカ→天王寺。ページでは「泊まるなら ○○駅周辺」と出す。
 - スタジアムの欄には、OpenStreetMap の埋め込み地図（`export/embed.html`、キー不要、`loading="lazy"`）と、Googleマップで周辺の「グルメ／ラーメン／居酒屋／カフェ」を検索するボタン（スタジアム周辺と、拠点駅か最寄り駅の周辺）、市の「ご当地グルメ」をGoogle検索するリンクを置く。
@@ -104,6 +105,14 @@ PR #122 時点で挙げた4点のうち、スタジアム座標と検索半径�
   - `--match-id` で明示した試合は、非表示でも今までどおり取る。標準エラーに `注意: {id} は is_visible: false（非表示）です` と出す（止めない）。
   - 非表示にする前に取った `public/data/hotels/{match_id}.json` と `hotel-index.json` の項目は、自動では消さない（この変更の範囲外）。アウェイ遠征ガイドの生成（`tools/generate-away-guide.js`）とホーム観戦ガイド（`public/assets/home-guide.js`）が `is_visible` で除くので、画面には出ない。2026-12-10 時点で、非表示の7試合（sec42〜44、46〜49）は `hotels/` にも索引にも無い。
   - 確認: `tools/hotels/check_skip_hidden.py`（`npm run check:away` から呼ぶ。実APIなし）。作り物の試合で `upcoming_domestic_away()` / `upcoming_home()` と `main(["--all-away", "--all-home"])` に非表示の試合が渡らないこと、`--match-id` の注意、本物の `matches.json` で非表示の試合が選ばれないことを見る。
+
+- **宿泊日が日程と合わない宿は出さない（2026-12-11 から）。** 日程の取り込みは毎晩、ホテルの取得は週1回なので、そのあいだに試合日が動くと、古い日付の宿が「前泊」「当日泊」として出ていた（#482 で後半戦の日程が公式発表に合わせて変わり、sec23・sec24・sec25・sec28 の宿泊日がずれ、sec32・sec33 は試合日も候補日も無い「未定」になった）。
+  - 判定は `public/assets/hotel-nights.js`（`SangaHotelNights.isCurrent`）。試合日は確定日、無ければ候補日の早いほう（`build_match_hotels.py` の `match_day()` と同じ）。前泊のチェックイン日（`checkin_date`）が試合日の前日で、当日泊（`same_day_checkin_date`）が書いてあれば試合日と同じときだけ「合っている」。試合日も候補日も無い試合は、どの宿も合っていない扱い。
+  - アウェイ遠征ガイド: `tools/generate-away-guide.js` が、索引の `checkin_date` と `hotels/{match_id}.json` の `meta` の両方が合う試合だけ `away-guide.json` に `hotels_path` を書く。合わない試合は空にし、ページは「ホテル候補は準備中です」と出す。
+  - ホーム観戦ガイド（英語版・韓国語版も）: `home-guide.js` が、索引の `checkin_date` が合う試合だけホテルを読み、読んだファイルの `meta` も合うときだけ並べる。合わなければ「空室の情報は準備中です」。判定のファイルが読めなかったときも出さない。
+  - 非表示の試合（`is_visible: false`）と同じく、`hotels/{match_id}.json` と索引の項目は消さない。週次の取得が正しい日付で書き直すと、生成（`away-guide.json`）と画面にまた出る。試合日も候補日も無い試合は週次の対象にならないので、日付（確定日か候補日）が入った次の週次の取得で載る。
+  - `node tools/validate-hotels.js` は、ずれている試合を `WARNING` で出す（止めない。日程の取り込みは週次の取得より先に入るため）。
+  - 確認: `tools/check-hotel-nights.mjs`（`npm run check:away` から呼ぶ）。判定そのもの（候補日・未定・月またぎ・当日泊だけのずれ）、本物の `away-guide.json` の `hotels_path` が判定どおりか、ホームの3ページが `hotel-nights.js` を `home-guide.js` より前に読むか。
 
 ### 会場・交通の追加
 

@@ -328,7 +328,7 @@
       "access_note": "柏駅東口から徒歩約20分またはバス約10〜15分",
       "transport_label": "",
       "transport_url": "",
-      "hotels_path": "data/hotels/sec25.json"
+      "hotels_path": ""
     },
     {
       "match_id": "sec27",
@@ -463,7 +463,7 @@
       "access_note": "町田駅からバス",
       "transport_label": "",
       "transport_url": "",
-      "hotels_path": "data/hotels/sec33.json"
+      "hotels_path": ""
     },
     {
       "match_id": "sec34",

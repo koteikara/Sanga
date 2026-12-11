@@ -638,6 +638,17 @@
     box.append(el("p", "h-foot", T("hotel_foot", "料金は取得時点で空室のあったプランの最安（2名1泊・税・サービス料込み）。取得 {0} JST ／ 提供：楽天トラベル", [m.updated_at || ""])));
   }
 
+  function pendingHotels() {
+    return el("p", "h-empty", T("hotel_pending", "空室の情報は準備中です（週1回、自動で取得します）。上の「泊まる」から楽天トラベルの宿の案内を開けます。"));
+  }
+
+  // 宿泊日（前泊＝試合日の前日、当日泊＝試合日）がいまの日程と合う宿だけ出す。試合日が動いた・未定になった試合は、
+  // 週1回の取得で取り直すまで「準備中」にする（判定は assets/hotel-nights.js。読めなかったときも出さない）。
+  function hotelsCurrent(m, meta) {
+    var nights = window.SangaHotelNights;
+    return !!(nights && nights.isCurrent(m, meta));
+  }
+
   function matchBody(m) {
     var body = el("div", "m-body");
     var hh = el("div", "h-head");
@@ -649,11 +660,14 @@
     var box = el("div", "h-box");
     if (m.hotels_path) {
       box.append(el("p", "h-empty", T("loading", "読み込んでいます…")));
-      openHotelReady[m.id] = getJson(m.hotels_path).then(function (d) { renderHotels(box, d); })
+      openHotelReady[m.id] = getJson(m.hotels_path).then(function (d) {
+        if (hotelsCurrent(m, d && d.meta)) renderHotels(box, d);
+        else { box.textContent = ""; box.append(pendingHotels()); }
+      })
         .catch(function () { box.textContent = ""; box.append(el("p", "h-empty", T("hotel_error", "ホテル情報を読み込めませんでした。"))); });
     } else {
       openHotelReady[m.id] = Promise.resolve();
-      box.append(el("p", "h-empty", T("hotel_pending", "空室の情報は準備中です（週1回、自動で取得します）。上の「泊まる」から楽天トラベルの宿の案内を開けます。")));
+      box.append(pendingHotels());
     }
     body.append(box);
     return body;
@@ -732,8 +746,8 @@
 
   function renderMatches(matches, index) {
     var venues = guide.venues || [];
-    var paths = {};
-    (index.matches || []).forEach(function (e) { paths[e.match_id] = e.data_path; });
+    var entries = {};
+    (index.matches || []).forEach(function (e) { entries[e.match_id] = e; });
     var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
     var home = matches.filter(function (m) {
       if (m.home_away !== "H" || venues.indexOf(m.venue) < 0 || m.is_visible === false) return false;
@@ -741,7 +755,8 @@
       return last >= today;
     });
     home.forEach(function (m) {
-      m.hotels_path = paths[m.id] || "";
+      var e = entries[m.id];
+      m.hotels_path = e && hotelsCurrent(m, e) ? e.data_path || "" : "";
       list.append(renderMatch(m));
     });
     // 直近の試合は最初から開く。URL に #試合ID があればその試合も開く

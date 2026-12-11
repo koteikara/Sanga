@@ -279,6 +279,7 @@ checkHtmlReferences("home.html", [
   "assets/away.css",
   "assets/home.css",
   "assets/topbar.css",
+  "assets/hotel-nights.js",
   "assets/home-guide.js",
   "assets/index-nebula.js",
 ]);
@@ -286,6 +287,7 @@ checkHtmlReferences("home-en.html", [
   "assets/away.css",
   "assets/home.css",
   "assets/topbar.css",
+  "assets/hotel-nights.js",
   "assets/home-guide.js",
   "assets/index-nebula.js",
 ]);
@@ -293,6 +295,7 @@ checkHtmlReferences("home-ko.html", [
   "assets/away.css",
   "assets/home.css",
   "assets/topbar.css",
+  "assets/hotel-nights.js",
   "assets/home-guide.js",
   "assets/index-nebula.js",
 ]);
