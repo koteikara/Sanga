@@ -5204,35 +5204,9 @@
     "source": "https://www.sanga-fc.jp/news",
     "csv": "docs/sheets/news.current.csv",
     "checked_at": "2026-12-11",
-    "article_count": 54,
-    "linked_count": 27,
+    "article_count": 53,
+    "linked_count": 24,
     "by_match": [
-      {
-        "match_id": "sec17",
-        "count": 2,
-        "categories": [
-          {
-            "name": "スポンサー",
-            "count": 1
-          },
-          {
-            "name": "チケット",
-            "count": 1
-          }
-        ],
-        "articles": [
-          {
-            "published_on": "2026-11-27",
-            "category": "スポンサー",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22169"
-          },
-          {
-            "published_on": "2026-11-27",
-            "category": "チケット",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22054"
-          }
-        ]
-      },
       {
         "match_id": "sec18",
         "count": 1,
@@ -5356,14 +5330,14 @@
       },
       {
         "match_id": "sec20",
-        "count": 11,
+        "count": 10,
         "categories": [
           {
-            "name": "試合情報",
-            "count": 6
+            "name": "ファンクラブ",
+            "count": 5
           },
           {
-            "name": "ファンクラブ",
+            "name": "試合情報",
             "count": 5
           }
         ],
@@ -5412,11 +5386,6 @@
             "published_on": "2026-12-01",
             "category": "試合情報",
             "source_url": "https://www.sanga-fc.jp/news/detail/22142"
-          },
-          {
-            "published_on": "2026-11-26",
-            "category": "試合情報",
-            "source_url": "https://www.sanga-fc.jp/news/detail/22144"
           },
           {
             "published_on": "2026-11-13",
