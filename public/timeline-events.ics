@@ -10,62 +10,6 @@ X-WR-CALDESC:京都サンガF.C. の試合当日の予定（非公式）。
 REFRESH-INTERVAL;VALUE=DURATION:PT12H
 X-PUBLISHED-TTL:PT12H
 BEGIN:VEVENT
-UID:news-22209-sec19-booth-1000@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:0
-LAST-MODIFIED:20261210T054417Z
-DTSTART:20261213T010000Z
-SUMMARY:千葉戦 グッズ販売開始
-DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
- anga-fc.jp/news/detail/22209\n※非公式のファンツールによる
- 予定です。日程が変わっている場合があります。購入
- ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:news-22208-sec19-booth-1030@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:0
-LAST-MODIFIED:20261210T054417Z
-DTSTART:20261213T013000Z
-SUMMARY:千葉戦 グッズ販売開始
-DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
- anga-fc.jp/news/detail/22208\n※非公式のファンツールによる
- 予定です。日程が変わっている場合があります。購入
- ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:news-22189-sec19-happening-1100@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:0
-LAST-MODIFIED:20261210T054417Z
-DTSTART:20261213T020000Z
-SUMMARY:千葉戦 催しの開始
-DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
- anga-fc.jp/news/detail/22189\n※非公式のファンツールによる
- 予定です。日程が変わっている場合があります。購入
- ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-UID:news-22136-sec19-happening-1130@sanga-timeline.invalid
-DTSTAMP:20261210T054417Z
-SEQUENCE:0
-LAST-MODIFIED:20261202T113202Z
-DTSTART:20261213T023000Z
-SUMMARY:千葉戦 催しの開始
-DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
- anga-fc.jp/news/detail/22136\n※非公式のファンツールによる
- 予定です。日程が変わっている場合があります。購入
- ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
-TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
 UID:news-22190-sec20-entry-2359@sanga-timeline.invalid
 DTSTAMP:20261210T054417Z
 SEQUENCE:0
@@ -105,6 +49,62 @@ DESCRIPTION:第20節 岡山戦（試合日 12/19（土））\nhttps://www.s
  予定です。日程が変わっている場合があります。購入
  ・応募の前に公式サイトで確認してください。
 STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:news-22209-sec19-booth-1000@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:1
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20261213T010000Z
+SUMMARY:千葉戦 グッズ販売開始
+DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
+ anga-fc.jp/news/detail/22209\n※非公式のファンツールによる
+ 予定です。日程が変わっている場合があります。購入
+ ・応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:news-22208-sec19-booth-1030@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:1
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20261213T013000Z
+SUMMARY:千葉戦 グッズ販売開始
+DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
+ anga-fc.jp/news/detail/22208\n※非公式のファンツールによる
+ 予定です。日程が変わっている場合があります。購入
+ ・応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:news-22189-sec19-happening-1100@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:1
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20261213T020000Z
+SUMMARY:千葉戦 催しの開始
+DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
+ anga-fc.jp/news/detail/22189\n※非公式のファンツールによる
+ 予定です。日程が変わっている場合があります。購入
+ ・応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:news-22136-sec19-happening-1130@sanga-timeline.invalid
+DTSTAMP:20261210T054417Z
+SEQUENCE:1
+LAST-MODIFIED:20261210T054417Z
+DTSTART:20261213T023000Z
+SUMMARY:千葉戦 催しの開始
+DESCRIPTION:第19節 千葉戦（試合日 12/13（日））\nhttps://www.s
+ anga-fc.jp/news/detail/22136\n※非公式のファンツールによる
+ 予定です。日程が変わっている場合があります。購入
+ ・応募の前に公式サイトで確認してください。
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
