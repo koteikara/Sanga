@@ -210,13 +210,23 @@ function specOf(event, matches, disclaimer) {
  * **実行時刻を使わない。** 使うと、中身が同じでも作り直すたびにファイルが変わり、
  * `--check` が通らず、意味のない差分がコミットに乗る。イベントの更新時刻のうち
  * いちばん新しいものを使えば、中身が変わったときだけ動く。
+ *
+ * **前回のフィードの DTSTAMP より戻さない（2026-12-14）。** JSONに残る予定だけで決めると、
+ * いちばん新しかった予定が消えた回に時刻が巻き戻る（2026-11-30 の #422 で 11/25 → 11/9）。
+ * 前回の値と比べて大きいほうを使う。書いた結果を読み戻すと同じ値になるので `--check` は通る。
  */
-function stampOf(events, meta) {
+function stampOf(events, meta, previous) {
   let newest = null;
   events.forEach((event) => {
     const at = parseDate(event.calendar_last_modified);
     if (at && (!newest || at > newest)) newest = at;
   });
+  if (previous) {
+    previous.forEach((event) => {
+      const at = fromUtcStamp(event.dtstamp);
+      if (at && (!newest || at > newest)) newest = at;
+    });
+  }
   if (newest) return newest;
   const fallback = parseDate(meta && meta.updated_at);
   return fallback || new Date(0);
@@ -259,6 +269,7 @@ function readPreviousFeed(feedPath) {
       else if (name === 'DTSTART;VALUE=DATE') { event.dtstart = value; event.allDay = true; }
       else if (name === 'DTEND') event.dtend = value;
       else if (name === 'LAST-MODIFIED') event.lastModified = value;
+      else if (name === 'DTSTAMP') event.dtstamp = value;
     }
   });
 
@@ -357,13 +368,21 @@ function tombstonesFor(previous, liveUids, matches, now) {
       description: event.description || '',
       sequence: wasCancelled ? event.sequence : (Number(event.sequence) || 0) + 1,
       // すでに墓標なら、取り消した時刻をそのまま持ち越す。毎回動かすと
-      // 同じ取り消しが更新として何度も届く。
-      lastModified: wasCancelled ? fromUtcStamp(event.lastModified) : now,
+      // 同じ取り消しが更新として何度も届く。新しく墓標にするときも、
+      // 元の更新時刻より戻さない（2026-12-14。#422 で 11/25 → 11/9 に戻った）。
+      lastModified: wasCancelled ? fromUtcStamp(event.lastModified) : laterOf(now, fromUtcStamp(event.lastModified)),
       status: 'CANCELLED',
     });
   });
 
   return { specs, expired };
+}
+
+/** 2つの時刻の新しいほう。片方が無ければもう片方。 */
+function laterOf(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  return b > a ? b : a;
 }
 
 /**
@@ -459,11 +478,10 @@ async function main(argv) {
 
   const all = data.events || [];
   const target = all.filter(isDated).filter(feed.select);
-  const stamp = stampOf(target, data.meta);
-
   // 前回配ったUIDのうち、今回いなくなったものを墓標にする。
   // 今回も載るものは、版を前回より下げない。
   const previous = readPreviousFeed(outputPath);
+  const stamp = stampOf(target, data.meta, previous);
   const live = target.map((event) => specOf(event, matches, DISCLAIMER)).filter(Boolean)
     .map((spec) => keepSequenceUp(spec, previous.get(`${spec.uid}@${UID_DOMAIN}`), { toUtcStamp, toDateStamp }));
   const liveUids = new Set(live.map((spec) => `${spec.uid}@${UID_DOMAIN}`));

@@ -39,6 +39,41 @@
 
 新しい記録はこの下へ追加します。
 
+## 2026-12-14 購読フィードの DTSTAMP を巻き戻さない／日程更新の手順を今の正本に合わせる（下書きPR）
+
+### 変更ファイル
+
+`tools/build-ics-feed.js`、`tools/check-ics-stamp.js`（新規）、`package.json`（`check:ics-feed`）、
+`docs/supporter-timeline-design.md`、`docs/operation-flow.md`、本ファイル。
+
+### 変更内容
+
+- 購読フィードの DTSTAMP を、JSONの予定の更新時刻のいちばん新しいものと、前回のフィードの DTSTAMP の大きいほうにした。
+  新しく墓標にする予定の LAST-MODIFIED も、その予定の元の更新時刻より戻さない（#422 で 11/25 → 11/9 に戻った件。`audits/pr422.md`）。
+- `docs/operation-flow.md` の1〜5を書き直した。正本は `public/data/matches.json`（57件）で、6月のスナップショット
+  `docs/sheets/schedule.initial.csv` から作り直さない。数試合はJSONを直接、まとめて直すときは今のJSONから作ったCSVで
+  スプレッドシートを使い、変えた行だけ戻す。生成物の作り直し（`generate:away`・`generate:timeline`）と `npm run check`。
+  確認項目の「38件」「sec16 が未定」「※1〜※7」を今のデータに合わせた。
+
+### 確認結果
+
+- `tools/check-ics-stamp.js` は、直す前の `build-ics-feed.js` で2件落ちる（DTSTAMP 20300910 → 20300901、墓標の LAST-MODIFIED 同じ）。直した後は通る。
+- `npm run generate:ics-feed` で `public/timeline.ics`・`public/timeline-events.ics` は変わらない（今の main では巻き戻りが起きていないため）。
+- いまの `matches.json` → `export-matches-to-sheet-csv.js` → `generate-matches-from-csv.js` の往復で、違いは全行の `updated_at` と `meta.source` だけ。
+- `npm run check` が成功。
+
+### 未確認項目
+
+購読しているカレンダーアプリでの見え方（中身は変わっていない）。
+
+### 残課題
+
+Q4（`quiz_finished` の送信と偏差値）は、この PR に入れていない。`docs/schedule-audit.md` の「38試合」「sec01〜sec38」の観点も古い。
+
+### 人間が確認すべき点
+
+DTSTAMP を前回の値より戻さない決め方でよいか。手順書の「数試合はJSONを直接直す」が今の運用と合っているか。
+
 ## 2026-12-11 ACLアウェイの記事の時刻を、キックオフの「日本時間」の併記から JST に直す（下書きPR）
 
 ### 変更ファイル
