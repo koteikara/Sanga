@@ -90,6 +90,7 @@ function usage() {
   console.error('  --news-times <csv>        記事から読んだ日時。イベントとして並べる');
   console.error('  --news-times-manual <csv> 上の手直し（drop / edit / add）');
   console.error('  --checked-at <日付> 出典の確認日。省略時はCSVの retrieved_at_jst から取る');
+  console.error('  --checked-on <file> 公式の販売スケジュールを確かめた日（parse-ticket-sales.js --checked-on が書く）。CSVの日付より新しければこちらを使う');
   console.error('  --now <ISO8601>    同期時点（記事から読んだ日時が過ぎたかの判定に使う）。省略時は取り込んだCSVの retrieved_at_jst のうち最も新しいもの');
   console.error('  --check            出力先の既存ファイルと突き合わせ、差分があれば失敗する');
   console.error(`出力先を省略した場合: ${DEFAULT_OUTPUT}`);
@@ -998,8 +999,14 @@ function build(options) {
   // 行ごとには持たない。読めなければ止める（実行時刻にしない）。
   const syncAt = syncTimeOf(options, records);
   // 確認日も実行時刻から作らない。販売CSVに無ければ、同期時点の日付（JST）。
+  // 販売CSVは中身が同じ日には書き換えない（--keep-unchanged）ので、確かめた日は
+  // 別のファイル（--checked-on）に毎晩書く。CSVの日付より新しければそちらを使う。
+  // **同期時点（syncAt）は動かさない。** 過ぎた判定と版の時刻は今までどおりCSVの取得日時から取る。
+  // 確認日はカレンダーに出ない（ICS_FIELDS に無い）ので、毎日動いても版も購読フィードも変わらない。
+  const csvCheckedAt = (records[0].retrieved_at_jst || '').slice(0, 10);
+  const fileCheckedAt = readCheckedOn(options.checkedOnPath);
   const checkedAt = options.checkedAt
-    || (records[0].retrieved_at_jst || '').slice(0, 10)
+    || [csvCheckedAt, fileCheckedAt].filter(Boolean).sort().pop()
     || new Date(syncAt.getTime() + 9 * 3600000).toISOString().slice(0, 10);
 
   const events = [];
@@ -1197,9 +1204,21 @@ function build(options) {
   };
 }
 
+/**
+ * 公式の販売スケジュールを確かめた日を読む（tools/parse-ticket-sales.js --checked-on が書く）。
+ * 指定が無ければ空。指定したのにファイルが無い、形が違う、は止める（黙って古い日付に戻さない）。
+ */
+function readCheckedOn(file) {
+  if (!file) return '';
+  if (!fs.existsSync(file)) throw new Error(`確認日のファイルがありません: ${file}`);
+  const value = fs.readFileSync(file, 'utf8').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(`確認日のファイルは YYYY-MM-DD の1行です: ${file}（${value || '空'}）`);
+  return value;
+}
+
 function main(argv) {
   const positional = [];
-  const options = { matchesPath: DEFAULT_MATCHES, samplesPath: '', awayPath: '', awaySalesPath: '', awaySalesCurrentPath: '', homeSalesPath: '', homeSalesManualPath: '', newsPath: '', newsTimesPath: '', newsTimesManualPath: '', checkedAt: '', now: '', check: false };
+  const options = { matchesPath: DEFAULT_MATCHES, samplesPath: '', awayPath: '', awaySalesPath: '', awaySalesCurrentPath: '', homeSalesPath: '', homeSalesManualPath: '', newsPath: '', newsTimesPath: '', newsTimesManualPath: '', checkedAt: '', checkedOnPath: '', now: '', check: false };
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -1214,6 +1233,7 @@ function main(argv) {
     if (arg === '--news-times') { options.newsTimesPath = argv[i += 1]; continue; }
     if (arg === '--news-times-manual') { options.newsTimesManualPath = argv[i += 1]; continue; }
     if (arg === '--checked-at') { options.checkedAt = argv[i += 1]; continue; }
+    if (arg === '--checked-on') { options.checkedOnPath = argv[i += 1]; continue; }
     if (arg === '--now') { options.now = argv[i += 1]; continue; }
     if (arg === '--check') { options.check = true; continue; }
     if (arg === '-h' || arg === '--help') { usage(); return 0; }

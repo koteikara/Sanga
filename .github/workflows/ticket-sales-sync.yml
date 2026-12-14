@@ -91,7 +91,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          args=(tmp/ticket-schedule.html docs/sheets/ticket-sales.current.csv)
+          # 確認日（docs/sheets/ticket-sales.checked-on.txt）は、解析に成功した日は毎晩進める。
+          # CSVは中身が同じなら書き換えないので、CSVの取得日時だけでは確認日が止まる。
+          args=(tmp/ticket-schedule.html docs/sheets/ticket-sales.current.csv
+                --checked-on docs/sheets/ticket-sales.checked-on.txt)
           if [ "${FORCE_PR:-false}" != "true" ]; then
             args+=(--keep-unchanged)
           fi
@@ -235,12 +238,14 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning::アウェイの取り込みに失敗しました。アウェイ席の情報は更新されていません。"
 
+      # 確認日のファイルも見る。解析に成功した日は毎晩動くので、販売の中身が同じ日も
+      # 確認日を進めるPRが立つ（取り込みPRは常に1本。古いものは下で閉じる）。
       - name: 差分の有無を判定
         id: judge
         run: |
           set -euo pipefail
 
-          if [ -z "$(git status --porcelain docs/sheets/ticket-sales.current.csv docs/sheets/away-tickets.current.csv docs/sheets/away-sales.current.csv docs/sheets/home-tickets.current.csv docs/sheets/home-sales.current.csv docs/sheets/news.current.csv docs/sheets/news-times.current.csv)" ]; then
+          if [ -z "$(git status --porcelain docs/sheets/ticket-sales.current.csv docs/sheets/ticket-sales.checked-on.txt docs/sheets/away-tickets.current.csv docs/sheets/away-sales.current.csv docs/sheets/home-tickets.current.csv docs/sheets/home-sales.current.csv docs/sheets/news.current.csv docs/sheets/news-times.current.csv)" ]; then
             echo "販売スケジュール・アウェイの販売状態・公式の案内に変化はありませんでした。" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -388,7 +393,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
-          git add docs/sheets/ticket-sales.current.csv docs/sheets/away-tickets.current.csv docs/sheets/away-sales.current.csv docs/sheets/home-tickets.current.csv docs/sheets/home-sales.current.csv docs/sheets/news.current.csv docs/sheets/news-times.current.csv public/data/calendar-events.json public/timeline.ics public/timeline-events.ics public/assets/timeline.js public/timeline.html public/timeline-calendar.html
+          git add docs/sheets/ticket-sales.current.csv docs/sheets/ticket-sales.checked-on.txt docs/sheets/away-tickets.current.csv docs/sheets/away-sales.current.csv docs/sheets/home-tickets.current.csv docs/sheets/home-sales.current.csv docs/sheets/news.current.csv docs/sheets/news-times.current.csv public/data/calendar-events.json public/timeline.ics public/timeline-events.ics public/assets/timeline.js public/timeline.html public/timeline-calendar.html
           git commit -m "data: チケット販売スケジュールを取り込む"
           git push -u origin "$branch"
 

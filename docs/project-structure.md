@@ -87,6 +87,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | 選手 | `public/data/players.json` | 44件（マスコット2件を含む。2026-12-06時点） |
 | Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 315人（2026/2027シーズンのチーム44、OB271。全員に国籍と京都での在籍年度（最初と最後）あり。データの基準日 2026-12-06）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
+| 販売スケジュールの確認日 | `docs/sheets/ticket-sales.checked-on.txt` | `YYYY-MM-DD` の1行。公式の販売スケジュールを解析できた日に `ticket-sales-sync.yml` が毎晩書く。公開ページの確認日はこれとCSVの日付の新しいほう（2026-12-14から） |
 | 初期CSV | `docs/sheets/schedule.initial.csv` | 2026-06-22時点の49件スナップショット |
 | 日程個人状態 | LocalStorage | 既存キー・保存形式を維持する |
 | スカッド保存 | LocalStorage | 新`squad`形式を保存し、旧`bench`形式を読み込む |
