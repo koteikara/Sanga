@@ -81,6 +81,12 @@ const CSV_FILES = [
   },
 ];
 
+/**
+ * 公式の販売スケジュールを確かめた日（tools/parse-ticket-sales.js --checked-on が書く）。
+ * 解析に成功した日は毎晩動く。販売の中身が同じでも、確認日を進めるためにPRが立つ。
+ */
+const CHECKED_ON_FILE = 'docs/sheets/ticket-sales.checked-on.txt';
+
 /** 公開ファイル。calendar-events.json の版数が動くと、参照する timeline.js・HTMLも動く。 */
 const PUBLIC_FILES = [
   'public/data/calendar-events.json',
@@ -309,6 +315,10 @@ function build(args) {
     csvChanges.push({ spec, lines: truncate(lines) });
   });
 
+  const checkedOnBefore = (readBase(args, CHECKED_ON_FILE) || '').trim();
+  const checkedOnAfter = (readHead(args, CHECKED_ON_FILE) || '').trim();
+  const checkedOnChanged = checkedOnBefore !== checkedOnAfter;
+
   const publicChanged = PUBLIC_FILES.filter((file) => readBase(args, file) !== readHead(args, file));
   const changed = (file) => csvChanges.some((change) => change.spec.file === file);
   const dataChanged = publicChanged.includes('public/data/calendar-events.json');
@@ -327,6 +337,12 @@ function build(args) {
   push('- チケット販売スケジュールの自動取り込みです（`.github/workflows/ticket-sales-sync.yml`）。手作業の編集は含みません。');
   push('- 内容を確認してからマージしてください。自動ではマージしません。');
   push(`- 変わったデータ: ${csvChanges.map((change) => change.spec.label).join('、') || 'なし'}`);
+  if (checkedOnChanged) {
+    push(`- 公式の販売スケジュールの確認日: ${checkedOnBefore || '（なし）'} → ${checkedOnAfter || '（なし）'}（\`${CHECKED_ON_FILE}\`）`);
+  }
+  if (checkedOnChanged && csvChanges.length === 0) {
+    push('- **確認日だけを進めるPRです。** 販売の中身は変わっていません。公開ページの「販売スケジュールの確認日」と各予定の（…確認）が新しい日付になります。');
+  }
   if (dataChanged) {
     push('- **公開JSONを変更するPRです。** 取り込んだCSVから `public/data/calendar-events.json` を作り直しています。公開ページ（`public/timeline.html`）が読むデータです。');
   } else {
@@ -349,7 +365,7 @@ function build(args) {
   if (failed('away')) push('- **アウェイの取り込みは失敗しました。** このPRのアウェイ関連ファイルは前回の値のままです。実行ログを確認してください。');
   if (paused('news')) push('- **公式の案内の取り込みは一時停止しています。** 公式サイト（sanga-fc.jp）が戻るまで取得しません。案内のCSVは前回の値のままです。');
   else if (failed('news')) push('- **公式の案内の取り込みは失敗しました。** 案内のCSVは前回の値のままです。');
-  push('- 取得日時・確認日・画面表示（受付中・販売中）だけの違いでは更新しません。');
+  push('- 取得日時・確認日・画面表示（受付中・販売中）だけの違いでは、CSVは書き換えません。公式の販売スケジュールの確認日は、解析に成功した日に別のファイルで進めます。');
   push('');
 
   push('## 変更内容', '');

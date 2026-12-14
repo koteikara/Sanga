@@ -82,6 +82,7 @@ function usage() {
   console.error('  --retrieved-at <日時>  取得日時（ISO 8601、+09:00）。既定は実行時刻');
   console.error('  --check                出力先の既存CSVと突き合わせ、差分があれば失敗する');
   console.error('  --keep-unchanged       既存CSVとの違いが取得日時と画面表示だけなら書き換えない');
+  console.error('  --checked-on <file>    解析に成功したら、取得日（JST の YYYY-MM-DD）をこのファイルに書く。CSVを書き換えない日も書く');
   console.error(`出力先を省略した場合: ${DEFAULT_OUTPUT}`);
 }
 
@@ -486,8 +487,24 @@ function nowInJst() {
   return `${jst.toISOString().slice(0, 19)}+09:00`;
 }
 
+/**
+ * 公式の販売スケジュールを確かめた日（JST の日付）を書く。
+ *
+ * 1行に YYYY-MM-DD だけ。tools/generate-calendar-events.js の --checked-on が読み、
+ * 公開ページの「販売スケジュールの確認日」と各予定の（…確認）になる。
+ * 前の値より古い日付では書き換えない（手で古い日付を渡して取り直したときに巻き戻さない）。
+ */
+function writeCheckedOn(file, retrievedAt) {
+  const date = String(retrievedAt || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`取得日時から日付を読めません: ${retrievedAt}`);
+  const previous = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(previous) && previous >= date) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${date}\n`);
+}
+
 function main(argv) {
-  const options = { htmlPath: null, outputPath: null, retrievedAt: null, check: false, keepUnchanged: false };
+  const options = { htmlPath: null, outputPath: null, retrievedAt: null, check: false, keepUnchanged: false, checkedOnPath: null };
   const positional = [];
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -496,6 +513,7 @@ function main(argv) {
     if (arg === '--check') { options.check = true; continue; }
     if (arg === '--keep-unchanged') { options.keepUnchanged = true; continue; }
     if (arg === '--retrieved-at') { options.retrievedAt = argv[i += 1]; continue; }
+    if (arg === '--checked-on') { options.checkedOnPath = path.resolve(argv[i += 1] || ''); continue; }
     if (arg.startsWith('--')) { console.error(`不明なオプション: ${arg}`); usage(); return 1; }
     positional.push(arg);
   }
@@ -538,6 +556,11 @@ function main(argv) {
   }
 
   const existing = fs.existsSync(options.outputPath) ? fs.readFileSync(options.outputPath, 'utf8') : null;
+
+  // 確認日はCSVとは別のファイルに持つ。CSVは中身が同じなら書き換えない（--keep-unchanged）ので、
+  // CSVの取得日時だけでは「公式で確かめた日」が中身の変わった日で止まってしまう（2026-12-14）。
+  // 解析に成功したときだけ書く。取得や解析に失敗した日・一時停止中は、ここまで来ない。
+  if (options.checkedOnPath) writeCheckedOn(options.checkedOnPath, options.retrievedAt);
 
   if (options.keepUnchanged && existing !== null && comparableRows(existing) === comparableRows(csv)) {
     console.log(`変化なし: ${path.relative(repoRoot, options.outputPath)} は書き換えていません`);
