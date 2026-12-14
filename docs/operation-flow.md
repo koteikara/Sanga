@@ -4,10 +4,18 @@
 
 日程データ更新の標準手順です。番号順に実施します。
 
+> [!IMPORTANT]
+> **正本は `public/data/matches.json`（57件。うち `is_visible: false` の7件は画面に出さない）です。**
+> `docs/sheets/schedule.initial.csv` は2026年6月22日時点の49件スナップショットで、現在値ではありません。
+> このCSVから `public/data/matches.json` を作り直すと、6月以降の変更と8件の行が消えます。
+> 2026-12-14 に、1〜5の手順をこの前提に合わせて書き直しました。
+
 | 知りたいこと | 節 |
 | --- | --- |
 | 手順の全体像 | 全体の流れ |
-| CSVからJSONを生成する | 4. CSVからmatches.jsonを生成する |
+| 直し方（JSONを直す／スプレッドシートを使う） | 2. 直し方を選ぶ |
+| スプレッドシートでまとめて直す | 3. スプレッドシートで直す |
+| 生成物を作り直す | 4. 生成物を作り直す |
 | 生成結果を検証する | 5. 生成JSONを検証する |
 | 本番へ反映する | 8. スターレンタルサーバーへ本番デプロイする |
 | うまくいかないとき | 10. トラブル時の確認ポイント |
@@ -17,20 +25,19 @@
 
 この手順は、京都サンガF.C.年間スケジュールページの日程更新、キックオフ時刻追加、会場確定、チケットURL追加、放送配信情報追加、戦績更新などを、安全に本番反映するための標準手順です。
 
-Googleスプレッドシートの `試合` シートを更新したあと、CSV出力、JSON生成、検証、PR作成、GitHub Pages確認、スターレンタルサーバーへの本番デプロイ、本番URL確認までを毎回同じ流れで実施します。
+公式の発表を確かめて `public/data/matches.json` を直したあと、生成物の作り直し、検証、PR作成、GitHub Pages確認、スターレンタルサーバーへの本番デプロイ、本番URL確認までを毎回同じ流れで実施します。
 
-このPRでは本番デプロイは行いません。実際の本番反映は、GitHub Pagesで確認し、PRをマージしたあとに手動デプロイワークフローで行います。
+本番デプロイはPRと分けます。GitHub Pagesで確認し、PRをマージしたあとに手動デプロイワークフローで行います。
 
 ## 全体の流れ
 
 ```text
-Googleスプレッドシート
-→ CSVダウンロード
-→ docs/sheets/schedule.initial.csv へ反映
-→ generate-matches-from-csv.js
-→ public/data/matches.json
-→ validate-generated-matches.js
-→ validate-matches.js
+公式の発表を確かめる
+→ public/data/matches.json を直す
+   （まとめて直すときだけ: matches.json → tmp/ のCSV → スプレッドシート → tmp/ のCSV → tmp/ のJSON → 変えた行だけ matches.json へ）
+→ 生成物を作り直す（ガイド・タイムライン・購読フィード・版数・sitemap）
+→ docs/schedule-audit.md に記録
+→ npm run check
 → PR作成
 → GitHub Pages確認
 → スターレンタルサーバーへ手動デプロイ
@@ -39,24 +46,24 @@ Googleスプレッドシート
 
 標準的な作業順は次のとおりです。
 
-1. Googleスプレッドシートの `試合` シートを更新します。
-2. `試合` シートだけをCSVでダウンロードします。
-3. CSV内容を `docs/sheets/schedule.initial.csv` に反映します。
-4. CSVから `public/data/matches.json` を生成します。
-5. 生成JSONと公開用JSONを検証します。
+1. 公式の発表（京都サンガF.C.公式サイト、Jリーグ公式など）を確かめます。
+2. `public/data/matches.json` を直します。数試合ならJSONを直接、まとめて直すならスプレッドシートを使います（2・3）。
+3. 生成物を作り直します（4）。
+4. `docs/schedule-audit.md` の記録欄に、変えた試合・項目・出典を残します。
+5. `npm run check` を通します（5）。
 6. 差分を確認してPRを作成します。
 7. PRマージ後、GitHub Pagesで表示を確認します。
 8. GitHub Actionsからスターレンタルサーバーへ手動デプロイします。
 9. 本番URLで表示とキャッシュ状態を確認します。
 
-## 1. Googleスプレッドシートを更新する
+## 1. 直すときのルール
 
-Googleスプレッドシートでは、年間スケジュールページ用の `試合` シートを更新します。列定義と入力ルールの詳細は `docs/sheets/schedule-columns.md` と `docs/sheets/schedule-template.md` を参照してください。
+JSONを直すときも、スプレッドシートで直すときも同じです。列（項目）の定義は `docs/data-schema.md`、
+スプレッドシートの列は `docs/sheets/schedule-columns.md` と `docs/sheets/schedule-template.md` を参照してください。
 
-更新時は、次のルールを守ります。
-
-* IDは `sec01`〜`sec38` を維持します。
-* 表示順は1〜38を維持します。
+* 既存の `id`（`sec01`〜`sec49`、`acl-md1`〜`acl-md8`）を変えません。LocalStorageの保存状態と紐づきます。
+* 行を消しません。取りやめた試合は `is_visible: false` にします（11の「勝ち上がり枠が無くなったとき」）。
+* 配列は日付順に並べます（日付が決まって順番が変わったら、配列の位置も動かします）。
 * 開催日と候補日は同時入力しません。
 * 開催日は `YYYY-MM-DD` 形式にします。
 * 候補日は複数ある場合 `|` 区切りにします。
@@ -67,90 +74,70 @@ Googleスプレッドシートでは、年間スケジュールページ用の `
 * 個人メモ、参戦予定、視聴予定、気になる試合などはLocalStorage側で扱うため、スプレッドシートには入れません。
 * チケット販売開始日時やイベント申込締切などは、年間スケジュールページの試合シートには詰め込まず、将来のニュース連動カレンダー側または別データで扱います。
 
-## 2. 試合シートをCSVでダウンロードする
+## 2. 直し方を選ぶ
 
-Googleスプレッドシートで `試合` シートを開いた状態で、次の操作を行います。
+**数試合の変更は `public/data/matches.json` を直接直します。** 2026年12月の更新（#472 の天皇杯敗退、#474 のルヴァン杯の行の復元、
+#482 の後半戦日程）はすべてこの形です。変えた行の `source_url` と `source_checked_at` も更新します。
 
-```text
-ファイル
-→ ダウンロード
-→ カンマ区切り形式（.csv）
-```
+**多くの試合をまとめて見直すときだけ、スプレッドシートを使います（3）。**
 
-CSV出力時の注意点は次のとおりです。
+どちらの場合も、`docs/sheets/schedule.initial.csv` から `public/data/matches.json` を作り直しません。
 
-* **現在開いているシートだけがCSV出力されます。** 必ず `試合` シートを開いた状態でダウンロードします。
-* フィルタで一部行だけが表示されていないか確認します。
-* ヘッダー行と38件の試合行が含まれているか確認します。
-* `注記`、`設定`、`確認` シートはCSV出力対象ではありません。
+## 3. スプレッドシートで直す
 
-## 3. リポジトリへCSV内容を反映する
-
-ダウンロードしたCSVの内容を、リポジトリ側の `docs/sheets/schedule.initial.csv` に反映します。
-
-反映時の注意点は次のとおりです。
-
-* ヘッダー行は31列のまま維持します。
-* 文字コードはUTF-8にします。
-* `tmp/` 配下は一時ファイル置き場であり、コミットしません。
-* スプレッドシートからダウンロードした元CSVをそのままコミットするのではなく、必要に応じて `docs/sheets/schedule.initial.csv` として管理します。
-* 反映後は、意図しない列削除、列順変更、文字化け、改行崩れがないか確認します。
-
-## 4. CSVからmatches.jsonを生成する
-
-`docs/sheets/schedule.initial.csv` から公開用JSONを生成します。
+スプレッドシートには、**いまの `public/data/matches.json` から作ったCSV**を取り込みます。
+古いスプレッドシートや `docs/sheets/schedule.initial.csv` を使い回しません（6月時点の内容に戻ります）。
 
 ```bash
-node tools/generate-matches-from-csv.js docs/sheets/schedule.initial.csv public/data/matches.json
+# いまのJSONからスプレッドシート用のCSVを作る（tmp/ はコミットしない）
+node tools/export-matches-to-sheet-csv.js public/data/matches.json tmp/schedule-from-current-json.csv
 ```
 
-生成時の注意点は次のとおりです。
-
-* `public/data/matches.json` を更新する前に、差分が想定内か確認します。
-* `id` はLocalStorageの保存状態と紐づくため変更しません。
-* `sec01`〜`sec38` を維持します。
-* `メモ` 列を公開JSONへ出しません。
-* `match_status`、`is_visible` などの拡張項目は追加されていてよいです。
-* 画面側が参照する主要項目を欠落させません。
-  * `id`
-  * `round`
-  * `home_away`
-  * `home_away_label`
-  * `opponent`
-  * `opponent_code`
-  * `venue`
-  * `match_date`
-  * `date_candidates`
-  * `status`
-  * `note`
-
-## 5. 生成JSONを検証する
-
-生成した `public/data/matches.json` を検証します。
+1. `tmp/schedule-from-current-json.csv` をスプレッドシートの `試合` シートに取り込みます（手順は `docs/sheets/schedule-template.md` の8）。
+2. `試合` シートを直します。
+3. `試合` シートを開いた状態で「ファイル」→「ダウンロード」→「カンマ区切り形式（.csv）」を選び、`tmp/` に保存します。
+   **開いているシートだけがCSVになります。** フィルタで隠れた行が無いか、ヘッダー行と57件の試合行があるかを確かめます。
+4. CSVからJSONを `tmp/` に作り、検証します。
 
 ```bash
-node tools/validate-generated-matches.js public/data/matches.json --expected-count 57
-node tools/validate-matches.js
+node tools/generate-matches-from-csv.js tmp/schedule.csv tmp/matches.generated.json
+node tools/validate-generated-matches.js tmp/matches.generated.json --expected-count 57 --strict
 ```
 
-スクリプトの構文確認も行います。
+5. `tmp/matches.generated.json` といまの `public/data/matches.json` を見比べ、**変えた試合の行だけ**を `public/data/matches.json` に移します。
+   生成すると、全試合の `updated_at` が実行時刻に、`meta.source` がCSVのパスに変わります（2026-12-14 に、いまのJSONから
+   CSVを作って戻すと、違いはこの2つだけになることを確かめた）。ファイルごと置き換えると、意味のない差分が57行に乗ります。
+
+`メモ` 列は運用者向けの非公開メモで、公開JSONには出ません。`docs/sheets/schedule.initial.csv` は
+書き換えません（スナップショットとして残す）。
+
+## 4. 生成物を作り直す
+
+`public/data/matches.json` から作る生成物があります。直したら、まとめて作り直します。
 
 ```bash
-node --check tools/generate-matches-from-csv.js
-node --check tools/validate-generated-matches.js
-node --check tools/export-matches-to-sheet-csv.js
+npm run generate:away       # アウェイ遠征ガイド（public/data/away-guide.json）
+npm run generate:timeline   # タイムライン・購読フィード・版数（?v=）・sitemap
 ```
 
-検証時は、次の観点も確認します。
+`npm run generate:timeline` は `experiments/supporter-timeline/calendar-events.sample.json` も作り直します
+（`public/data/matches.json` から作る生成物なので一緒に変わります）。版数（`?v=`）は手で上げません（12の「キャッシュ対策」）。
 
-* 38件あること。
-* ID重複がないこと。
-* `sec01`〜`sec38` が維持されていること。
-* 日付形式が `YYYY-MM-DD` であること。
-* 開催日と候補日が同時入力されていないこと。
-* 候補日が複数ある場合、`date_candidates` が配列として出力されていること。
+## 5. 検証する
+
+```bash
+npm run check
+```
+
+`check:data` の中で `tools/validate-matches.js` と `tools/validate-generated-matches.js --expected-count 57 --strict` が動きます。
+生成物を作り直し忘れると、`--check` の付いた検査（ガイド、タイムライン、購読フィード、版数、sitemap）が落ちます。
+
+検証のほかに、次の点も目で確かめます。
+
+* `id` が変わっていないこと、行が消えていないこと。
+* 開催日（`match_date`）と候補日（`date_candidates`）が同時に入っていないこと。
+* 未定・候補日の試合が `status: tentative` のままであること。
 * `メモ` 列の内容が公開JSONに出ていないこと。
-* `sec16` など未定扱いの試合が意図どおり表示できるデータになっていること。
 
 ## 6. GitHubへPRを作成する
 
@@ -158,8 +145,9 @@ node --check tools/export-matches-to-sheet-csv.js
 
 PR作成前に確認することは次のとおりです。
 
-* `docs/sheets/schedule.initial.csv` の差分がスプレッドシート更新内容と一致していること。
-* `public/data/matches.json` の差分がCSV生成結果として妥当であること。
+* `public/data/matches.json` の差分が、変えた試合の行だけであること（スプレッドシートを使ったときは `updated_at` が全行で動いていないこと）。
+* `docs/sheets/schedule.initial.csv` に差分がないこと。
+* `docs/schedule-audit.md` に変更の記録があること。
 * HTML/CSS/JavaScriptを変更していない場合は、それらのファイルに差分がないこと。
 * GitHub Actionsワークフローや認証情報関連ファイルに不要な差分がないこと。
 * `.env`、秘密鍵、サービスアカウントJSON、APIキー、Secretsの実値が含まれていないこと。
@@ -175,10 +163,10 @@ PRをマージして `main` ブランチへ反映すると、GitHub Pages確認�
 
 ```text
 □ ページが正常に読み込まれる
-□ 38件表示される
+□ 50件表示される（57件のうち is_visible: false の7件は出ない）
 □ 2026 / 2027 の見出しが出る
-□ sec16 が未定として表示される
-□ ※1〜※7 の注記表示が崩れていない
+□ 日付が未定・候補日の試合が、未定・候補日として表示される
+□ 注記（※）の番号と凡例が合っていて、表示が崩れていない
 □ カードをタップして赤色枠・水色枠が切り替わる
 □ リロード後も枠線状態が残る
 □ 保存内容削除ボタンでLocalStorage状態を削除できる
@@ -216,10 +204,10 @@ GitHub
 
 ```text
 □ ページが正常に読み込まれる
-□ 38件表示される
+□ 50件表示される（57件のうち is_visible: false の7件は出ない）
 □ 2026 / 2027 の見出しが出る
-□ sec16 が未定として表示される
-□ ※1〜※7 の注記表示が崩れていない
+□ 日付が未定・候補日の試合が、未定・候補日として表示される
+□ 注記（※）の番号と凡例が合っていて、表示が崩れていない
 □ カードをタップして赤色枠・水色枠が切り替わる
 □ リロード後も枠線状態が残る
 □ 保存内容削除ボタンでLocalStorage状態を削除できる
