@@ -170,8 +170,8 @@
       "review_average": 4.43,
       "review_count": 1155,
       "nearest_station": "南柏",
-      "stay_charge_total": 13200,
-      "stay_plan_name": "【Simple stay】食事無しお泊まりのみ◆テレビでYouTube◆大浴場＆サウナ◆駅徒歩1分",
+      "stay_charge_total": 12800,
+      "stay_plan_name": "０と５の付く日に販売！　カップルにもおススメ気軽に泊まれる●素泊まり／大浴場・サウナあり",
       "stay_meal": "食事なし",
       "area": "stadium",
       "distance_km_from_station": 2.3
@@ -376,8 +376,8 @@
       "review_average": 4.43,
       "review_count": 1155,
       "nearest_station": "南柏",
-      "stay_charge_total": 14200,
-      "stay_plan_name": "【Simple stay】食事無しお泊まりのみ◆テレビでYouTube◆大浴場＆サウナ◆駅徒歩1分",
+      "stay_charge_total": 13800,
+      "stay_plan_name": "０と５の付く日に販売！　カップルにもおススメ気軽に泊まれる●素泊まり／大浴場・サウナあり",
       "stay_meal": "食事なし",
       "area": "stadium",
       "distance_km_from_station": 2.3
@@ -508,7 +508,7 @@
     "same_day_checkin_date": "2027-02-24",
     "same_day_checkout_date": "2027-02-25",
     "station_name": "柏駅",
-    "updated_at": "2026-12-14 19:59",
+    "updated_at": "2026-12-15 00:10",
     "source": "Rakuten Travel API",
     "search_conditions": {
       "adult_num": 2,
