@@ -693,7 +693,9 @@ function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
  * （docs/supporter-timeline-design.md の「イベント・配布・物販の取り込み」）。
  *
  * **題も持たない。** 公式の記事タイトルは保存も転載もしないため、CSVにも入っていない。
- * 画面に出せるのは公開日・カテゴリ・リンクの3つで、中身はリンク先で読んでもらう。
+ * 画面に出せるのは公開日・カテゴリ・種類・リンクで、中身はリンク先で読んでもらう。
+ * 種類（`kind`）は取り込みのときに題を手掛かりに振り分けた、こちらの言葉のラベル
+ * （`tools/news-kinds.js` の語彙）。振り分けられなかった記事は持たない。
  */
 function buildNews(csvPath, matches, checkedAt) {
   const records = readCsvRecords(csvPath);
@@ -710,6 +712,9 @@ function buildNews(csvPath, matches, checkedAt) {
       byMatch.get(id).push({
         published_on: record.published_on,
         category: record.category,
+        // こちらの言葉で付けた種類（tools/news-kinds.js）。画面ではカテゴリの代わりにこれを出す。
+        // 題から振り分けた結果で、題そのものではない。振り分けられなかった記事には付けない。
+        ...(record.kind ? { kind: record.kind } : {}),
         source_url: record.source_url,
       });
     });

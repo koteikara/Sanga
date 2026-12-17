@@ -15,7 +15,7 @@
  */(function () {
   "use strict";
 
-  var EVENTS_URL = "data/calendar-events.json?v=5569ebc0";
+  var EVENTS_URL = "data/calendar-events.json?v=1e78caab";
   var MATCHES_URL = "data/matches.json?v=b9ea32c6";
   var STORAGE_KEY = "sanga-timeline-personal-events-v1";
   var PROFILE_KEY = "sanga-timeline-profile-v1";
@@ -521,7 +521,8 @@
    * **日時を持たない。** 出せるのは「何件あるか」「どのカテゴリか」「どこにあるか」だけで、
    * 記事の中の時刻は扱わない（docs/supporter-timeline-design.md の
    * 「イベント・配布・物販の取り込み」）。**題も持たない。** 公式の記事タイトルは
-   * 保存も転載もしないため、公開JSONに入っていない。
+   * 保存も転載もしないため、公開JSONに入っていない。代わりに、取り込みのときに題を手掛かりに
+   * 振り分けたこちらの言葉のラベル（kind）を持つことがある（tools/news-kinds.js）。
    */
   function newsFor(event) {
     if (!state.news || !Array.isArray(state.news.by_match)) return null;
@@ -583,9 +584,12 @@
       link.href = article.source_url;
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = article.category;
-      // 題を持たないので、読み上げだけでは何のリンクか分からない。日付と種類を補う。
-      link.setAttribute("aria-label", article.published_on + "の" + article.category + "の案内を公式サイトで開く");
+      // 題は持たないので、取り込みのときに付けたこちらの言葉のラベル（kind）で何の記事かを示す。
+      // 付いていない記事は公式のカテゴリ（「試合情報」など）のまま。
+      var label = article.kind || article.category;
+      link.textContent = label;
+      // 読み上げでは日付とカテゴリも補う。ラベルだけだと公式のどの欄の記事か分からない。
+      link.setAttribute("aria-label", article.published_on + "の" + (article.kind ? article.kind + "（" + article.category + "）" : article.category) + "の案内を公式サイトで開く");
       item.appendChild(link);
       list.appendChild(item);
     });

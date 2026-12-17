@@ -36,9 +36,24 @@ const ARTICLE_KINDS = [
   [/先行|一般発売|チケット/, 'チケットの販売'],
   [/発売|販売|受注|商品|取り扱い|取扱/, 'グッズの発売'],
   [/イベント|ブース|広場|体験|ステージ|開催/, '場内の催し'],
+  // ここから下は**画面のラベルにだけ使う種類**（2026-12-18に足した）。
+  // 上のどれにも当たらなかった記事にしか届かないので、上の振り分けは1件も変わらない。
+  // EXTRACTABLE_KINDS に入れないので、本文から日時を読みに行く記事も増えない。
+  // 「パーク・アンド・ライド」を交通・駐車に入れないのはそのため。交通・駐車は締切を読む種類で、
+  // 臨時駐車場の利用時間を申込の締切と読み違えうる。
+  [/パーク[・･\s]*(?:アンド|&|＆)[・･\s]*ライド/, 'パーク＆ライド'],
+  [/募金|寄付|チャリティ/, '募金・寄付'],
+  [/ファンクラブ|SANGA CREW|クルー/, 'ファンクラブ会員向け'],
+  [/プロジェクト|活動|サステナ|環境/, '地域の取り組み'],
 ];
 
-/** 出しうる種類の全部。検証で閉じていることを確かめる。 */
+/**
+ * 出しうる種類の全部。検証で閉じていることを確かめる。
+ *
+ * **画面のラベルにもこの語をそのまま使う**（公式の案内の一覧。`public/assets/timeline.js`）。
+ * 公式の題は持たないので、何の記事かを伝えられるのはこの語だけ。
+ * 当たらなかった記事は、公式のカテゴリ（「試合情報」など）のまま出す。
+ */
 const KINDS = new Set(ARTICLE_KINDS.map(([, kind]) => kind));
 
 /**
@@ -131,6 +146,21 @@ const HAPPENING_LABEL_NAMES = [
   '配布時間', '抽選券配布時間', '設置時間',
 ];
 const HAPPENING_LABELS = new RegExp(`^(?:${HAPPENING_LABEL_NAMES.join('|')})$`);
+/**
+ * 日付と時刻を一緒に書くラベル。**試合当日の日付が書かれているときだけ**催しの開始として読む。
+ *
+ * 記事22221（サンガチャフェスタ、2026-12-19 岡山戦）は見出し `日時` の下に
+ * `12月19日(土) 10:00 ～ 16:00 (予定)` と書いていた。`日時` は上の HAPPENING_LABEL_NAMES に
+ * 入れていない（広すぎる）ため、時刻が1つも出ていなかった（2026-12-18 発覚）。
+ *
+ * 広すぎるのは、申込期間・受付期間・別の日の催しにも `日時` が付くから。そこで
+ * **行に書かれた月日がすべて試合日と同じ**ときだけ読む（`parse-news-times.js` の `datedHappeningFrom()`）。
+ * 月日の無い行、別の日が混じる行は読まない。
+ */
+const DATED_HAPPENING_LABEL_NAMES = ['日時', '開催日時', '実施日時'];
+const DATED_HAPPENING_LABELS = new RegExp(`^(?:${DATED_HAPPENING_LABEL_NAMES.join('|')})$`);
+const DATED_HAPPENING_LABEL_INLINE = new RegExp(`^(?:${DATED_HAPPENING_LABEL_NAMES.join('|')})\\s*(?=\\d{1,2}[月/／])`);
+
 /** 同じ行の形。ラベルの直後に空白（0文字以上）と `HH:MM` が来るときだけ当たる。 */
 const HAPPENING_LABEL_INLINE = new RegExp(`^(?:${HAPPENING_LABEL_NAMES.join('|')})\\s*(?=\\d{1,2}[:：]\\d{2})`);
 
@@ -209,6 +239,8 @@ module.exports = {
   HAPPENING_KINDS,
   HAPPENING_LABELS,
   HAPPENING_LABEL_INLINE,
+  DATED_HAPPENING_LABELS,
+  DATED_HAPPENING_LABEL_INLINE,
   TICKET_PLACES,
   placeOfTicket,
   KINDS,

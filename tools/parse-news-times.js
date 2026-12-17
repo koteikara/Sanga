@@ -39,6 +39,8 @@ const {
   EXTRACTABLE_KINDS, DEADLINE_KINDS, HAPPENING_KINDS, HAPPENING_LABELS, HAPPENING_LABEL_INLINE,
   ACL_AWAY_TICKET_KINDS, GATE_LABELS, KIND_SLUGS,
   labelOfTimetableItem, placeOfTicket,
+  DATED_HAPPENING_LABELS,
+  DATED_HAPPENING_LABEL_INLINE,
 } = require('./news-kinds.js');
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -359,16 +361,44 @@ function happeningFrom(value, match) {
   };
 }
 
+/**
+ * `日時` のように日付と時刻を一緒に書くラベルの値を読む（ラベルは `DATED_HAPPENING_LABELS`）。
+ *
+ * **行に書かれた月日が1つ以上あり、そのすべてが試合日と同じで、最初の月日の直後に時刻が
+ * 続くとき**だけ、`happeningFrom()` と同じ規則で読む。`12月19日(土) 10:00 ～ 16:00 (予定)` は読む。
+ * `12月1日(月)10:00～12月10日(水)23:59`（申込期間）や、月日の無い `10:00～` は読まない。
+ * 年が書かれていれば、それも試合の年と同じであることを求める。
+ */
+const DATE_MENTION = /(?:(\d{4})(?:年|[\/／]))?(\d{1,2})[\/／月](\d{1,2})日?/g;
+
+function datedHappeningFrom(value, match) {
+  if (!value) return null;
+  const [year, month, day] = String(match.match_date).split('-').map(Number);
+  const dates = [...value.matchAll(DATE_MENTION)];
+  if (!dates.length) return null;
+  const allOnMatchDay = dates.every((d) => (
+    Number(d[2]) === month && Number(d[3]) === day && (!d[1] || Number(d[1]) === year)
+  ));
+  if (!allOnMatchDay) return null;
+  const first = datedTimes(value)[0];
+  if (!first || first.month !== month || first.day !== day) return null;
+  return happeningFrom(value, match);
+}
+
 function readHappening(lines, match) {
   const found = [];
   lines.forEach((line, index) => {
     let item = null;
     if (HAPPENING_LABELS.test(line)) {
       item = happeningFrom(lines[index + 1], match);
+    } else if (DATED_HAPPENING_LABELS.test(line)) {
+      item = datedHappeningFrom(lines[index + 1], match);
     } else {
       // 同じ行の形。ラベルより右を、次の行のときと同じ規則（DENY・枠と範囲）で読む。
       const head = line.match(HAPPENING_LABEL_INLINE);
+      const datedHead = head ? null : line.match(DATED_HAPPENING_LABEL_INLINE);
       if (head) item = happeningFrom(line.slice(head[0].length), match);
+      else if (datedHead) item = datedHappeningFrom(line.slice(datedHead[0].length), match);
     }
     if (item) found.push(item);
   });
