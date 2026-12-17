@@ -43,18 +43,88 @@ const ARTICLE_KINDS = [
   // 臨時駐車場の利用時間を申込の締切と読み違えうる。
   [/パーク[・･\s]*(?:アンド|&|＆)[・･\s]*ライド/, 'パーク＆ライド'],
   [/募金|寄付|チャリティ/, '募金・寄付'],
-  [/ファンクラブ|SANGA CREW|クルー/, 'ファンクラブ会員向け'],
   [/プロジェクト|活動|サステナ|環境/, '地域の取り組み'],
 ];
 
 /**
  * 出しうる種類の全部。検証で閉じていることを確かめる。
  *
- * **画面のラベルにもこの語をそのまま使う**（公式の案内の一覧。`public/assets/timeline.js`）。
- * 公式の題は持たないので、何の記事かを伝えられるのはこの語だけ。
+ * 画面のラベル（下の `labelOfArticle()`）の土台になる。
  * 当たらなかった記事は、公式のカテゴリ（「試合情報」など）のまま出す。
  */
 const KINDS = new Set(ARTICLE_KINDS.map(([, kind]) => kind));
+
+/**
+ * グッズの「ライン」。公式の題の `【F.C.ライン】` `【LAB.ライン】` から読む（2026-12-18）。
+ *
+ * クラブの公式グッズ（F.C.ライン）と SANGA LIFE LAB. のグッズ（LAB.ライン）は売り場も客層も
+ * 違うので、画面ではどちらかを添える。呼び名は中川さんの言葉に合わせた
+ * （「クラブ公式ライン」。LAB.ラインは中川さんが SANGA CORE ラインとも呼ぶ）。
+ * 題に印が無いグッズ記事は、どちらとも決めずに `グッズの発売` のまま出す。
+ */
+const GOODS_LINES = [
+  [/F\.?\s*C\.?\s*ライン/i, 'クラブ公式ライン'],
+  [/LAB\.?\s*ライン|SANGA\s*LIFE\s*LAB/i, 'LAB.ライン'],
+];
+
+/**
+ * ファンクラブ会員向けの記事の手掛かり。公式のカテゴリが「ファンクラブ」の記事にも付ける。
+ * **広めに取っている**（中川さんの希望、2026-12-18）。チケット記事の「会員先行」にも当たる。
+ */
+const MEMBER_HINT = /ファンクラブ|SANGA\s*CREW|クルー|会員/i;
+const MEMBER_QUALIFIER = 'ファンクラブ会員向け';
+const GOODS_HEAD = 'グッズ';
+
+/** 画面のラベルの頭に来うる語。種類の全部と、ラインを添えるときの `グッズ`、会員向けだけの記事。 */
+const LABEL_HEADS = new Set([...KINDS, GOODS_HEAD, MEMBER_QUALIFIER]);
+/** 括弧に添えうる語。 */
+const LABEL_QUALIFIERS = new Set([...GOODS_LINES.map(([, line]) => line), MEMBER_QUALIFIER]);
+
+/**
+ * 公式の案内の一覧に出す、こちらの言葉のラベル。決められなければ空文字。
+ *
+ * 形は `頭` か `頭（添え、添え）`。頭は記事の種類、添えはグッズのラインと会員向け。
+ *
+ *     グッズの発売 ＋ 【F.C.ライン】       → グッズ（クラブ公式ライン）
+ *     場内の催し ＋ カテゴリ「グッズ」＋ 【LAB.ライン】 → 場内の催し（LAB.ライン）
+ *     応募・抽選 ＋ カテゴリ「ファンクラブ」 → 応募・抽選（ファンクラブ会員向け）
+ *     種類なし ＋ 「SANGA CREW」            → ファンクラブ会員向け
+ *
+ * **種類（kind）とは別に持つ。** kind は本文から日時を読むかどうかを決めているので
+ * （`EXTRACTABLE_KINDS`）、画面の都合で変えると読む記事が変わってしまう。
+ */
+function labelOfArticle(title, category, kind) {
+  const full = String(title || '');
+  // 題の頭の `【M/D(曜)◯◯戦】` には相手クラブ名が入るので、会員の手掛かりからは外す。
+  // ラインの印は頭の【】に入ることがあるので、ラインは題全体から読む。
+  const body = full.replace(/^【[^】]*戦】/, '');
+  let head = kind || '';
+  const qualifiers = [];
+  // ラインはグッズの記事にだけ添える。グッズの発売なら頭を `グッズ` に縮め、
+  // 公式のカテゴリが「グッズ」の催し（記事22221のガチャの催しなど）は種類のまま添える。
+  if (kind === 'グッズの発売' || category === 'グッズ') {
+    const found = GOODS_LINES.find(([pattern]) => pattern.test(full));
+    if (found) {
+      if (kind === 'グッズの発売' || !head) head = GOODS_HEAD;
+      qualifiers.push(found[1]);
+    }
+  }
+  if (category === 'ファンクラブ' || MEMBER_HINT.test(body)) {
+    if (head) qualifiers.push(MEMBER_QUALIFIER);
+    else head = MEMBER_QUALIFIER;
+  }
+  if (!head) return '';
+  return qualifiers.length ? `${head}（${qualifiers.join('、')}）` : head;
+}
+
+/** ラベルが上の形と語彙に収まっているか。検証で使う。 */
+function isKnownLabel(label) {
+  const m = String(label).match(/^([^（）]+)(?:（([^（）]+)）)?$/);
+  if (!m || !LABEL_HEADS.has(m[1])) return false;
+  if (m[2] === undefined) return true;
+  const parts = m[2].split('、');
+  return parts.every((part) => LABEL_QUALIFIERS.has(part)) && new Set(parts).size === parts.length;
+}
 
 /**
  * 日時を読みに行く種類。**形が揺れないものだけに絞っている。**
@@ -248,5 +318,7 @@ module.exports = {
   TIMETABLE_ITEMS,
   TIMETABLE_LABELS,
   kindOfTitle,
+  labelOfArticle,
+  isKnownLabel,
   labelOfTimetableItem,
 };

@@ -712,9 +712,10 @@ function buildNews(csvPath, matches, checkedAt) {
       byMatch.get(id).push({
         published_on: record.published_on,
         category: record.category,
-        // こちらの言葉で付けた種類（tools/news-kinds.js）。画面ではカテゴリの代わりにこれを出す。
-        // 題から振り分けた結果で、題そのものではない。振り分けられなかった記事には付けない。
-        ...(record.kind ? { kind: record.kind } : {}),
+        // こちらの言葉で付けたラベル（tools/news-kinds.js の labelOfArticle()）。
+        // 画面ではカテゴリの代わりにこれを出す。題から振り分けた結果で、題そのものではない。
+        // label 列の無い古いCSVでは種類をそのまま使う。どちらも無い記事には付けない。
+        ...((record.label || record.kind) ? { label: record.label || record.kind } : {}),
         source_url: record.source_url,
       });
     });

@@ -5164,60 +5164,61 @@
           {
             "published_on": "2026-12-12",
             "category": "チケット",
-            "kind": "当日券",
+            "label": "当日券",
             "source_url": "https://www.sanga-fc.jp/news/detail/22096"
           },
           {
             "published_on": "2026-12-11",
             "category": "試合情報",
-            "kind": "交通・駐車",
+            "label": "交通・駐車",
             "source_url": "https://www.sanga-fc.jp/news/detail/22205"
           },
           {
             "published_on": "2026-12-10",
             "category": "ホームタウン活動",
+            "label": "地域の取り組み",
             "source_url": "https://www.sanga-fc.jp/news/detail/22213"
           },
           {
             "published_on": "2026-12-10",
             "category": "グッズ",
-            "kind": "グッズの発売",
+            "label": "グッズ（LAB.ライン）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22209"
           },
           {
             "published_on": "2026-12-10",
             "category": "グッズ",
-            "kind": "グッズの発売",
+            "label": "グッズ（クラブ公式ライン）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22208"
           },
           {
             "published_on": "2026-12-09",
             "category": "試合情報",
-            "kind": "場内の催し",
+            "label": "場内の催し",
             "source_url": "https://www.sanga-fc.jp/news/detail/22204"
           },
           {
             "published_on": "2026-12-09",
             "category": "試合情報",
-            "kind": "場内の催し",
+            "label": "場内の催し",
             "source_url": "https://www.sanga-fc.jp/news/detail/22189"
           },
           {
             "published_on": "2026-12-09",
             "category": "試合情報",
-            "kind": "場内の催し",
+            "label": "場内の催し",
             "source_url": "https://www.sanga-fc.jp/news/detail/22176"
           },
           {
             "published_on": "2026-12-09",
             "category": "試合情報",
-            "kind": "場内の催し",
+            "label": "場内の催し",
             "source_url": "https://www.sanga-fc.jp/news/detail/22111"
           },
           {
             "published_on": "2026-12-08",
             "category": "グッズ",
-            "kind": "チケットの販売",
+            "label": "チケットの販売",
             "source_url": "https://www.sanga-fc.jp/news/detail/22198"
           },
           {
@@ -5228,19 +5229,19 @@
           {
             "published_on": "2026-12-02",
             "category": "ファンクラブ",
-            "kind": "応募・抽選",
+            "label": "応募・抽選（ファンクラブ会員向け）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22167"
           },
           {
             "published_on": "2026-11-26",
             "category": "試合情報",
-            "kind": "チケットの販売",
+            "label": "チケットの販売",
             "source_url": "https://www.sanga-fc.jp/news/detail/22100"
           },
           {
             "published_on": "2026-11-13",
             "category": "試合情報",
-            "kind": "応募・抽選",
+            "label": "応募・抽選",
             "source_url": "https://www.sanga-fc.jp/news/detail/22107"
           }
         ]
@@ -5266,93 +5267,97 @@
           {
             "published_on": "2026-12-16",
             "category": "グッズ",
-            "kind": "場内の催し",
+            "label": "場内の催し（クラブ公式ライン）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22221"
           },
           {
             "published_on": "2026-12-16",
             "category": "グッズ",
-            "kind": "グッズの発売",
+            "label": "グッズ（LAB.ライン）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22220"
           },
           {
             "published_on": "2026-12-16",
             "category": "グッズ",
-            "kind": "グッズの発売",
+            "label": "グッズ（クラブ公式ライン）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22219"
           },
           {
             "published_on": "2026-12-16",
             "category": "試合情報",
+            "label": "募金・寄付",
             "source_url": "https://www.sanga-fc.jp/news/detail/21447"
           },
           {
             "published_on": "2026-12-14",
             "category": "試合情報",
+            "label": "ファンクラブ会員向け",
             "source_url": "https://www.sanga-fc.jp/news/detail/22215"
           },
           {
             "published_on": "2026-12-11",
             "category": "試合情報",
-            "kind": "交通・駐車",
+            "label": "交通・駐車",
             "source_url": "https://www.sanga-fc.jp/news/detail/22210"
           },
           {
             "published_on": "2026-12-10",
             "category": "試合情報",
+            "label": "パーク＆ライド",
             "source_url": "https://www.sanga-fc.jp/news/detail/22214"
           },
           {
             "published_on": "2026-12-09",
             "category": "試合情報",
-            "kind": "場内の催し",
+            "label": "場内の催し",
             "source_url": "https://www.sanga-fc.jp/news/detail/22111"
           },
           {
             "published_on": "2026-12-08",
             "category": "ファンクラブ",
+            "label": "ファンクラブ会員向け",
             "source_url": "https://www.sanga-fc.jp/news/detail/22193"
           },
           {
             "published_on": "2026-12-08",
             "category": "ファンクラブ",
-            "kind": "応募・抽選",
+            "label": "応募・抽選（ファンクラブ会員向け）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22192"
           },
           {
             "published_on": "2026-12-08",
             "category": "ファンクラブ",
-            "kind": "応募・抽選",
+            "label": "応募・抽選（ファンクラブ会員向け）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22191"
           },
           {
             "published_on": "2026-12-08",
             "category": "ファンクラブ",
-            "kind": "応募・抽選",
+            "label": "応募・抽選（ファンクラブ会員向け）",
             "source_url": "https://www.sanga-fc.jp/news/detail/22190"
           },
           {
             "published_on": "2026-12-01",
             "category": "試合情報",
-            "kind": "場内の催し",
+            "label": "場内の催し",
             "source_url": "https://www.sanga-fc.jp/news/detail/22142"
           },
           {
             "published_on": "2026-11-26",
             "category": "試合情報",
-            "kind": "冠デー",
+            "label": "冠デー",
             "source_url": "https://www.sanga-fc.jp/news/detail/22144"
           },
           {
             "published_on": "2026-11-26",
             "category": "試合情報",
-            "kind": "チケットの販売",
+            "label": "チケットの販売",
             "source_url": "https://www.sanga-fc.jp/news/detail/22100"
           },
           {
             "published_on": "2026-11-13",
             "category": "試合情報",
-            "kind": "応募・抽選",
+            "label": "応募・抽選",
             "source_url": "https://www.sanga-fc.jp/news/detail/22107"
           }
         ]
