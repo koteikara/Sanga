@@ -59,12 +59,13 @@ const KINDS = new Set(ARTICLE_KINDS.map(([, kind]) => kind));
  *
  * クラブの公式グッズ（F.C.ライン）と SANGA LIFE LAB. のグッズ（LAB.ライン）は売り場も客層も
  * 違うので、画面ではどちらかを添える。呼び名は中川さんの言葉に合わせた
- * （「クラブ公式ライン」。LAB.ラインは中川さんが SANGA CORE ラインとも呼ぶ）。
+ * （「クラブ公式」「LAB.」。「ライン」の語は無くても通じるので付けない。
+ * LAB.ラインは中川さんが SANGA CORE ラインとも呼ぶ）。
  * 題に印が無いグッズ記事は、どちらとも決めずに `グッズの発売` のまま出す。
  */
 const GOODS_LINES = [
-  [/F\.?\s*C\.?\s*ライン/i, 'クラブ公式ライン'],
-  [/LAB\.?\s*ライン|SANGA\s*LIFE\s*LAB/i, 'LAB.ライン'],
+  [/F\.?\s*C\.?\s*ライン/i, 'クラブ公式'],
+  [/LAB\.?\s*ライン|SANGA\s*LIFE\s*LAB/i, 'LAB.'],
 ];
 
 /**
@@ -85,8 +86,9 @@ const LABEL_QUALIFIERS = new Set([...GOODS_LINES.map(([, line]) => line), MEMBER
  *
  * 形は `頭` か `頭（添え、添え）`。頭は記事の種類、添えはグッズのラインと会員向け。
  *
- *     グッズの発売 ＋ 【F.C.ライン】       → グッズ（クラブ公式ライン）
- *     場内の催し ＋ カテゴリ「グッズ」＋ 【LAB.ライン】 → 場内の催し（LAB.ライン）
+ *     グッズの発売 ＋ 【F.C.ライン】       → グッズ（クラブ公式）
+ *     グッズの発売 ＋ 【LAB.ライン】       → グッズ（LAB.）
+ *     場内の催し ＋ 【F.C.ライン】         → 場内の催し（催しにはラインを添えない）
  *     応募・抽選 ＋ カテゴリ「ファンクラブ」 → 応募・抽選（ファンクラブ会員向け）
  *     種類なし ＋ 「SANGA CREW」            → ファンクラブ会員向け
  *
@@ -100,14 +102,11 @@ function labelOfArticle(title, category, kind) {
   const body = full.replace(/^【[^】]*戦】/, '');
   let head = kind || '';
   const qualifiers = [];
-  // ラインはグッズの記事にだけ添える。グッズの発売なら頭を `グッズ` に縮め、
-  // 公式のカテゴリが「グッズ」の催し（記事22221のガチャの催しなど）は種類のまま添える。
-  if (kind === 'グッズの発売' || category === 'グッズ') {
+  // ラインはグッズの発売にだけ添え、頭を `グッズ` に縮める。公式のグッズ欄にある催し
+  // （記事22221のガチャの催しなど）には添えない。中身は催しで、ラインの名前は要らない（中川さん、2026-12-18）。
+  if (kind === 'グッズの発売') {
     const found = GOODS_LINES.find(([pattern]) => pattern.test(full));
-    if (found) {
-      if (kind === 'グッズの発売' || !head) head = GOODS_HEAD;
-      qualifiers.push(found[1]);
-    }
+    if (found) { head = GOODS_HEAD; qualifiers.push(found[1]); }
   }
   if (category === 'ファンクラブ' || MEMBER_HINT.test(body)) {
     if (head) qualifiers.push(MEMBER_QUALIFIER);
