@@ -52,6 +52,20 @@ STATUS:CONFIRMED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
+UID:news-22221-sec20-happening-1000@sanga-timeline.invalid
+DTSTAMP:20261216T213209Z
+SEQUENCE:0
+LAST-MODIFIED:20261216T213209Z
+DTSTART:20261219T010000Z
+SUMMARY:岡山戦 ガチャの催しの開始
+DESCRIPTION:第20節 岡山戦（試合日 12/19（土））\nhttps://www.s
+ anga-fc.jp/news/detail/22221\n※非公式のファンツールによる
+ 予定です。日程が変わっている場合があります。購入
+ ・応募の前に公式サイトで確認してください。
+STATUS:CONFIRMED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
 UID:news-22209-sec19-booth-1000@sanga-timeline.invalid
 DTSTAMP:20261216T213209Z
 SEQUENCE:1

@@ -36,10 +36,94 @@ const ARTICLE_KINDS = [
   [/先行|一般発売|チケット/, 'チケットの販売'],
   [/発売|販売|受注|商品|取り扱い|取扱/, 'グッズの発売'],
   [/イベント|ブース|広場|体験|ステージ|開催/, '場内の催し'],
+  // ここから下は**画面のラベルにだけ使う種類**（2026-12-18に足した）。
+  // 上のどれにも当たらなかった記事にしか届かないので、上の振り分けは1件も変わらない。
+  // EXTRACTABLE_KINDS に入れないので、本文から日時を読みに行く記事も増えない。
+  // 「パーク・アンド・ライド」を交通・駐車に入れないのはそのため。交通・駐車は締切を読む種類で、
+  // 臨時駐車場の利用時間を申込の締切と読み違えうる。
+  [/パーク[・･\s]*(?:アンド|&|＆)[・･\s]*ライド/, 'パーク＆ライド'],
+  [/募金|寄付|チャリティ/, '募金・寄付'],
+  [/プロジェクト|活動|サステナ|環境/, '地域の取り組み'],
 ];
 
-/** 出しうる種類の全部。検証で閉じていることを確かめる。 */
+/**
+ * 出しうる種類の全部。検証で閉じていることを確かめる。
+ *
+ * 画面のラベル（下の `labelOfArticle()`）の土台になる。
+ * 当たらなかった記事は、公式のカテゴリ（「試合情報」など）のまま出す。
+ */
 const KINDS = new Set(ARTICLE_KINDS.map(([, kind]) => kind));
+
+/**
+ * グッズの「ライン」。公式の題の `【F.C.ライン】` `【LAB.ライン】` から読む（2026-12-18）。
+ *
+ * クラブの公式グッズ（F.C.ライン）と SANGA LIFE LAB. のグッズ（LAB.ライン）は売り場も客層も
+ * 違うので、画面ではどちらかを添える。呼び名は中川さんの言葉に合わせた
+ * （「クラブ公式」「LAB.」。「ライン」の語は無くても通じるので付けない。
+ * LAB.ラインは中川さんが SANGA CORE ラインとも呼ぶ）。
+ * 題に印が無いグッズ記事は、どちらとも決めずに `グッズの発売` のまま出す。
+ */
+const GOODS_LINES = [
+  [/F\.?\s*C\.?\s*ライン/i, 'クラブ公式'],
+  [/LAB\.?\s*ライン|SANGA\s*LIFE\s*LAB/i, 'LAB.'],
+];
+
+/**
+ * ファンクラブ会員向けの記事の手掛かり。公式のカテゴリが「ファンクラブ」の記事にも付ける。
+ * **広めに取っている**（中川さんの希望、2026-12-18）。チケット記事の「会員先行」にも当たる。
+ */
+const MEMBER_HINT = /ファンクラブ|SANGA\s*CREW|クルー|会員/i;
+const MEMBER_QUALIFIER = 'ファンクラブ会員向け';
+const GOODS_HEAD = 'グッズ';
+
+/** 画面のラベルの頭に来うる語。種類の全部と、ラインを添えるときの `グッズ`、会員向けだけの記事。 */
+const LABEL_HEADS = new Set([...KINDS, GOODS_HEAD, MEMBER_QUALIFIER]);
+/** 括弧に添えうる語。 */
+const LABEL_QUALIFIERS = new Set([...GOODS_LINES.map(([, line]) => line), MEMBER_QUALIFIER]);
+
+/**
+ * 公式の案内の一覧に出す、こちらの言葉のラベル。決められなければ空文字。
+ *
+ * 形は `頭` か `頭（添え、添え）`。頭は記事の種類、添えはグッズのラインと会員向け。
+ *
+ *     グッズの発売 ＋ 【F.C.ライン】       → グッズ（クラブ公式）
+ *     グッズの発売 ＋ 【LAB.ライン】       → グッズ（LAB.）
+ *     場内の催し ＋ 【F.C.ライン】         → 場内の催し（催しにはラインを添えない）
+ *     応募・抽選 ＋ カテゴリ「ファンクラブ」 → 応募・抽選（ファンクラブ会員向け）
+ *     種類なし ＋ 「SANGA CREW」            → ファンクラブ会員向け
+ *
+ * **種類（kind）とは別に持つ。** kind は本文から日時を読むかどうかを決めているので
+ * （`EXTRACTABLE_KINDS`）、画面の都合で変えると読む記事が変わってしまう。
+ */
+function labelOfArticle(title, category, kind) {
+  const full = String(title || '');
+  // 題の頭の `【M/D(曜)◯◯戦】` には相手クラブ名が入るので、会員の手掛かりからは外す。
+  // ラインの印は頭の【】に入ることがあるので、ラインは題全体から読む。
+  const body = full.replace(/^【[^】]*戦】/, '');
+  let head = kind || '';
+  const qualifiers = [];
+  // ラインはグッズの発売にだけ添え、頭を `グッズ` に縮める。公式のグッズ欄にある催し
+  // （記事22221のガチャの催しなど）には添えない。中身は催しで、ラインの名前は要らない（中川さん、2026-12-18）。
+  if (kind === 'グッズの発売') {
+    const found = GOODS_LINES.find(([pattern]) => pattern.test(full));
+    if (found) { head = GOODS_HEAD; qualifiers.push(found[1]); }
+  }
+  if (category === 'ファンクラブ' || MEMBER_HINT.test(body)) {
+    if (head) qualifiers.push(MEMBER_QUALIFIER);
+    else head = MEMBER_QUALIFIER;
+  }
+  if (!head) return '';
+  return qualifiers.length ? `${head}（${qualifiers.join('、')}）` : head;
+}
+
+/** ラベルが上の形と語彙に収まっているか。検証で使う。 */
+function isKnownLabel(label) {
+  const m = String(label).match(/^([^（）]+)(?:（([^（）]+)）)?$/);
+  if (!m || !LABEL_HEADS.has(m[1])) return false;
+  if (m[2] === undefined) return true;
+  const parts = m[2].split('、');
+  return parts.every((part) => LABEL_QUALIFIERS.has(part)) && new Set(parts).size === parts.length;
+}
 
 /**
  * 日時を読みに行く種類。**形が揺れないものだけに絞っている。**
@@ -131,6 +215,21 @@ const HAPPENING_LABEL_NAMES = [
   '配布時間', '抽選券配布時間', '設置時間',
 ];
 const HAPPENING_LABELS = new RegExp(`^(?:${HAPPENING_LABEL_NAMES.join('|')})$`);
+/**
+ * 日付と時刻を一緒に書くラベル。**試合当日の日付が書かれているときだけ**催しの開始として読む。
+ *
+ * 記事22221（サンガチャフェスタ、2026-12-19 岡山戦）は見出し `日時` の下に
+ * `12月19日(土) 10:00 ～ 16:00 (予定)` と書いていた。`日時` は上の HAPPENING_LABEL_NAMES に
+ * 入れていない（広すぎる）ため、時刻が1つも出ていなかった（2026-12-18 発覚）。
+ *
+ * 広すぎるのは、申込期間・受付期間・別の日の催しにも `日時` が付くから。そこで
+ * **行に書かれた月日がすべて試合日と同じ**ときだけ読む（`parse-news-times.js` の `datedHappeningFrom()`）。
+ * 月日の無い行、別の日が混じる行は読まない。
+ */
+const DATED_HAPPENING_LABEL_NAMES = ['日時', '開催日時', '実施日時'];
+const DATED_HAPPENING_LABELS = new RegExp(`^(?:${DATED_HAPPENING_LABEL_NAMES.join('|')})$`);
+const DATED_HAPPENING_LABEL_INLINE = new RegExp(`^(?:${DATED_HAPPENING_LABEL_NAMES.join('|')})\\s*(?=\\d{1,2}[月/／])`);
+
 /** 同じ行の形。ラベルの直後に空白（0文字以上）と `HH:MM` が来るときだけ当たる。 */
 const HAPPENING_LABEL_INLINE = new RegExp(`^(?:${HAPPENING_LABEL_NAMES.join('|')})\\s*(?=\\d{1,2}[:：]\\d{2})`);
 
@@ -209,6 +308,8 @@ module.exports = {
   HAPPENING_KINDS,
   HAPPENING_LABELS,
   HAPPENING_LABEL_INLINE,
+  DATED_HAPPENING_LABELS,
+  DATED_HAPPENING_LABEL_INLINE,
   TICKET_PLACES,
   placeOfTicket,
   KINDS,
@@ -216,5 +317,7 @@ module.exports = {
   TIMETABLE_ITEMS,
   TIMETABLE_LABELS,
   kindOfTitle,
+  labelOfArticle,
+  isKnownLabel,
   labelOfTimetableItem,
 };

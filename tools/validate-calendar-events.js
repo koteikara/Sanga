@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isKnownLabel } = require('./news-kinds.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const DEFAULT_MATCHES = path.join(repoRoot, 'public', 'data', 'matches.json');
@@ -316,6 +317,9 @@ function checkNewsTimes(events) {
  * 公式の記事タイトルは保存も転載もしない（「利用規約から決めたこと」）。
  * うっかり足したときに、検証で止める。
  */
+/** 案内1件が持ってよい項目。題（title）や日時（starts_at）はここに無い。 */
+const NEWS_ARTICLE_KEYS = new Set(['published_on', 'category', 'label', 'source_url']);
+
 function checkNews(news, allMatchIds) {
   if (news === undefined || news === null) return;
   if (typeof news !== 'object' || Array.isArray(news)) {
@@ -365,6 +369,15 @@ function checkNews(news, allMatchIds) {
       }
       if (!isNonEmptyString(article.category)) addError(where, 'category がありません');
       if (!isNonEmptyString(article.source_url)) addError(where, 'source_url がありません');
+      // ラベルはそのまま画面に出る。**決めた語彙と形だけ**を認める。題やその一部が
+      // ここに紛れ込むと、そのまま画面に出てしまう。
+      if (article.label !== undefined && !isKnownLabel(article.label)) {
+        addError(where, `label は tools/news-kinds.js の語彙と形だけです: ${article.label}`);
+      }
+      const extraKeys = Object.keys(article).filter((key) => !NEWS_ARTICLE_KEYS.has(key));
+      if (extraKeys.length) {
+        addError(where, `知らない項目があります: ${extraKeys.join(', ')}（持つのは公開日・カテゴリ・ラベル・リンクだけ）`);
+      }
       if (article.title !== undefined) {
         addError(where, '題（title）は持ちません。公式の記事タイトルは保存も転載もしません');
       }

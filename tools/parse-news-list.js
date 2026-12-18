@@ -30,14 +30,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { kindOfTitle } = require('./news-kinds.js');
+const { kindOfTitle, labelOfArticle } = require('./news-kinds.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const DEFAULT_INPUT_DIR = path.join(repoRoot, 'tmp', 'news-list');
 const DEFAULT_OUTPUT = path.join(repoRoot, 'docs', 'sheets', 'news.current.csv');
 const DEFAULT_MATCHES = path.join(repoRoot, 'public', 'data', 'matches.json');
 
-const HEADER = 'article_id,published_on,category,kind,match_ids,source_url,retrieved_at_jst';
+const HEADER = 'article_id,published_on,category,kind,label,match_ids,source_url,retrieved_at_jst';
 
 /**
  * 記事1件ぶんの `<a>`。ピックアップ側（サムネイルあり）と一覧側の両方に当たる。
@@ -134,13 +134,17 @@ function parse(files, matches) {
       const category = decode(item[4]).trim();
       const title = decode(item[5]).replace(/\s+/g, ' ').trim();
       if (!category) { skipped.push(`${id}: カテゴリが空`); continue; }
+      const kind = kindOfTitle(title) || '';
       byId.set(id, {
         article_id: id,
         published_on: `${item[1]}-${pad(item[2])}-${pad(item[3])}`,
         category,
         // 題そのものは残さない。こちらの語彙に振り分けた結果だけを持つ。
         // 振り分けられなければ空にし、画面では公式のカテゴリをそのまま出す。
-        kind: kindOfTitle(title) || '',
+        kind,
+        // 画面に出すラベル。種類にグッズのラインと会員向けを添えたもの（news-kinds.js）。
+        // 種類と別に持つのは、種類が本文から日時を読むかどうかを決めているため。
+        label: labelOfArticle(title, category, kind),
         match_ids: matchIdsFromTitle(title, matches),
         source_url: url,
       });
@@ -161,7 +165,7 @@ function toCsv(rows, retrievedAt) {
     // カテゴリは公式の分類語で、カンマを含む例は実測で無い。含んだら取り込まない。
     if (row.category.includes(',')) return;
     lines.push([
-      row.article_id, row.published_on, row.category, row.kind,
+      row.article_id, row.published_on, row.category, row.kind, row.label,
       row.match_ids.join(' '), row.source_url, retrievedAt,
     ].join(','));
   });
