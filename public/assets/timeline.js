@@ -15,7 +15,7 @@
  */(function () {
   "use strict";
 
-  var EVENTS_URL = "data/calendar-events.json?v=ba743373";
+  var EVENTS_URL = "data/calendar-events.json?v=29b92aad";
   var MATCHES_URL = "data/matches.json?v=b9ea32c6";
   var STORAGE_KEY = "sanga-timeline-personal-events-v1";
   var PROFILE_KEY = "sanga-timeline-profile-v1";

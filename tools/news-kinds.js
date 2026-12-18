@@ -116,6 +116,18 @@ function labelOfArticle(title, category, kind) {
   return qualifiers.length ? `${head}（${qualifiers.join('、')}）` : head;
 }
 
+/**
+ * ラベルの括弧の中（添え）を配列で返す。添えが無ければ空。
+ *
+ * 記事から読んだ予定の題に添えるために使う（`generate-calendar-events.js`）。
+ * 同じ時刻に「グッズ販売開始」が2件並んでも、`（クラブ公式）` `（LAB.）` で見分けられる。
+ */
+function qualifiersOfLabel(label) {
+  const m = String(label || '').match(/^[^（）]+（([^（）]+)）$/);
+  if (!m) return [];
+  return m[1].split('、').filter((part) => LABEL_QUALIFIERS.has(part));
+}
+
 /** ラベルが上の形と語彙に収まっているか。検証で使う。 */
 function isKnownLabel(label) {
   const m = String(label).match(/^([^（）]+)(?:（([^（）]+)）)?$/);
@@ -319,5 +331,6 @@ module.exports = {
   kindOfTitle,
   labelOfArticle,
   isKnownLabel,
+  qualifiersOfLabel,
   labelOfTimetableItem,
 };

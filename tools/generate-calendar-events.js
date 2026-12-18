@@ -12,6 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { qualifiersOfLabel } = require('./news-kinds.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const DEFAULT_MATCHES = path.join(repoRoot, 'public', 'data', 'matches.json');
@@ -577,6 +578,42 @@ function manualAddProblem(record, matchIndex) {
   return '';
 }
 
+/**
+ * 予定の題に、元の記事のラベルの添え（グッズのライン、ファンクラブ会員向け）を足す。
+ *
+ * 岡山戦（2026-12-19）では 10:00 の「グッズ販売開始」が2件並び、どちらがどの売り場か
+ * 分からなかった（記事22219はクラブ公式、22220はLAB.）。公式の案内の一覧と同じ添えを
+ * 括弧で足して見分ける。題の言葉は決めた語彙だけで、記事の題は使わない。
+ *
+ *     グッズ販売開始 ＋ 記事のラベル「グッズ（LAB.）」 → グッズ販売開始（LAB.）
+ *     当日券の発売（窓口） ＋ 「…（ファンクラブ会員向け）」 → 当日券の発売（窓口、ファンクラブ会員向け）
+ *
+ * 記事のラベルが無い・添えが無いときは、今までどおりの題。
+ */
+function withArticleQualifiers(label, articleLabel) {
+  const qualifiers = qualifiersOfLabel(articleLabel).filter((part) => !label.includes(part));
+  if (!qualifiers.length) return label;
+  const joined = qualifiers.join('、');
+  return label.endsWith('）') ? `${label.slice(0, -1)}、${joined}）` : `${label}（${joined}）`;
+}
+
+/** 記事のURLから記事IDを取る。手で足した行は article_id を持たないため。 */
+function articleIdOf(record) {
+  if (record.article_id) return record.article_id;
+  const m = String(record.source_url || '').match(/\/news\/detail\/(\d+)/);
+  return m ? m[1] : '';
+}
+
+/** ニュース一覧のCSVから、記事ID → 画面のラベル。label 列の無い古いCSVでは空。 */
+function readArticleLabels(csvPath) {
+  const labels = new Map();
+  if (!csvPath) return labels;
+  readCsvRecords(csvPath, { allowEmpty: true }).forEach((record) => {
+    if (record.article_id && record.label) labels.set(record.article_id, record.label);
+  });
+  return labels;
+}
+
 function newsTimeEvent({ id, startsAt, shape, kind, label, match, matchId, sourceUrl, checkedAt, edited }) {
   return {
     id,
@@ -603,7 +640,7 @@ function newsTimeEvent({ id, startsAt, shape, kind, label, match, matchId, sourc
   };
 }
 
-function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
+function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt, articleLabels = new Map()) {
   const manual = new Map();
   const problems = [];
   // 手の行の間違い。current の読み違いと違い、人が直すまで生成を止める。
@@ -638,7 +675,10 @@ function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
     // add も current に行があれば edit と同じ（手のほうが勝つ）。
     const override = manual.get(record.event_id);
     if (override && override.action === 'drop') return;
-    const label = (override && override.label) || record.label;
+    const label = withArticleQualifiers(
+      (override && override.label) || record.label,
+      articleLabels.get(articleIdOf(record)),
+    );
     const startsAt = (override && override.starts_at) || record.starts_at;
 
     if (syncAt && hasPassed({ starts_at: startsAt }, syncAt)) {
@@ -672,7 +712,7 @@ function buildNewsTimes(csvPath, manualPath, matchIndex, syncAt) {
       startsAt: record.starts_at,
       shape: NEWS_TIME_KINDS[record.kind],
       kind: record.kind,
-      label: record.label,
+      label: withArticleQualifiers(record.label, articleLabels.get(articleIdOf(record))),
       match: matchIndex.get(record.match_id),
       matchId: record.match_id,
       sourceUrl: record.source_url,
@@ -1154,7 +1194,9 @@ function build(options) {
   let newsTimesManualProblems = [];
   let newsTimesAdded = [];
   if (options.newsTimesPath) {
-    const built = buildNewsTimes(options.newsTimesPath, options.newsTimesManualPath, matchIndex, syncAt);
+    const built = buildNewsTimes(
+      options.newsTimesPath, options.newsTimesManualPath, matchIndex, syncAt, readArticleLabels(options.newsPath),
+    );
     built.events.forEach((event) => {
       events.push(event);
       rounds.add(event.match_ids[0]);
