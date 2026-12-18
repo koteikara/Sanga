@@ -3551,10 +3551,10 @@
       "date_precision": "datetime",
       "date_candidates": [],
       "type": "event",
-      "title": "岡山戦 催しの開始",
+      "title": "岡山戦 フラッグ配布とブースの開始",
       "source": "official",
       "action_type": "information",
-      "derived_from": "news_article",
+      "derived_from": "news_article_edited",
       "news_kind": "場内の催し",
       "audience": {},
       "interest_tags": [],
@@ -3565,8 +3565,8 @@
       "source_checked_at": "2026-12-17",
       "status": "confirmed",
       "is_visible": true,
-      "calendar_sequence": 0,
-      "calendar_last_modified": "2026-12-02T11:32:02Z"
+      "calendar_sequence": 1,
+      "calendar_last_modified": "2026-12-17T23:43:46Z"
     },
     {
       "id": "news-22219-sec20-booth-1000",
@@ -3575,7 +3575,7 @@
       "date_precision": "datetime",
       "date_candidates": [],
       "type": "goods",
-      "title": "岡山戦 グッズ販売開始",
+      "title": "岡山戦 グッズ販売開始（クラブ公式）",
       "source": "official",
       "action_type": "information",
       "derived_from": "news_article",
@@ -3589,8 +3589,8 @@
       "source_checked_at": "2026-12-17",
       "status": "confirmed",
       "is_visible": true,
-      "calendar_sequence": 0,
-      "calendar_last_modified": "2026-12-16T21:32:09Z"
+      "calendar_sequence": 1,
+      "calendar_last_modified": "2026-12-17T23:43:46Z"
     },
     {
       "id": "news-22220-sec20-booth-1000",
@@ -3599,7 +3599,7 @@
       "date_precision": "datetime",
       "date_candidates": [],
       "type": "goods",
-      "title": "岡山戦 グッズ販売開始",
+      "title": "岡山戦 グッズ販売開始（LAB.）",
       "source": "official",
       "action_type": "information",
       "derived_from": "news_article",
@@ -3613,8 +3613,8 @@
       "source_checked_at": "2026-12-17",
       "status": "confirmed",
       "is_visible": true,
-      "calendar_sequence": 0,
-      "calendar_last_modified": "2026-12-16T21:32:09Z"
+      "calendar_sequence": 1,
+      "calendar_last_modified": "2026-12-17T23:43:46Z"
     },
     {
       "id": "news-22221-sec20-happening-1000",

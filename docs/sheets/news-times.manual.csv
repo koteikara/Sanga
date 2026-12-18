@@ -1,3 +1,4 @@
 event_id,action,kind,label,starts_at,note,match_id,source_url,checked_on
 news-22105-acl-md6-flow-1715,add,当日の流れ,入場開始,2026-12-01T19:15:00+09:00,記事22105の開門17:15は現地(UTC+7)。JSTは19:15。窓の外でも出す,acl-md6,https://www.sanga-fc.jp/news/detail/22105,2026-11-30
 news-22221-sec20-happening-1000,add,場内の催し,ガチャの催しの開始,2026-12-19T10:00:00+09:00,記事22221は見出し「日時」の下に当日10:00～16:00。日時ラベルを読む前の取り込みでは出なかったため手で足す。読めるようになった後も同じIDなので二重にならない,sec20,https://www.sanga-fc.jp/news/detail/22221,2026-12-18
+news-22142-sec20-happening-1000,edit,場内の催し,フラッグ配布とブースの開始,,記事22142は当日10:00から入場ゲートで応援フラッグと抽選券を配り、北広場でミニゲームのブースを開く。「催しの開始」だけでは何か分からないため言葉を足す,sec20,https://www.sanga-fc.jp/news/detail/22142,2026-12-18
