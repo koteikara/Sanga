@@ -1,0 +1,59 @@
+{
+  "_comment": "自動マージの安全柵（tools/guardrail/check-pr.mjs）の規則としきい値。説明は docs/deploy-policy.md の「自動マージの安全柵」。このファイル自体も安全柵の対象（変えるPRは Kou の承認で止まる）。",
+  "owner": "koteikara",
+  "auto_merge_authors": ["koteikara", "github-actions[bot]"],
+  "labels": {
+    "stop": "needs-kou-approval",
+    "approve": "kou-approved",
+    "alert": "automation-alert"
+  },
+  "status_context": "guardrail",
+  "required_checks": ["静的検証", "guardrail"],
+  "max_files": 3000,
+  "max_deleted_files": 5,
+  "json_shrink": {
+    "paths": ["public/data/**/*.json"],
+    "ratio": 0.1,
+    "min_base_items": 15
+  },
+  "rules": {
+    "workflow": {
+      "label": "ワークフロー・CI・安全柵",
+      "_package_scripts": "check・check:* のうち、元の && でつないだコマンドが消えた・書き換わったものを止める（足すだけなら通す）",
+      "any_change": [".github/**", "tools/guardrail/**"],
+      "delete_only": [
+        "tools/validate-*.js",
+        "tools/validate-*.mjs",
+        "tools/check-*.js",
+        "tools/check-*.mjs"
+      ],
+      "package_scripts": ["check", "check:*"]
+    },
+    "secrets": {
+      "label": "シークレット・認証",
+      "any_change_basename": [".env", ".env.*", "*.pem", "*.key", "*secret*", "*credential*"],
+      "any_change": [
+        "tools/hotels/.env.example",
+        "workers/**/wrangler.jsonc",
+        "workers/**/wrangler.toml"
+      ]
+    },
+    "deletion": {
+      "label": "大きな削除・破壊的な削除",
+      "delete_or_rename": ["public/**", "workers/**"]
+    },
+    "external": {
+      "label": "外部への送信・購入",
+      "scan_extensions": [
+        ".js", ".mjs", ".cjs", ".ts", ".py", ".sh", ".bash",
+        ".yml", ".yaml", ".html", ".htm", ".php", ".json", ".jsonc", ".toml"
+      ]
+    }
+  },
+  "binary_extensions": [
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".svgz",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+    ".pdf", ".zip", ".gz", ".tgz", ".7z",
+    ".glb", ".gltf", ".bin", ".mp3", ".mp4", ".webm", ".wasm"
+  ]
+}

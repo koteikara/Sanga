@@ -45,7 +45,7 @@
 | 公開 | ホテル提案（アウェイ遠征ガイド・ホーム観戦ガイドの宿の候補） | 運用済み | `docs/hotels-operation-flow.md` / `docs/hotels-data-schema.md` | 楽天トラベルAPIから、これからの国内アウェイ戦とサンガスタジアムのホーム戦の前泊・当日泊の候補を毎週月曜に取り直す（`.github/workflows/hotels-sync.yml`）。結果は下書きPRで出し、確認してからマージする（本番反映は別に手動デプロイ）。表示先はホーム観戦ガイド（`public/home.html`。英語版・韓国語版も）とアウェイ遠征ガイド（`public/away.html`）。リンクは楽天が返すアフィリエイトURL（`docs/hotels-operation-flow.md`）。チェックイン日が当日以前（Asia/Tokyo）の泊は取り直さず、前のリストを残す。利用状況（ホテルのリンクのクリック数など）は計測していない。2026-12-10確認。 |
 | UI | 公開ページ共通のトップバー | 2026-09-08実装 | `docs/site-index.md` | 入口ページ以外の6ページにバーを置き、アイコンからXへ、`SANGA TOOLBOX` から `index.html` へ戻れるようにした。画面には固定しない。正本は `public/assets/topbar.css`。 |
 | 確認 | GitHub Pages確認 | 運用済み | `docs/deploy-policy.md` / `docs/operation-flow.md` | 本番反映前の確認環境として使う。 |
-| デプロイ | 本番サーバー手動デプロイ運用 | 運用済み | `docs/deploy-policy.md` / `docs/operation-flow.md` | 自動デプロイではなく手動実行を基本にする。 |
+| デプロイ | 自動マージ・自動の本番反映（安全柵つき） | 実装中（2026-12-19 の決定） | `docs/deploy-policy.md` / `docs/operation-flow.md` | CI と安全柵が通ったPRは自動マージ・自動反映。ワークフロー・シークレット・大きな削除・外部送信は Kou の承認で止める。手動実行も残す。 |
 | 運用 | スプレッドシート更新から本番反映までの運用整理 | 整理済み | `docs/operation-flow.md` | CSV出力、JSON生成、検証、PR、確認、本番反映の流れを整理。 |
 | 運用 | UIプロトタイプ運用ルール | 整理済み | `docs/ui-prototype-workflow.md` | UIを伴う変更は先にプロトタイプで確認する。 |
 | 保守 | CSS棚卸し・確認観点整理 | 整理済み | `docs/archive/implementation/css-inventory.md` / `docs/ai/BROWSER_CHECKLIST.md` | 今後のCSS整理前の確認材料として扱う。 |
@@ -108,7 +108,7 @@
 | --- | --- | --- |
 | ニュース連動カレンダー（現・SUPPORTER TIMELINE） | 長期候補 | 年間スケジュールページとは別サービス寄りとして、ニュース由来の日時イベントを扱う。企画設計は `docs/supporter-timeline-design.md`、抽出可否の調査は `docs/news-extraction-research.md`。 |
 | Googleスプレッドシートからの自動連携 | 長期候補 | 認証情報をリポジトリに保存しない前提で設計する。 |
-| 自動デプロイの高度化 | 長期候補 | 現時点では手動デプロイを基本にする。 |
+| 自動デプロイの高度化 | 長期候補 | 2026-12-19 に自動マージ・自動反映へ移行（`docs/deploy-policy.md`）。自動ロールバックはしない。 |
 | 年間スケジュールの実ブラウザ確認自動化 | 長期候補 | 予想スカッドではPlaywrightを導入済み。年間スケジュール側への導入可否を、運用コストも含めて検討する。 |
 | PRごとのプレビュー環境 | 長期候補 | GitHub Pages確認と重複しない形で必要性を判断する。 |
 

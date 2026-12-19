@@ -1,4 +1,15 @@
-name: 本番サーバー手動デプロイ
+name: 本番サーバーデプロイ
+
+# スターレンタルサーバーへ public/ を反映する。
+#
+# 2026-12-19 の Kou の決定で、手動実行に加えて自動でも動く（docs/deploy-policy.md の「自動の本番反映」）。
+# - 自動: main への push で Static Checks（静的検証・スカッド事前検証）が成功したとき（workflow_run）。
+#   その push の先頭コミットがまだ main の先頭で、本番の公開ファイルが main と食い違うときだけ反映する。
+#   新しい push が後に来ていれば、その push の実行に任せる（古い main を後から反映しない）。
+# - 手動: Actions 画面から confirm に DEPLOY と入力して実行（これまでどおり）。
+# 流れ（スカッド事前検証 → 暗号化した退避 → check:static → FTP アップロード、1回落ちたら10秒後につなぎ直し）は
+# 変えない。最後に、本番の公開ファイルを main と sha256 で照合し、主要ページが 200 を返すかを確かめる。
+# 失敗したときだけ automation-alert の Issue で知らせる。自動でロールバックはしない（Kou が判断する）。
 
 on:
   workflow_dispatch:
@@ -7,6 +18,10 @@ on:
         description: '本番デプロイする場合は DEPLOY と入力してください'
         required: true
         type: string
+  workflow_run:
+    workflows: [Static Checks]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -18,9 +33,20 @@ concurrency:
 jobs:
   confirm:
     name: 実行条件を確認
+    # 自動のきっかけは、main への push で Static Checks が成功したときだけ。
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      sha: ${{ steps.target.outputs.sha }}
     steps:
       - name: mainブランチと確認入力を検証
+        if: github.event_name == 'workflow_dispatch'
         env:
           CONFIRM: ${{ inputs.confirm }}
           REF_NAME: ${{ github.ref_name }}
@@ -34,9 +60,66 @@ jobs:
             exit 1
           fi
 
+      # 反映するコミットをここで1つに決め、以降のジョブはすべてこのコミットを使う。
+      # 自動のときは、Static Checks が成功したコミットそのもの。
+      - name: 反映するコミットを決める
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_run" ]; then
+            echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 反映するコミットをチェックアウト
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: 反映が要るかを決める
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "手動実行なので反映します（${TARGET_SHA:0:7}）。"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$TARGET_SHA" ]; then
+            echo "main の先頭は ${head:0:7} に進んでいます。${TARGET_SHA:0:7} は反映せず、新しい push の実行に任せます。" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 本番の公開ファイルを main と照合し、食い違いがあれば反映する。
+          # 前の実行が順番待ちのまま取り消された分も、ここで拾える。
+          node tools/guardrail/verify-production.mjs --mode diff
+          if grep -q '^differs=true$' "$GITHUB_OUTPUT"; then
+            echo "本番と main（${TARGET_SHA:0:7}）に食い違いがあるので反映します。" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "本番はすでに main（${TARGET_SHA:0:7}）と同じなので、反映しません。" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
   squad-checks:
     needs: confirm
+    if: needs.confirm.outputs.deploy == 'true'
     uses: ./.github/workflows/squad-checks.yml
+    with:
+      ref: ${{ needs.confirm.outputs.sha }}
 
   # アップロードの前に、本番サーバーの現状をまるごと退避する。
   # FTP-Deploy-Action は同期状態ファイルを基準に差分を反映するため、
@@ -47,14 +130,14 @@ jobs:
   # 入るので、必ず共通鍵で暗号化してから上げる。鍵が無いときは平文で上げず落とす。
   backup:
     name: 本番ファイルを退避
-    needs: squad-checks
+    needs: [confirm, squad-checks]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: mainブランチをチェックアウト
+      - name: 反映するコミットをチェックアウト
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.confirm.outputs.sha }}
 
       - name: Node.jsを設定
         uses: actions/setup-node@v7
@@ -122,14 +205,16 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    name: スターレンタルサーバーへ手動デプロイ
-    needs: backup
+    name: スターレンタルサーバーへデプロイ
+    needs: [confirm, backup]
     runs-on: ubuntu-latest
+    outputs:
+      uploaded: ${{ steps.fresh.outputs.stale == 'false' }}
     steps:
-      - name: mainブランチをチェックアウト
+      - name: 反映するコミットをチェックアウト
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.confirm.outputs.sha }}
 
       - name: Node.jsを設定
         uses: actions/setup-node@v7
@@ -139,6 +224,21 @@ jobs:
 
       - name: 静的検証をまとめて実行
         run: npm run check:static
+
+      # 退避と検証のあいだに main が進んでいたら、ここでは上げない（古い main を後から反映しない）。
+      # 新しい push の実行が、順番待ちのあとで反映する。
+      - name: main の先頭を取り直す
+        id: fresh
+        env:
+          TARGET_SHA: ${{ needs.confirm.outputs.sha }}
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "$TARGET_SHA" ]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "main の先頭が ${head:0:7} に進んだので、${TARGET_SHA:0:7} は上げません。新しい push の実行に任せます。" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # 本番へのFTPは接続そのものが立たないことがある。2026-09-16までの
       # デプロイ12回のうち4回が最初の1回で落ち、4回とも押し直せば通った。
@@ -150,6 +250,7 @@ jobs:
       # 途中で落ちても2回目は残りだけを送る。同じ手順を2度通して構わない。
       - name: public配下のみを本番サーバーへアップロード
         id: upload
+        if: steps.fresh.outputs.stale != 'true'
         continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -192,3 +293,91 @@ jobs:
             **/.git*
             **/.git*/**
             **/node_modules/**
+
+  # 反映後の確認。本番の公開ファイルを、反映したコミットの public/ と sha256 で照合し、
+  # 主要ページ（index.html・timeline.html・squad.html）が 200 を返すかを見る（AGENTS.md の確認 7 と同じ方法）。
+  # 見るのは public/ の全ファイル（そのマージで変わったファイルを含む）。合わなければジョブを落とす。
+  # 自動でロールバックはしない。
+  verify:
+    name: 反映後の確認
+    needs: [confirm, deploy]
+    if: needs.deploy.result == 'success' && needs.deploy.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 反映したコミットをチェックアウト
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.confirm.outputs.sha }}
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: 本番と main を sha256 で照合する
+        run: |
+          # FTP の反映直後に古いファイルが返ることがあるので、合わなければ少し待って1回だけ取り直す。
+          if ! node tools/guardrail/verify-production.mjs --mode verify; then
+            echo "合わないので30秒待って取り直します。"
+            sleep 30
+            node tools/guardrail/verify-production.mjs --mode verify
+          fi
+
+  # 失敗したときだけ知らせる。正常なときは何もしない。
+  notify:
+    name: 失敗を知らせる
+    needs: [confirm, squad-checks, backup, deploy, verify]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: 知らせの道具を取る
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: tools/guardrail
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Issue で知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ needs.confirm.outputs.sha }}
+          R_CONFIRM: ${{ needs.confirm.result }}
+          R_SQUAD: ${{ needs.squad-checks.result }}
+          R_BACKUP: ${{ needs.backup.result }}
+          R_DEPLOY: ${{ needs.deploy.result }}
+          R_VERIFY: ${{ needs.verify.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          failed=()
+          [ "$R_CONFIRM" = "failure" ] && failed+=("実行条件を確認")
+          [ "$R_SQUAD" = "failure" ] && failed+=("スカッド事前検証")
+          [ "$R_BACKUP" = "failure" ] && failed+=("本番ファイルを退避")
+          [ "$R_DEPLOY" = "failure" ] && failed+=("スターレンタルサーバーへデプロイ")
+          [ "$R_VERIFY" = "failure" ] && failed+=("反映後の確認")
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          {
+            if [ "$EVENT" = "workflow_dispatch" ]; then how="手動"; else how="自動"; fi
+            printf '本番反映（%s、コミット %s）が失敗しました。\n\n' "$how" "${TARGET_SHA:0:7}"
+            printf -- '- 実行: %s\n' "$run_url"
+            printf -- '- 失敗したジョブ: %s\n' "$(printf '%s ' "${failed[@]}")"
+            if [ "$R_BACKUP" = "success" ]; then
+              printf -- '- 反映前の本番の退避物: この実行のアーティファクト `production-backup-%s`（暗号化済み、30日保存）。戻し方は docs/deploy-policy.md の「GitHub Actionsによるデプロイ」\n' "$GITHUB_RUN_ID"
+            fi
+            if [ "$R_VERIFY" = "failure" ]; then
+              printf '\n反映後の照合で、本番のファイルが main と合わないか、主要ページが 200 を返しませんでした。自動では戻していません。戻すかどうかは Kou が決めてください。\n'
+            fi
+          } > "$RUNNER_TEMP/alert.md"
+          node tools/guardrail/alert.mjs --kind production-deploy --title "本番反映が失敗した" --body-file "$RUNNER_TEMP/alert.md"
