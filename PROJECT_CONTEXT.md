@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-12-10
+updated: 2026-12-21
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -56,7 +56,7 @@ Lint、フォーマッター、TypeScript、バンドラは使われていませ
 
 - **公開ページ（`public/`）**: 各HTMLが `public/assets/` のCSS/JSを読み、`public/data/` のJSONを `fetch` して描画します。サーバー側の処理はありません。個人状態はLocalStorageに保存し、公開JSONへは含めません。
 - **データ生成（`tools/`）**: スプレッドシート由来のCSVから日程・選手JSONを生成します。公式サイトとJリーグチケットから取得したHTMLをCSVに解析し、`generate-calendar-events.js` が `matches.json` と合わせて `calendar-events.json` とICSフィードを組み立てます。
-- **自動化（`.github/workflows/`）**: `ticket-sales-sync.yml` が毎日22:00 JSTに取得・解析・生成・検証を行い、差分があればドラフトPRを作ります。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、`PAUSE_OFFICIAL_SANGA_FETCH` が `true` のあいだ取得しません（既存CSVは残し、失敗に数えない）。2026-10-27から停止し、2026-11-06に `false` で再開しました。Jリーグチケットのホーム掲載・販売日時・アウェイ席はこの値に従いません。手で確かめるアウェイ戦はIssue1本を書き換えて知らせます。取り込みPRは常に1本だけにし、未マージが3日続くか取得が2回続けて失敗したら、別のIssue1本でメンション付きで知らせます。停止中の公式取得は、この連続失敗には入りません。`static-checks.yml` がPRごとに `npm run check:static` と、文書以外の変更時にスカッドのChromium検証を走らせます。
+- **自動化（`.github/workflows/`）**: `ticket-sales-sync.yml` が毎日22:00 JSTに取得・解析・生成・検証を行い、差分があればドラフトPRを作ります。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、`PAUSE_OFFICIAL_SANGA_FETCH` が `true` のあいだ取得しません（既存CSVは残し、失敗に数えない）。2026-10-27から停止し、2026-11-06に `false` で再開しました。Jリーグチケットのホーム掲載・販売日時・アウェイ席はこの値に従いません。手で確かめるアウェイ戦はIssue1本を書き換えて知らせます。取り込みPRは常に1本だけにし、未マージが3日続くか取得が2回続けて失敗したら、別のIssue1本でメンション付きで知らせます。停止中の公式取得は、この連続失敗には入りません。Jリーグチケットのクラブページに発売予定が1件も無い日（題がクラブのページで「発売予定のチケットはありません」の一文がある日）は、取得を成功とし、アウェイ・ホームの4つのCSVを前回の値のまま残します（2026-12-21）。この日も連続失敗には入りません。`static-checks.yml` がPRごとに `npm run check:static` と、文書以外の変更時にスカッドのChromium検証を走らせます。
 - **配信**: `main` へのpushでGitHub Pagesへ確認用に配置し、本番は `deploy-production.yml` を `DEPLOY` 入力付きで手動実行します。デプロイ前に本番ファイルを暗号化して退避し、`public/` だけをFTPで差分同期します。
 
 ```mermaid
