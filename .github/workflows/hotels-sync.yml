@@ -5,7 +5,8 @@ name: アウェイ遠征ホテル候補の更新
 # public/data/hotels/ と hotel-index.json、away-guide.json に差分があれば下書きPRを作る。
 # away-guide.json が変わると fix:asset-versions が away-guide.js と away.html の ?v= も書き換えるので、
 # 差分の判定とコミットは public/ 全体で行う（public/data だけだと版数の検証で落ちる）。
-# 公開（デプロイ）は行わない。PRを確認してmerge → 手動デプロイの流れ。
+# 公開（デプロイ）はここでは行わない。PR の CI と安全柵が通れば自動マージされ、
+# 本番へも自動で反映される（auto-merge-guardrail.yml、deploy-production.yml）。
 #
 # 必要な GitHub Secrets（Settings → Secrets and variables → Actions）:
 #   RAKUTEN_APP_ID / RAKUTEN_AFFILIATE_ID / RAKUTEN_ACCESS_KEY
@@ -31,16 +32,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: リポジトリをチェックアウト
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Node.jsを設定
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           check-latest: true
 
       - name: Pythonを設定
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -75,9 +75,10 @@ jobs:
       - name: 検証
         run: npm run check:static
 
+      # PR は SANGA_AUTOMATION_TOKEN で作る（理由は ticket-sales-sync.yml の「取り込みPRを作成」）。
       - name: 差分があれば下書きPRを作る
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SANGA_AUTOMATION_TOKEN || github.token }}
         run: |
           if [ -z "$(git status --porcelain public)" ]; then
             echo "変更なし"

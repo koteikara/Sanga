@@ -57,10 +57,9 @@ jobs:
       PAUSE_OFFICIAL_SANGA_FETCH: 'false'
     steps:
       - name: リポジトリをチェックアウト
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Node.jsを設定
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           check-latest: true
@@ -370,10 +369,14 @@ jobs:
         if: steps.judge.outputs.changed == 'true'
         run: npm run check:static
 
+      # PR は SANGA_AUTOMATION_TOKEN（Kou の細粒度トークン）で作る。GITHUB_TOKEN で作った PR は、
+      # 2026-06 からの GitHub の仕様で、書き込み権限のある人が承認するまで CI が動かない
+      # （「承認が要る」のまま止まり、翌日の PR で閉じられて「失敗」になっていた）。CI が動かないと
+      # 自動マージ（auto-merge-guardrail.yml）もできない。secret が無いときは従来どおり GITHUB_TOKEN で作る。
       - name: 取り込みPRを作成
         if: steps.judge.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SANGA_AUTOMATION_TOKEN || github.token }}
           TICKET_OUTCOME: ${{ steps.ticket_csv.outcome }}
           AWAY_OUTCOME: ${{ steps.away.outcome }}
           HOME_JLT_OUTCOME: ${{ steps.home_jlt.outcome }}
