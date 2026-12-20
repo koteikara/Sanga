@@ -2,7 +2,7 @@
 project: Sanga
 repository: https://github.com/koteikara/Sanga
 status: active
-updated: 2026-12-10
+updated: 2026-12-20
 knowledge_mocs:
   - AI・自動化
   - UI・デザイン
@@ -37,7 +37,7 @@ knowledge_mocs:
 | 外部サービス | 楽天トラベルAPI（VacantHotelSearch） | アウェイ遠征ガイドとホーム観戦ガイドの前泊・当日泊ホテル候補。週1回 `hotels-sync.yml` が取得して下書きPRを作る。認証情報は GitHub Secrets（`RAKUTEN_APP_ID` / `RAKUTEN_AFFILIATE_ID` / `RAKUTEN_ACCESS_KEY`）、許可サイトの判定に Origin ヘッダー（既定は本番ドメイン）を送る | `tools/hotels/rakuten_client.py`、`tools/hotels/build_match_hotels.py`、`.github/workflows/hotels-sync.yml`、`docs/hotels-operation-flow.md` |
 | 外部サービス | A8.net（アフィリエイト） | アウェイ遠征ガイドのバス（エアトリ）・宿（じゃらん）と、ホーム観戦ガイドの駐車場（特P、2026-10-16）の提携リンクと計測ピクセル。ホストは検証で px.a8.net / www*.a8.net に制限 | `public/data/affiliates.json`、`tools/validate-stadiums.js` |
 | 配信 | iCalendar フィード | タイムラインのカレンダー購読 | `public/timeline.ics`、`public/timeline-events.ics`、`tools/build-ics-feed.js` |
-| インフラ・配信 | スターレンタルサーバー（FTP） | 本番公開先。手動ワークフローで `public/` だけを同期 | `.github/workflows/deploy-production.yml`（SamKirkland/FTP-Deploy-Action v4.4.0）、`docs/deploy-policy.md` |
+| インフラ・配信 | スターレンタルサーバー（FTP） | 本番公開先。マージ後にワークフローが自動で（手動実行も可）`public/` だけを同期 | `.github/workflows/deploy-production.yml`（SamKirkland/FTP-Deploy-Action v4.4.0）、`docs/deploy-policy.md` |
 | インフラ・配信 | GitHub Pages | 本番反映前の確認環境。`public/` と `experiments/` を配置 | `.github/workflows/pages.yml` |
 | CI | GitHub Actions | 静的検証、スカッドのChromium検証、日次データ取り込み、本番からの取り込み | `.github/workflows/static-checks.yml`、`squad-checks.yml`、`ticket-sales-sync.yml`、`import-production-files.yml` |
 | テスト | 自作Node.jsスクリプト（`node --check` と検証ツール） | JS構文、データ契約、公開アセット参照、版数、生成物の一致 | `package.json` の `check:*`、`tools/validate-*.js`、`tools/check-*.mjs` |
@@ -56,8 +56,8 @@ Lint、フォーマッター、TypeScript、バンドラは使われていませ
 
 - **公開ページ（`public/`）**: 各HTMLが `public/assets/` のCSS/JSを読み、`public/data/` のJSONを `fetch` して描画します。サーバー側の処理はありません。個人状態はLocalStorageに保存し、公開JSONへは含めません。
 - **データ生成（`tools/`）**: スプレッドシート由来のCSVから日程・選手JSONを生成します。公式サイトとJリーグチケットから取得したHTMLをCSVに解析し、`generate-calendar-events.js` が `matches.json` と合わせて `calendar-events.json` とICSフィードを組み立てます。
-- **自動化（`.github/workflows/`）**: `ticket-sales-sync.yml` が毎日22:00 JSTに取得・解析・生成・検証を行い、差分があればドラフトPRを作ります。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、`PAUSE_OFFICIAL_SANGA_FETCH` が `true` のあいだ取得しません（既存CSVは残し、失敗に数えない）。2026-10-27から停止し、2026-11-06に `false` で再開しました。Jリーグチケットのホーム掲載・販売日時・アウェイ席はこの値に従いません。手で確かめるアウェイ戦はIssue1本を書き換えて知らせます。取り込みPRは常に1本だけにし、未マージが3日続くか取得が2回続けて失敗したら、別のIssue1本でメンション付きで知らせます。停止中の公式取得は、この連続失敗には入りません。`static-checks.yml` がPRごとに `npm run check:static` と、文書以外の変更時にスカッドのChromium検証を走らせます。
-- **配信**: `main` へのpushでGitHub Pagesへ確認用に配置し、本番は `deploy-production.yml` を `DEPLOY` 入力付きで手動実行します。デプロイ前に本番ファイルを暗号化して退避し、`public/` だけをFTPで差分同期します。
+- **自動化（`.github/workflows/`）**: `ticket-sales-sync.yml` が毎日22:00 JSTに取得・解析・生成・検証を行い、差分があればドラフトPRを作ります。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、`PAUSE_OFFICIAL_SANGA_FETCH` が `true` のあいだ取得しません（既存CSVは残し、失敗に数えない）。2026-10-27から停止し、2026-11-06に `false` で再開しました。Jリーグチケットのホーム掲載・販売日時・アウェイ席はこの値に従いません。手で確かめるアウェイ戦はIssue1本を書き換えて知らせます。取り込みPRは常に1本だけにし、未マージが3日続くか取得が2回続けて失敗したら、別のIssue1本でメンション付きで知らせます。停止中の公式取得は、この連続失敗には入りません。`static-checks.yml` がPRごとに `npm run check:static` と、文書以外の変更時にスカッドのChromium検証を走らせます。`auto-merge-guardrail.yml` が PR ごとに安全柵（`tools/guardrail/`）で変更を判定し、中身がデータだけの PR と小さいコード変更（10ファイル・300行以内）なら自動マージ（merge commit）を有効にし、大きいコード変更やワークフロー・シークレット・大きな削除・外部送信などに当たれば `needs-kou-approval` で止めます（2026-12-19から、12-20 にデジタル庁のガイドブックに合わせて見直し）。外部の Action はコミットハッシュで固定しています。取り込み PR は Kou の細粒度トークン `SANGA_AUTOMATION_TOKEN` で作ります（`github-actions[bot]` の PR は承認まで CI が動かないため）。
+- **配信**: `main` へのpushでGitHub Pagesへ確認用に配置し、本番は `main` の Static Checks が成功したあと `deploy-production.yml` が自動で反映します（本番と食い違うときだけ。`DEPLOY` 入力付きの手動実行も可）。デプロイ前に本番ファイルを暗号化して退避し、`public/` だけをFTPで差分同期し、最後に本番の公開ファイルを `main` と sha256 で照合します。失敗・停止のときだけ `automation-alert` の Issue で知らせます。
 
 ```mermaid
 flowchart LR
@@ -67,7 +67,7 @@ flowchart LR
   JSON --> Pages[public/*.html + assets]
   Pages -->|LocalStorage| Browser[利用者のブラウザ]
   Pages -->|pages.yml| GHPages[GitHub Pages 確認]
-  Pages -->|deploy-production.yml 手動| Star[スターレンタルサーバー 本番]
+  Pages -->|deploy-production.yml 自動・手動| Star[スターレンタルサーバー 本番]
 ```
 
 ## 重要な設計判断
@@ -81,7 +81,7 @@ flowchart LR
 - **無くなった試合は行を消さずに非表示にする**: 勝ち上がり枠が敗退で無くなったら、`matches.json` の行を残して `is_visible: false` にする（2026-12-10、天皇杯 sec42〜sec44）。購読フィードの墓標は UID から試合を引いて「試合日+7日」の期限を決めるので、行を消すと期限が付かず残り続ける（2026-10-06 に行を消したルヴァン杯 sec46〜sec49 がそうなっていたので、2026-12-10 に消す前の行を戻して非表示にした。試合を引けない墓標があると `tools/build-ics-feed.js --check` が失敗する）。年間スケジュール・タイムラインの生成・過密日程カレンダー・予想スカッド・ガイドは `is_visible: false` を出さない。手順は `docs/operation-flow.md`「勝ち上がり枠が無くなったとき」。
 - **公式サイトのTLS検証は切らない**: `www.sanga-fc.jp` は葉だけを送る（2026-10-04から取得が `UNABLE_TO_VERIFY_LEAF_SIGNATURE`）。中間証明書 Cybertrust Japan SureServer CA G4 を `tools/certs/cybertrust-japan-sureserver-ca-g4.pem` に置き、`ticket-sales-sync.yml` が `NODE_EXTRA_CA_CERTS` で読む。フィンガープリントは `tools/check-sanga-ca.js` が公開値と突き合わせる。
 - **失敗を沈黙させない**: アウェイとホーム戦（Jリーグチケット）の取り込みは `continue-on-error` で本流を止めない一方、最後のステップでジョブを失敗させます。2026-08-31から10日間の失敗に気付けなかった経緯が根拠です。公式サイト（sanga-fc.jp）の販売スケジュールと公式の案内は、サイトが壊れていた2026-10-27〜2026-11-06は取得自体を止めていました（`PAUSE_OFFICIAL_SANGA_FETCH=true`。現在は `false`）。これは失敗の握りつぶしではなく、壊れた取得先へ毎日取りに行かないための停止です。停止中はジョブを赤くせず、Issueの連続失敗にも足しません。`false` に戻したあとの解析失敗は、これまでどおりジョブの失敗になります。
-- **本番デプロイは手動のみ**: 自動デプロイは行わず、`main` かつ `DEPLOY` 入力を要求します。デプロイ前に暗号化バックアップを必須にします（公開リポジトリのアーティファクトは誰でも取得できるため）。
+- **データと小さいコード変更は自動マージ・自動の本番反映、大きい変更と危ない変更は承認**（2026-12-19 の Kou の決定、12-20 に見直し。それまでは本番デプロイは手動のみ）: 合否は決まった検査と規則だけで決め、AI の評価だけでは通しません。反映後の照合が通ってはじめて完了（commit status `本番反映`）とします。 安全柵は `pull_request_target` で main 側のスクリプトだけを動かし、PR のコードを実行しません（PR 側から安全柵を外せないように）。自動の反映は `main` からだけ。デプロイ前の暗号化バックアップは変わらず必須です（公開リポジトリのアーティファクトは誰でも取得できるため）。自動でロールバックはしません。
 - **Career Path SANGA（経歴クイズ）の選手データは、JSONだけをリポジトリに置く**: もとのCSVには確認状況や出典のメモが入っているので、CSVと生成スクリプトは置きません。出典のURLも公開しません。生成のときにCSV同士を突き合わせ、合わなければJSONを出さない作りにし、リポジトリ側では `tools/validate-career-quiz.js` が公開JSONだけを見て、出題できる条件を計算し直します（2026-12-05、`docs/career-quiz.md`）。予想スカッドの `players.json` や選手画像とは混ぜません。2026-12-06 に足した国籍も同じで、JSON には 2 文字の国コードだけを入れ、何で確かめたかは CSV の列にだけ残します（四択の不正解を日本・外国の区分でそろえるのに使い、画面では答え合わせのときだけ国名で出します）。同じ日に、在籍した年代で対象を選べるようにするため、京都での在籍の最初と最後の年度（`kyotoYears`）も CSV の在籍年度から写しました。
 - **Career Path SANGA（経歴クイズ）の規則は、画面から切り離した1本に置く**: 出題の対象、枠、四択、得点、シェア文、偏差値の計算を `public/assets/career-quiz-core.js` にまとめ、画面（DOM）、通信、時計、端末の保存領域には触れさせません。乱数は引数で受け取るので、同じ乱数からは同じ1回ができ、ブラウザなしで `node:test` から確かめられます（2026-12-05、`docs/career-quiz.md`）。画面のコード `public/assets/career-quiz.js` は切り替え・操作・計測の呼び出しだけを持ちます。クイズは利用者の端末に何も保存せず、URL のクエリも読みません。名前は 2026-12-05 に Career Path SANGA に決まりました（計測の識別子とファイル名は `career-quiz` のまま）。
 - **Career Path SANGA の見た目は、入口の地に白いカード**: 正本は `docs/design/career-sanga-DESIGN.md`（方向 B-2「白いカードの横並び」。2026-12-05 22:51 JST に、それまでのマニラ紙の資料（方向 B）から変えた）。ページ地は入口と同じ CSS の背景を値ごとコピーし（共有ファイルにしない。入口の読み込みと版数を変えないため）、その上に入口・Timeline と同じ WebGL のネビュラ（`index-nebula.js` をそのまま読む）を進行的強化として足します（2026-12-06）。動きのトグルのボタンは置かず、入口の動きの設定を読むだけです。経歴の枠は縦の一覧で、次に開く行そのものがボタンです（押す前に「当てると 8→7 点」が見えるので、1 回で開く）。四択と点数は画面の下の固定バー（広い画面では右の列）に置き、枠がいくつあっても 4 人の候補が見えるようにします（2026-12-06 の UX 改善。それまでの横のカルーセルと、2 回の操作の「次のヒント」はやめた）。設定はヒント 3 つ（学生時代のみ・プロのみ・学生時代＋プロ）と対象（2026/2027シーズンのチーム・暦に固定した 5 年の年代・全員）で、難易度は置きません。書体は Timeline にそろえ、本文はシステムのゴシック、題「Career Path SANGA」だけ Timeline と同じ自己ホストの DM Serif Display（ラテン部分）です。外部のフォント配信は使いません。決まりどおりかは `tools/check-career-quiz-fonts.mjs` が確かめます（2026-12-06。それまでの明朝のサブセットと等幅は消した）。
@@ -115,7 +115,7 @@ BASE_URL=http://127.0.0.1:8123/squad.html npm run check:squad:browser   # Playwr
 
 - **生成**: `npm run generate:timeline:public`（`calendar-events.json`、ICS、版数を更新）、`npm run docs:dom-inventory`、`npm run fix:asset-versions`（版数のあと `generate:seo` も実行）、`npm run generate:seo`（入口のカード、sitemap、robots、OGP・canonical）、`node tools/ogp/make-ogp.mjs`（ページ別OGP画像。Playwright必須）。
 - **ビルド**: なし。`public/` が配信物そのものです。
-- **デプロイ**: `main` へのpushでGitHub Pagesへ自動配置。本番は GitHub Actions「本番サーバー手動デプロイ」を `confirm=DEPLOY` で手動実行します。明示的な指示がある場合だけ実行します。クイズの計測 Worker は、main への push で `workers/quiz-events/` が変わったときに GitHub Actions「クイズの計測 Worker のデプロイ」が出します（2026-12-06から）。
+- **デプロイ**: `main` へのpushでGitHub Pagesへ自動配置。本番は、PR が CI と安全柵を通って自動マージされたあと GitHub Actions「本番サーバーデプロイ」が自動で反映します（`docs/deploy-policy.md`）。手で `confirm=DEPLOY` で流すのは明示的な指示がある場合だけです。クイズの計測 Worker は、main への push で `workers/quiz-events/` が変わったときに GitHub Actions「クイズの計測 Worker のデプロイ」が出します（2026-12-06から）。
 - **必要な環境変数名（GitHub Secrets）**: `STAR_SERVER_HOST`、`STAR_SERVER_USER`、`STAR_SERVER_PASSWORD`、`STAR_SERVER_PROTOCOL`、`STAR_SERVER_PORT`、`STAR_SERVER_REMOTE_DIR`、`BACKUP_PASSPHRASE`。クイズの計測 Worker のデプロイ用に `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（2026-12-06）。ホテル候補の週次取得（`hotels-sync.yml`）用に `RAKUTEN_APP_ID`、`RAKUTEN_AFFILIATE_ID`、`RAKUTEN_ACCESS_KEY`。手元で動かすときは同じ名前を環境変数か `tools/hotels/.env` に置きます（設定例は `tools/hotels/.env.example`。許可サイトを変えるときだけ `RAKUTEN_ORIGIN`、任意で `RAKUTEN_REFERER`）。値はリポジトリに書きません。
 
 ## ForLLMとの関連

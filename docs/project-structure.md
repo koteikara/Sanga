@@ -59,6 +59,7 @@
 - 文書生成: `generate-dom-inventory.mjs`（`docs/dom-inventory.md` を実装から生成、`--check` で差分検出）
 - ホテル・アウェイ遠征ガイド・ホーム観戦ガイド: `tools/hotels/`（楽天トラベルAPIからホテル候補を取得。`--all-home` でサンガスタジアムのホーム戦も）、`validate-hotels.js`、`generate-away-guide.js`（`matches.json`・`stadiums.json`・`docs/sheets/away-transport.csv`・`hotel-index.json`・`hotels/*.json` から `away-guide.json` を生成。宿泊日が日程と合わない試合はホテルのパスを空にする。`--check` で差分検出）、`check-hotel-nights.mjs`（宿泊日の判定 `public/assets/hotel-nights.js` の確認）、`validate-stadiums.js`（`home-guide.json` の検証も含む）
 - 本番からの取り込み: `fetch-production-files.mjs`、`ftp-client.mjs`（読み取り専用。手順は `docs/production-import.md`）、`check-import-tools.mjs`（検証用FTPサーバーを立てて動作確認）
+- 自動マージの安全柵と本番との照合: `tools/guardrail/`（`check-pr.mjs` が PR の変更を GitHub API で読んで判定、規則は `rules.mjs`・しきい値は `config.json`、`verify-production.mjs` が本番の公開ファイルを `main` と sha256 で照合、`alert.mjs` が失敗・停止を Issue で知らせる、`check-pinned-actions.mjs` が外部の Action のハッシュ固定を確かめる、自己テストは `check-guardrail.mjs`。説明は `docs/deploy-policy.md`）
 
 ### `workers/`
 

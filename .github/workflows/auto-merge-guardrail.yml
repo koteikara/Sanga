@@ -1,0 +1,281 @@
+name: 自動マージの安全柵
+
+# CI が全部通った PR を自動でマージする。破壊的・機微な変更だけは Kou の承認で止める
+# （2026-12-19 の Kou の決定。docs/deploy-policy.md の「自動マージの安全柵」）。
+#
+# - **pull_request_target で動き、PR のコードは一切チェックアウトも実行もしない。**
+#   pull_request で動かすと、PR 側で書き換えたワークフローや判定スクリプトが動き、
+#   安全柵を自分で外せてしまう。判定は main（base）側の tools/guardrail/ を使い、
+#   変更一覧と中身は GitHub API から「データ」として読む。
+# - 判定結果は commit status `guardrail` として PR の先頭コミットに付ける。
+#   止めるときはラベル needs-kou-approval とコメント1本。Kou 本人が kou-approved を付けたときだけ通す。
+# - 自動マージ（merge commit）を有効にするのは、作成者が koteikara か github-actions[bot] で、
+#   フォークでなく、安全柵を通り、main に必須チェック（静的検証・guardrail）が設定されているときだけ。
+#   実際のマージは、必須チェックがすべて成功した時点で GitHub が行う。
+# - 自動マージの有効化と下書きの解除には secret SANGA_AUTOMATION_TOKEN（Kou の細粒度トークン）を使う。
+#   GITHUB_TOKEN で有効にすると、マージの push で main のワークフロー（Static Checks・Pages・
+#   本番反映・Worker）が動かないため（GITHUB_TOKEN が起こしたイベントはワークフローを起動しない）。
+# - 失敗・停止のときだけ automation-alert の Issue で知らせる（tools/guardrail/alert.mjs）。
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, auto_merge_disabled]
+  workflow_run:
+    workflows: [Static Checks]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: auto-merge-guardrail-${{ github.event.pull_request.number || github.event.workflow_run.id }}
+  cancel-in-progress: true
+
+jobs:
+  guardrail:
+    name: guardrail
+    if: github.event_name == 'pull_request_target' && github.event.action != 'auto_merge_disabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      # commit status `guardrail` を書くため
+      statuses: write
+    steps:
+      # base（main）側の判定スクリプトだけを取る。PR の head は取らない。
+      - name: 判定スクリプト（main 側）を取る
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/guardrail
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: 変更を判定する
+        id: judge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: node tools/guardrail/check-pr.mjs --pr "$PR_NUMBER" --action "$ACTION" --apply --reasons-out "$RUNNER_TEMP/reasons.md"
+
+      # 判定スクリプトが落ちたときも、止める側にする。
+      - name: 判定できなかったので止める
+        if: failure() && steps.judge.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+            -f state=failure -f context=guardrail \
+            -f description='判定できなかったので止めました（実行のログを見てください）' \
+            -f target_url="$RUN_URL" || true
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --disable-auto 2>/dev/null || true
+          printf '安全柵の判定が途中で落ちたため、PR #%s を止めました。\n\n- PR: %s/%s/pull/%s\n- 失敗したジョブ: guardrail\n' \
+            "$PR_NUMBER" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR_NUMBER" > "$RUNNER_TEMP/alert.md"
+          node tools/guardrail/alert.mjs --kind guardrail-error --title "安全柵の判定が落ちた（PR #${PR_NUMBER}）" --body-file "$RUNNER_TEMP/alert.md" || true
+
+      - name: 止めたことを知らせる
+        if: steps.judge.outputs.newly_stopped == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            printf '安全柵に当たったため、PR #%s の自動マージを止めました。中身を確かめて、よければ Kou が `kou-approved` ラベルを付けてください。\n\n' "$PR_NUMBER"
+            printf -- '- PR: %s/%s/pull/%s\n- 失敗したジョブ: guardrail\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR_NUMBER"
+            cat "$RUNNER_TEMP/reasons.md"
+          } > "$RUNNER_TEMP/alert.md"
+          node tools/guardrail/alert.mjs --kind guardrail-stop --title "安全柵で止まった PR があります" --body-file "$RUNNER_TEMP/alert.md"
+
+      # 安全柵で止めたのに自動マージが有効なまま（有効にしたあとで危ない push が来た）なら取り消す。
+      # 取り消しは GITHUB_TOKEN で行う（auto_merge_disabled のイベントでこのワークフローが再び動かないように）。
+      - name: 自動マージを取り消す
+        if: steps.judge.outputs.result == 'stop' && github.event.pull_request.auto_merge != null
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --disable-auto
+
+      - name: 自動マージの対象かを確かめる
+        id: eligible
+        if: steps.judge.outputs.result == 'pass'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          STATE: ${{ github.event.pull_request.state }}
+          HAS_TOKEN: ${{ secrets.SANGA_AUTOMATION_TOKEN != '' }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          eligible=true
+          note() { echo "$1"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; }
+          [ "$STATE" = "open" ] || { note "閉じた PR なので何もしません。"; eligible=false; }
+          [ "$BASE_REF" = "main" ] || { note "base が main ではないので自動マージしません。"; eligible=false; }
+          [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { note "フォークからの PR は自動マージしません。"; eligible=false; }
+          allowed=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("tools/guardrail/config.json","utf8")).auto_merge_authors.join(" "))')
+          case " $allowed " in *" $AUTHOR "*) ;; *) note "作成者 ${AUTHOR} の PR は自動マージの対象外です。"; eligible=false ;; esac
+
+          if [ "$eligible" = "true" ] && [ "$HAS_TOKEN" != "true" ]; then
+            note "secret SANGA_AUTOMATION_TOKEN が無いので、自動マージを有効にしません。"
+            printf 'secret `SANGA_AUTOMATION_TOKEN` が未設定のため、PR #%s の自動マージを有効にできませんでした。docs/deploy-policy.md の「Kou が1回だけ行う設定」を見てください。\n\n- PR: %s/%s/pull/%s\n- 失敗したジョブ: guardrail\n' \
+              "$PR_NUMBER" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR_NUMBER" > "$RUNNER_TEMP/alert.md"
+            node tools/guardrail/alert.mjs --kind auto-merge-setup --title "自動マージの設定が済んでいない" --body-file "$RUNNER_TEMP/alert.md"
+            eligible=false
+          fi
+
+          # 必須チェックが無いまま自動マージを有効にすると、CI を待たずにすぐマージされる。
+          # main のルール（Rulesets）に、静的検証と guardrail の両方が必須として入っているときだけ進む。
+          if [ "$eligible" = "true" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/rules/branches/main" > "$RUNNER_TEMP/rules.json"
+            missing=$(node -e '
+              const fs = require("fs");
+              const rules = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              const need = JSON.parse(fs.readFileSync("tools/guardrail/config.json", "utf8")).required_checks;
+              const have = new Set(rules.filter((r) => r.type === "required_status_checks")
+                .flatMap((r) => (r.parameters && r.parameters.required_status_checks) || []).map((c) => c.context));
+              console.log(need.filter((c) => !have.has(c)).join(" "));
+            ' "$RUNNER_TEMP/rules.json")
+            if [ -n "$missing" ]; then
+              note "main の必須チェックに ${missing} が無いので、自動マージを有効にしません。"
+              printf 'main の必須チェックに「%s」が入っていないため、PR #%s の自動マージを有効にできませんでした。docs/deploy-policy.md の「Kou が1回だけ行う設定」を見てください。\n\n- PR: %s/%s/pull/%s\n- 失敗したジョブ: guardrail\n' \
+                "$missing" "$PR_NUMBER" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR_NUMBER" > "$RUNNER_TEMP/alert.md"
+              node tools/guardrail/alert.mjs --kind auto-merge-setup --title "自動マージの設定が済んでいない" --body-file "$RUNNER_TEMP/alert.md"
+              eligible=false
+            fi
+          fi
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+
+      - name: 下書きを外して自動マージを有効にする
+        id: enable
+        if: steps.eligible.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SANGA_AUTOMATION_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_DRAFT" = "true" ]; then
+            gh pr ready "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+          fi
+          # 判定した先頭コミットのままのときだけ有効にする（あとから push されたら、その push の判定に任せる）。
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --merge --match-head-commit "$HEAD_SHA"
+          echo "- 自動マージを有効にしました（merge commit、先頭 ${HEAD_SHA:0:7}）。" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 自動マージを有効にできなかったことを知らせる
+        if: failure() && steps.enable.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          printf '自動マージを有効にできませんでした（トークンの期限切れ・権限不足、Allow auto-merge が無効、などが考えられます）。\n\n- PR: %s/%s/pull/%s\n- 失敗したジョブ: guardrail（下書きを外して自動マージを有効にする）\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR_NUMBER" > "$RUNNER_TEMP/alert.md"
+          node tools/guardrail/alert.mjs --kind auto-merge-failed --title "自動マージが失敗した（PR #${PR_NUMBER}）" --body-file "$RUNNER_TEMP/alert.md"
+
+  # GitHub が自動マージを外した（衝突、base の更新など）ときに知らせる。
+  auto-merge-disabled:
+    name: 自動マージが外れたことを知らせる
+    if: github.event_name == 'pull_request_target' && github.event.action == 'auto_merge_disabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: 知らせの道具（main 側）を取る
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/guardrail
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Issue で知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REASON: ${{ github.event.reason }}
+        run: |
+          printf 'PR #%s の自動マージが外れました。理由（GitHub による）: %s\n\n- PR: %s/%s/pull/%s\n- 失敗したジョブ: 自動マージ\n' \
+            "$PR_NUMBER" "${REASON:-不明}" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR_NUMBER" > "$RUNNER_TEMP/alert.md"
+          node tools/guardrail/alert.mjs --kind auto-merge-failed --title "自動マージが外れた（PR #${PR_NUMBER}）" --body-file "$RUNNER_TEMP/alert.md"
+
+  # PR の CI（Static Checks）が失敗した・承認待ちで止まったときに知らせる。
+  # workflow_run は main 側のこのファイルで動き、PR のコードは取らない。
+  ci-failed:
+    name: CI の失敗を知らせる
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      contains(fromJSON('["failure","timed_out","startup_failure","action_required"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: 知らせの道具（main 側）を取る
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: tools/guardrail
+
+      - name: Node.jsを設定
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: 自動マージの対象の PR なら Issue で知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "フォークからの PR なので知らせません。"
+            exit 0
+          fi
+          # 開いている PR のうち、この実行の先頭コミットのもの
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" > "$RUNNER_TEMP/prs.json"
+          read -r number author < <(node -e '
+            const prs = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+              .filter((p) => p.state === "open" && p.head.sha === process.argv[2] && p.base.ref === "main");
+            const allowed = JSON.parse(require("fs").readFileSync("tools/guardrail/config.json", "utf8")).auto_merge_authors;
+            const pr = prs.find((p) => allowed.includes(p.user.login));
+            console.log(pr ? `${pr.number} ${pr.user.login}` : "- -");
+          ' "$RUNNER_TEMP/prs.json" "$HEAD_SHA")
+          if [ "$number" = "-" ]; then
+            echo "自動マージの対象の開いた PR ではないので知らせません（${HEAD_BRANCH}）。"
+            exit 0
+          fi
+          if [ "$CONCLUSION" = "action_required" ]; then
+            why='実行に承認が要るため、CI が始まっていません（Actions の作った PR は、書き込み権限のある人の承認まで動きません）。'
+          else
+            why="CI が ${CONCLUSION} で終わりました。"
+          fi
+          printf 'PR #%s（%s）の CI が通らず、自動マージが止まっています。%s\n\n- PR: %s/%s/pull/%s\n- 実行: %s\n- 失敗したジョブ: Static Checks（静的検証・スカッド事前検証のどれか）\n' \
+            "$number" "$author" "$why" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$number" "$RUN_URL" > "$RUNNER_TEMP/alert.md"
+          node tools/guardrail/alert.mjs --kind ci-failed --title "CI が通らない PR があります（#${number}）" --body-file "$RUNNER_TEMP/alert.md"
