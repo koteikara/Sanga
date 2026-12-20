@@ -34,14 +34,19 @@
 
 ## 自動マージの安全柵
 
-2026-12-19 の Kou の決定で、PR（コード修正を含む）は CI がすべて通れば Kou の OK なしで自動マージし、本番へ自動反映します。
-次の**破壊的・機微な変更だけ**は、これまでどおり Kou の承認が要ります。止めるのが `.github/workflows/auto-merge-guardrail.yml` と `tools/guardrail/` です。
+2026-12-19 の Kou の決定と、2026-12-20 の見直し（デジタル庁「AI駆動開発実践ガイドブック DS-930」の線引きに合わせた）による仕組みです。
+止めるのが `.github/workflows/auto-merge-guardrail.yml` と `tools/guardrail/` です。
+
+* **自動でマージ・本番反映するのは、中身がデータだけの PR**（取り込みなど）と、規模の小さいコード変更です。データとは `public/data/**`・`docs/sheets/**`・`public/timeline*.ics` と、版数（`?v=`）だけが変わった JS・HTML です。
+* **コード・文書の変更は規模で止めます。** データ以外の変更が 10 ファイルか 300 行（足した行と消した行の合計）を超えたら Kou のレビューです。`tools/guardrail/config.json` の `code_review.mode` を `always` にすると、小さいコード変更も止まり、データだけの PR に限って自動になります（いまは `small`）。
+* **削除・権限変更・外部送信・デプロイ設定・課金**は、規模にかかわらず Kou の承認です（下の表）。
+* **合否は決まった手段だけで決めます。** 必須チェックは `静的検証`（`npm run check:static` の構文検査・データ検証・テスト）と `guardrail`（規則での判定）です。AI の評価だけで通すことはしません。AI のレビューは追加の目として回すもので、必須チェックには入れません（「AI のレビューの扱い」）。
 
 ### 流れ
 
 1. PR が作られる・更新される → CI（Static Checks の「静的検証」「変更範囲を判定」「スカッド事前検証」）が動く。
 2. 同時に安全柵（ジョブ `guardrail`）が変更を判定し、結果を commit status `guardrail` として先頭コミットに付ける。
-3. 当たらなければ、下書きを外して自動マージ（merge commit）を有効にする。実際のマージは、必須チェック（`静的検証` と `guardrail`）がそろって成功した時点で GitHub が行う。
+3. 当たらなければ（データだけ、または小さいコード変更なら）、下書きを外して自動マージ（merge commit）を有効にする。実際のマージは、必須チェック（`静的検証` と `guardrail`）がそろって成功した時点で GitHub が行う。
 4. 当たれば、ラベル `needs-kou-approval` を付け、理由（ファイルと規則）を PR にコメント1本で書き、Issue で知らせる。自動マージが有効になっていたら取り消す。次の push で該当の変更が無くなれば、ラベルを外して自動マージの対象に戻る。
 5. Kou が中身を確かめて、よければ自分で `kou-approved` ラベルを付ける。**付けたのが `koteikara` 本人のときだけ**止めるのを上書きして通す。新しい push があると `kou-approved` は外れ、もう一度判定する。
 
@@ -53,10 +58,11 @@
 
 | 規則 | 止めるもの |
 | --- | --- |
-| ワークフロー・CI・安全柵 | `.github/**` のすべての変更（追加・変更・削除・名前変更）。`tools/guardrail/**`。`package.json` の `check`・`check:*` で、元の `&&` でつないだコマンドが消えた・書き換わったもの（検証を足すだけなら通す。`--expected-count` の数を変えるのも「書き換え」なので止まる）。`tools/validate-*.js(.mjs)`・`tools/check-*.js(.mjs)` の削除（名前変更を含む） |
+| ワークフロー・CI・安全柵（デプロイ設定を含む） | `.github/**` のすべての変更（追加・変更・削除・名前変更）。`tools/guardrail/**`。エージェントへの決まりと安全柵の説明（`AGENTS.md`・`CLAUDE.md`・`docs/deploy-policy.md`）。`package.json` の `check`・`check:*` で、元の `&&` でつないだコマンドが消えた・書き換わったもの（検証を足すだけなら通す。`--expected-count` の数を変えるのも「書き換え」なので止まる）。`tools/validate-*.js(.mjs)`・`tools/check-*.js(.mjs)` の削除（名前変更を含む） |
 | シークレット・認証 | ファイル名が `.env`・`.env.*`・`*.pem`・`*.key`・`*secret*`・`*credential*`。`tools/hotels/.env.example`、`workers/**/wrangler.jsonc`・`wrangler.toml` の変更。足された行に `secrets.*` の参照、トークンらしき文字列、ワークフローの `permissions` の書き込み権限 |
 | 大きな削除・破壊的な削除 | `public/**`・`workers/**` のファイルの削除と名前変更（名前変更は削除として扱う）。1つの PR で削除・名前変更が 5 件以上。`public/data/**/*.json` の配列の要素数が base より 10% 以上減ったとき（元が 15 件以上の配列だけ。ホテル候補のような小さい配列は毎週増減するため） |
 | 外部への送信・購入 | コードの足された行に、`api.github.com` 以外への POST 等の送信（`fetch` の `method`、`curl` の送信、`sendBeacon`、フォームの POST、Python の `requests.post` など）、メール（`smtp`・`sendmail`・`nodemailer`）、SNS・通知（X、Instagram、LINE、Slack・Discord の webhook など）や決済（Stripe、PayPal など）の API。補助的な検知なので、誤検知より見逃しを避ける向きに倒している |
+| コード変更のレビュー | データ以外の変更が 10 ファイルか 300 行を超えたとき（`code_review.mode` が `always` なら、データ以外の変更があれば必ず） |
 | 判定できない | 変更一覧が取れない・件数が合わない、差分も前後の中身も読めない、JSON を読めない、スクリプトが例外で落ちた |
 
 ### なぜ pull_request_target で、PR のコードを動かさないのか
@@ -69,7 +75,21 @@
 
 * **エージェントも `koteikara` のアカウントで動きます。** 仕組みの上では、Kou 本人が付けた `kou-approved` とエージェントが付けたものを見分けられません。エージェントは `kou-approved` を付けない決まりです（`AGENTS.md`「PR・マージ・確認の決まり」）。
 * PR を出すと、CI が通った時点でマージされ本番へ出ます。作業の途中で PR を出さないでください。
-* 判定の自己テストは `npm run check:guardrail`（`check:static` から呼ぶ）。作り物の PR で止める・通すを確かめます。
+* 判定の自己テストは `npm run check:guardrail`（`check:static` から呼ぶ）。作り物の PR で止める・通すを確かめます。外部の Action がコミットハッシュで固定されているかも、ここで確かめます（`tools/guardrail/check-pinned-actions.mjs`）。
+
+### AI のレビューの扱い
+
+AI のレビューは、決まった手段の検査に足す「追加の目」です。必須チェックにも、安全柵の判定にも入れません。
+回すなら、実装したのとは別の AI（例: Codex）に、読むだけで PR を見てもらい、気づいたことをコメントか Kou への報告で返してもらいます。
+AI が「問題なし」と言っても、それだけでは通りません。AI が問題を見つけたときは、直すか、Kou が判断します。
+いまはワークフローとしては組み込んでいません（API キーを置くと「外部への送信」と「シークレット」が増えるため）。組み込むときは別の PR で、Kou の承認を経て行います。
+
+### 外部の Action の固定
+
+ワークフローが使う外部の Action は、タグ（`@v7` など）ではなくコミットハッシュで固定します（タグは持ち主が付け替えられるため）。行末に元のタグを `# v7` のように残します。
+ハッシュは、実際に動いた実行の記録（「Download action repository ... (SHA: ...)」）から取りました。
+例外は `tools/guardrail/config.json` の `pinned_actions.allow` に理由と一緒に書きます。いまは `import-production-files.yml` の `actions/upload-artifact@v7` だけです（v7 になってから一度も実行されておらず、ハッシュを実行記録から確かめられないため。次に動かしたときの記録で固定します）。
+上げるときは、新しいタグのハッシュに書き換える PR を出します（`.github/**` の変更なので Kou の承認で止まります）。
 
 ## 自動の本番反映
 
@@ -80,6 +100,7 @@
 * **古い main を後から反映しない**: 反映するコミットを最初に1つに決め、全ジョブがそれを使います。アップロードの直前にもう一度 `main` の先頭を取り直し、進んでいたら上げずに新しい push の実行に任せます。`concurrency: production-deploy` で順番に流れます。
 * **流れは変えていません**: スカッド事前検証 → 本番の全ファイルを暗号化して退避 → `npm run check:static` → FTP アップロード（1回落ちたら10秒後につなぎ直し）。
 * **反映後の確認（ジョブ「反映後の確認」）**: `public/` の全ファイル（そのマージで変わったファイルを含む）を本番から `?t=<時刻>` 付きで取り、反映したコミットの同じファイルと sha256 で照合します（`AGENTS.md` の確認 7 と同じ方法）。`index.html`・`timeline.html`・`squad.html` が 200 を返すかも見ます。`.` で始まるファイル（`.htaccess` など）は Web から取れないので照合しません。反映直後で合わないときは30秒待って1回だけ取り直します。
+* **完了の印**: 「デプロイしました」では完了にしません。アップロードの前に、反映するコミットへ commit status `本番反映` を pending で付け、反映後の確認が通ってはじめて success にします（ジョブ「完了の印を付ける」）。どこかが落ちたら failure です。エージェントが「本番に出た」と報告するのも、この印が success になってからです。
 * **失敗したら**: ジョブを落とし、Issue で知らせます（失敗したジョブ名、実行へのリンク、退避物 `production-backup-<run_id>` の場所）。**自動でロールバックはしません。** 戻すかどうかは Kou が決めます（戻し方は「GitHub Actionsによるデプロイ」）。
 * JavaScript まで動くかの確認（`npm run check:production`）は、これまでどおり手で行います（「反映後にブラウザで確かめる」）。
 * Cloudflare Worker（`workers/quiz-events/**`）のデプロイは、これまでどおり別のワークフローが自動で行います。
@@ -106,7 +127,9 @@
    * Target branches: `Add target` → `Include default branch`
    * **「Require status checks to pass」** にチェック → `Add checks` で **`静的検証`** と **`guardrail`** を追加する（`guardrail` は commit status。一覧に出ないときは名前を打ち込む）。
    * `スカッド事前検証` は必須にしない（文書だけの変更では省略されるため。本番反映の中では必ず実行される）。
-   * 「Require a pull request before merging」は付けないか、必須の承認数を 0 にする。
+   * **「Require a pull request before merging」** にチェックを入れ、「Required approvals」は **0** にする。これで `main` への直接 push ができなくなる（すべて PR を通る）。承認数を 0 にするのは、データの PR の自動マージを止めないため（承認が要る変更は安全柵が `needs-kou-approval` で止める）。
+   * **「Block force pushes」** と **「Restrict deletions」** にチェックを入れる。
+   * 「Bypass list」には誰も足さない（Kou 自身も足さない。足すと、Kou のアカウントで動くエージェントも素通りできてしまう）。
    * 一番下の `Create` で保存する。
 3. **トークン `SANGA_AUTOMATION_TOKEN` を作って登録する**:
    * GitHub の右上のアイコン → `Settings` → `Developer settings` → `Personal access tokens` → `Fine-grained tokens` → `Generate new token`。

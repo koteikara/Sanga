@@ -11,7 +11,8 @@ import path from "node:path";
 import test from "node:test";
 import { collect, commentBody, COMMENT_MARKER, loadConfig, run } from "./check-pr.mjs";
 import { raiseAlert, kindMarker } from "./alert.mjs";
-import { addedLinesFromContents, globToRegExp, judge } from "./rules.mjs";
+import { addedLinesFromContents, globToRegExp, isVersionOnlyChange, judge } from "./rules.mjs";
+import { unpinnedUses } from "./check-pinned-actions.mjs";
 import { verify } from "./verify-production.mjs";
 
 const config = loadConfig();
@@ -66,10 +67,15 @@ function patchOf(...added) {
   return `@@ -1,1 +1,${added.length + 1} @@\n context\n${added.map((l) => `+${l}`).join("\n")}`;
 }
 
-async function decide(files, extra = {}) {
+async function decide(files, extra = {}, cfg = config) {
   const { api, pr } = fakeApi({ files, ...extra });
-  const input = await collect(api, pr, config);
+  const input = await collect(api, pr, cfg);
   return judge(input);
+}
+
+/** 版数（?v=）だけを書き換えたパッチ。 */
+function versionPatch(before, after) {
+  return `@@ -1,2 +1,2 @@\n context\n-${before}\n+${after}`;
 }
 
 const rulesOf = (result) => [...new Set(result.reasons.map((r) => r.rule))].sort();
@@ -91,8 +97,20 @@ test("自動取り込みと同じデータ更新は通る（大きい JSON は�
       { filename: "public/data/calendar-events.json", status: "modified" }, // 大きくてパッチが付かない
       { filename: "docs/sheets/ticket-sales.current.csv", status: "modified", patch: patchOf("2026-12-19,岡山戦,一般販売") },
       { filename: "public/timeline.ics", status: "modified", patch: patchOf("DTSTAMP:20261219T000000Z") },
-      { filename: "public/assets/timeline.js", status: "modified", patch: patchOf('const EVENTS_URL = "data/calendar-events.json?v=1234abcd";') },
-      { filename: "public/timeline.html", status: "modified", patch: patchOf('<script src="assets/timeline.js?v=89ab0123"></script>') },
+      {
+        filename: "public/assets/timeline.js",
+        status: "modified",
+        additions: 1,
+        deletions: 1,
+        patch: versionPatch('const EVENTS_URL = "data/calendar-events.json?v=0000aaaa";', 'const EVENTS_URL = "data/calendar-events.json?v=1234abcd";'),
+      },
+      {
+        filename: "public/timeline.html",
+        status: "modified",
+        additions: 1,
+        deletions: 1,
+        patch: versionPatch('<script src="assets/timeline.js?v=ffff0000"></script>', '<script src="assets/timeline.js?v=89ab0123"></script>'),
+      },
     ],
     {
       contents: {
@@ -102,6 +120,7 @@ test("自動取り込みと同じデータ更新は通る（大きい JSON は�
     },
   );
   assert.equal(result.ok, true, JSON.stringify(result.reasons));
+  assert.equal(result.scope.dataOnly, true, "版数だけの JS・HTML はデータとして扱う");
 });
 
 test(".github/workflows/static-checks.yml の変更は止まる", async () => {
@@ -135,6 +154,52 @@ test("変更一覧が取れないと止まる", async () => {
 });
 
 // --- そのほかの規則 ---
+
+test("コード変更は 10 ファイルか 300 行を超えると止まり、以内なら通る（mode: small）", async () => {
+  const file = (i, lines) => ({ filename: `public/assets/m${i}.js`, status: "modified", additions: lines, deletions: 0, patch: patchOf("// ok") });
+  const small = await decide(Array.from({ length: 10 }, (_, i) => file(i, 30)));
+  assert.equal(small.ok, true, JSON.stringify(small.reasons));
+  assert.equal(small.scope.dataOnly, false);
+  assert.deepEqual(rulesOf(await decide(Array.from({ length: 11 }, (_, i) => file(i, 1)))), ["review"]);
+  assert.deepEqual(rulesOf(await decide([file(0, 301)])), ["review"]);
+  // データの行はコードの行数に数えない
+  const withData = await decide([file(0, 10), { filename: "public/data/players.json", status: "modified", additions: 5000, deletions: 5000, patch: patchOf('  "x": 1') }], {
+    contents: { [`${BASE}:public/data/players.json`]: "[]", [`${HEAD}:public/data/players.json`]: "[]" },
+  });
+  assert.equal(withData.ok, true, JSON.stringify(withData.reasons));
+});
+
+test("mode: always なら小さいコード変更も止まり、データだけの PR は通る", async () => {
+  const always = { ...config, code_review: { ...config.code_review, mode: "always" } };
+  assert.deepEqual(rulesOf(await decide([{ filename: "public/assets/app.js", status: "modified", additions: 1, deletions: 0, patch: patchOf("// ok") }], {}, always)), ["review"]);
+  const data = await decide([{ filename: "docs/sheets/news.current.csv", status: "modified", additions: 1, deletions: 0, patch: patchOf("a,b") }], {}, always);
+  assert.equal(data.ok, true, JSON.stringify(data.reasons));
+});
+
+test("版数だけの変更の見分け: 版数以外が変わればコード変更", () => {
+  const f = (patch) => ({ filename: "public/a.html", status: "modified", patch });
+  assert.equal(isVersionOnlyChange(f(versionPatch('<a href="x.css?v=0000aaaa">', '<a href="x.css?v=1111bbbb">')), config), true);
+  assert.equal(isVersionOnlyChange(f(versionPatch('<a href="x.css?v=0000aaaa">', '<a href="y.css?v=1111bbbb">')), config), false);
+  assert.equal(isVersionOnlyChange(f(patchOf("<script>alert(1)</script>")), config), false);
+  assert.equal(isVersionOnlyChange({ filename: "public/a.html", status: "modified" }, config), false);
+});
+
+test("AGENTS.md・docs/deploy-policy.md の変更は止まる（エージェントが自分の決まりを緩めない）", async () => {
+  for (const filename of ["AGENTS.md", "docs/deploy-policy.md", "CLAUDE.md"]) {
+    assert.deepEqual(rulesOf(await decide([{ filename, status: "modified", additions: 1, deletions: 0, patch: patchOf("x") }])), ["workflow"], filename);
+  }
+});
+
+test("外部の Action はコミットハッシュで固定する（例外は config の allow だけ）", () => {
+  const yml = [
+    "      - uses: actions/checkout@v7",
+    `      - uses: actions/setup-node@${"a".repeat(40)} # v7`,
+    "    uses: ./.github/workflows/squad-checks.yml",
+    "        uses: actions/upload-artifact@v7",
+  ].join("\n");
+  assert.deepEqual(unpinnedUses(yml, {}).map((u) => u.ref), ["actions/checkout@v7", "actions/upload-artifact@v7"]);
+  assert.deepEqual(unpinnedUses(yml, { "actions/upload-artifact@v7": "理由" }).map((u) => u.ref), ["actions/checkout@v7"]);
+});
 
 test("変更一覧の件数が PR の件数と合わなければ止まる", async () => {
   const result = await decide([{ filename: "README.md", status: "modified", patch: patchOf("a") }], { pr: { changed_files: 5 } });

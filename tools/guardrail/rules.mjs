@@ -14,6 +14,7 @@ export const RULE_LABELS = {
   secrets: "シークレット・認証",
   deletion: "大きな削除・破壊的な削除",
   external: "外部への送信・購入",
+  review: "コード変更のレビュー",
   unknown: "判定できない",
 };
 
@@ -317,11 +318,20 @@ export function judge(input) {
     });
   }
 
+  checkCodeReview(files, config, reasons);
   if (input.packageJson) checkPackageScripts(input.packageJson, config, reasons);
   for (const [file, pair] of Object.entries(input.jsonPairs || {})) {
     checkJsonShrink(file, pair, config, reasons);
   }
-  return finish(reasons);
+  const code = files.filter((f) => !isDataFile(f, config));
+  return {
+    ...finish(reasons),
+    scope: {
+      dataOnly: code.length === 0,
+      codeFiles: code.length,
+      codeLines: code.reduce((sum, f) => sum + (f.additions || 0) + (f.deletions || 0), 0),
+    },
+  };
 }
 
 function finish(reasons) {
@@ -336,6 +346,62 @@ function finish(reasons) {
   return { ok: unique.length === 0, reasons: unique };
 }
 
+/** パッチから消された行を取り出す。 */
+export function removedLinesFromPatch(patch) {
+  if (typeof patch !== "string") return null;
+  return patch
+    .split("\n")
+    .filter((line) => line.startsWith("-") && !line.startsWith("---"))
+    .map((line) => line.slice(1));
+}
+
+/**
+ * 版数（?v=xxxxxxxx）だけが変わったファイルか。取り込みで JSON が変わると、それを読む JS と HTML の
+ * 版数も連鎖して変わる（docs/deploy-policy.md の「キャッシュ対策」）。版数を伏せたときに、消えた行と
+ * 足された行がまったく同じならコードは変わっていない。パッチが無ければ「版数だけ」とはみなさない。
+ */
+export function isVersionOnlyChange(f, config) {
+  if (f.status !== "modified") return false;
+  const added = addedLinesFromPatch(f.patch);
+  const removed = removedLinesFromPatch(f.patch);
+  if (!added || !removed || added.length === 0 || added.length !== removed.length) return false;
+  const re = new RegExp(config.data_only.version_query, "g");
+  const norm = (lines) => lines.map((l) => l.replace(re, "?v=")).sort();
+  const a = norm(added);
+  const r = norm(removed);
+  return a.every((line, i) => line === r[i]);
+}
+
+/** データだけの変更か（データの置き場所、または版数だけの変更）。 */
+export function isDataFile(f, config) {
+  const paths = touchedPaths(f);
+  if (paths.every((p) => matchesAny(p, config.data_only.paths))) return true;
+  return isVersionOnlyChange(f, config);
+}
+
+/**
+ * データ以外（コード・文書）の変更の規模を見る。中身がデータだけの PR は自動マージの対象。
+ * コード変更は、mode が small なら上限以内のときだけ通し、always なら常に止める。
+ * AI の評価は使わない（決まった手段だけで判定する）。
+ */
+function checkCodeReview(files, config, reasons) {
+  const { mode, max_files: maxFiles, max_lines: maxLines } = config.code_review;
+  const code = files.filter((f) => !isDataFile(f, config));
+  if (code.length === 0) return;
+  const lines = code.reduce((sum, f) => sum + (f.additions || 0) + (f.deletions || 0), 0);
+  if (mode === "always") {
+    reasons.push({ rule: "review", file: "-", detail: `データ以外の変更が ${code.length} ファイル・${lines} 行ある（コード変更は常に Kou のレビュー）` });
+    return;
+  }
+  if (code.length > maxFiles || lines > maxLines) {
+    reasons.push({
+      rule: "review",
+      file: "-",
+      detail: `データ以外の変更が ${code.length} ファイル・${lines} 行（上限 ${maxFiles} ファイル・${maxLines} 行を超えたので Kou のレビュー）`,
+    });
+  }
+}
+
 /** 変更ファイルのうち、件数を見る JSON（変更・名前変更で中身があるもの）。 */
 export function jsonShrinkTargets(files, config) {
   return files
@@ -345,11 +411,17 @@ export function jsonShrinkTargets(files, config) {
 
 /** PR へのコメント（Markdown）。 */
 export function renderReasons(result) {
-  if (result.ok) return "安全柵に当たる変更はありません。";
+  const scope = result.scope
+    ? result.scope.dataOnly
+      ? "中身はデータだけです。"
+      : `データ以外の変更: ${result.scope.codeFiles} ファイル・${result.scope.codeLines} 行。`
+    : "";
+  if (result.ok) return `安全柵に当たる変更はありません。${scope}`;
   const lines = ["| 規則 | ファイル | 内容 |", "| --- | --- | --- |"];
   for (const r of result.reasons) {
     const file = r.file === "-" ? "-" : `\`${r.file.replace(/`/g, "")}\``;
     lines.push(`| ${r.label} | ${file} | ${r.detail.replace(/\|/g, "／")} |`);
   }
+  if (scope) lines.push("", scope);
   return lines.join("\n");
 }

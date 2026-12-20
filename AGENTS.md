@@ -17,7 +17,7 @@
 - 既存利用者の表示設定、カード状態、スカッド保存データを壊さない。
 - スマートフォン表示とアクセシビリティを悪化させない。
 - 変更は小さく分け、無関係な整形や全面書き換えを避ける。
-- PRは、CI と安全柵が通れば運営者のOKなしで自動マージされ、そのまま本番へ自動反映される。**マージ＝本番反映**と考えて、出してよい状態になってからPRを出す。`workers/quiz-events/` を変えるPRのマージは、クイズの計測 Worker の本番デプロイにもなる（`docs/workers.md`）。
+- 中身がデータだけのPR（取り込みなど）と、規模の小さいコード変更（10ファイル・300行以内）は、CI と安全柵が通れば運営者のOKなしで自動マージされ、そのまま本番へ自動反映される。**マージ＝本番反映**と考えて、出してよい状態になってからPRを出す。`workers/quiz-events/` を変えるPRのマージは、クイズの計測 Worker の本番デプロイにもなる（`docs/workers.md`）。
 - 安全柵（`.github/workflows/auto-merge-guardrail.yml`、`tools/guardrail/`）を弱めない。ワークフロー・安全柵・シークレット・大きな削除・外部への送信に当たる変更は、安全柵が止めて運営者の承認を待つ（`docs/deploy-policy.md` の「自動マージの安全柵」）。
 - 認証情報、`.env`、秘密鍵、サービスアカウントJSONを保存・公開しない。
 
@@ -145,15 +145,15 @@ PRタイトル、本文、Summary、Testing、作業後の報告は日本語で�
 
 ### PRとマージ
 
-2026-12-19 に Kou が方針を変えました。**CI と安全柵が通ったPRは、運営者のOKなしで自動マージ・自動の本番反映になります。**
-運営者の承認が要るのは、安全柵が止めたPRだけです。仕組みと止める条件は `docs/deploy-policy.md` の「自動マージの安全柵」と「自動の本番反映」にあります。
+2026-12-19 に Kou が方針を変え、2026-12-20 にデジタル庁「AI駆動開発実践ガイドブック DS-930」の線引きに合わせて見直しました。**中身がデータだけのPRと、規模の小さいコード変更は、CI と安全柵が通れば運営者のOKなしで自動マージ・自動の本番反映になります。**
+運営者の承認が要るのは、安全柵が止めたPR（大きいコード変更、削除・権限・外部送信・デプロイ設定・課金に当たるもの）だけです。合否は決まった検査（`静的検証`）と規則（`guardrail`）だけで決め、AI の評価だけでは通しません。仕組みと止める条件は `docs/deploy-policy.md` の「自動マージの安全柵」と「自動の本番反映」にあります。
 自動マージ・本番反映・反映後の確認が失敗したときと、安全柵で止まったときだけ、`automation-alert` ラベルの Issue で運営者に知らせが届きます。
 
 1. PRは出してよい状態になってから出す。下書き（Draft）で出しても、安全柵を通れば自動で Ready になり、必須チェック（`静的検証`・`guardrail`）が通った時点で自動マージされ、本番へ反映される。あとから push を重ねるつもりなら、まだPRを出さない。
-2. 安全柵に当たる変更（ワークフロー・CI・安全柵、シークレット・認証、大きな削除・破壊的な削除、外部への送信・購入）を含むPRは、`needs-kou-approval` ラベルとコメントで止まる。運営者が中身を確かめて `kou-approved` ラベルを付けると通り、新しい push があると承認は外れる。**`kou-approved` はエージェントが付けない・外さない。** エージェントも `koteikara` のアカウントで動くので、仕組みの上では運営者本人と見分けられない。付けてよいと言われても付けず、運営者に画面で付けてもらう。`needs-kou-approval` も手で外さない（安全柵が付け外しする）。
+2. 安全柵に当たる変更（ワークフロー・CI・安全柵とこの `AGENTS.md`、シークレット・認証、大きな削除・破壊的な削除、外部への送信・購入、データ以外の変更が10ファイルか300行を超えるもの）を含むPRは、`needs-kou-approval` ラベルとコメントで止まる。運営者が中身を確かめて `kou-approved` ラベルを付けると通り、新しい push があると承認は外れる。**`kou-approved` はエージェントが付けない・外さない。** エージェントも `koteikara` のアカウントで動くので、仕組みの上では運営者本人と見分けられない。付けてよいと言われても付けず、運営者に画面で付けてもらう。`needs-kou-approval` も手で外さない（安全柵が付け外しする）。
 3. 明示的な指示なしに GitHub Actions のワークフローを手で起動しない。`workflow_dispatch` も再実行も同じ（チケット販売の取り込み、ホテルの取得、本番デプロイ、Pages）。マージ後の本番反映のような自動のきっかけで動くのは構わない（`docs/archive/instructions/supporter-tools-listing.md`、`docs/archive/instructions/career-sanga-quiz.md`）。
 4. 自動取り込みのPR（`automation/*` のブランチ）と、ほかの作業のPRに触れない。ブランチの更新、クローズ、コメント、中身の取り込みをしない。直すときは `main` から別のブランチ・別のPRにする（`docs/archive/instructions/fix-past-deadline-ics-revival.md`、`docs/archive/instructions/sync-followups-4.md`）。
-5. マージは merge commit で行い、squash と rebase は使わない。自動マージも merge commit。手でマージするときは、確かめた先頭のコミットを指定する（`gh pr merge <番号> --merge --match-head-commit <SHA>`）（`docs/archive/instructions/career-quiz-followup-1.md` の §0、`docs/archive/audits/pr427.md`）。
+5. `main` へ直接 push しない（ブランチ保護で禁止）。外部の Action はコミットハッシュで固定する（`npm run check:guardrail` が確かめる）。マージは merge commit で行い、squash と rebase は使わない。自動マージも merge commit。手でマージするときは、確かめた先頭のコミットを指定する（`gh pr merge <番号> --merge --match-head-commit <SHA>`）（`docs/archive/instructions/career-quiz-followup-1.md` の §0、`docs/archive/audits/pr427.md`）。
 
 ### 監査
 
@@ -161,7 +161,7 @@ PRタイトル、本文、Summary、Testing、作業後の報告は日本語で�
 
 ### 確認
 
-7. 本番反映のあとは、公開ファイルを本番から `?t=<時刻>` を付けて取り、反映した `main` の同じファイルと sha256 で照合する。本番デプロイのワークフローが最後に自動で行う（「反映後の確認」ジョブ、`tools/guardrail/verify-production.mjs`）。失敗すると Issue で知らせる。ブラウザでの確認（`docs/deploy-policy.md` の `tools/check-production-pages.mjs`）とは別に行う（`docs/archive/instructions/release-pr428.md`、`docs/archive/audits/pr427.md`）。
+7. 本番反映のあとは、公開ファイルを本番から `?t=<時刻>` を付けて取り、反映した `main` の同じファイルと sha256 で照合する。本番デプロイのワークフローが最後に自動で行う（「反映後の確認」ジョブ、`tools/guardrail/verify-production.mjs`）。**「デプロイしました」では完了にしない。** この照合が通り、反映したコミットの commit status `本番反映` が success になってはじめて「本番に出た」と報告する。失敗すると Issue で知らせる。ブラウザでの確認（`docs/deploy-policy.md` の `tools/check-production-pages.mjs`）とは別に行う（`docs/archive/instructions/release-pr428.md`、`docs/archive/audits/pr427.md`）。
 8. スクリーンショットは `docs/ai/screenshots/<日付>-<名前>/` に置く。PR本文には `https://raw.githubusercontent.com/koteikara/Sanga/<SHA>/<パス>` で画像として埋め込む。`github.com/…/blob/…?raw=true` や、バッククォートで囲んだURLは画像として出ない（`docs/archive/audits/pr428.md`、`docs/archive/audits/pr438.md`）。
 9. 実機確認のために手元のサーバーをトンネルで外へ出すときは、`./public` だけを配る。手元のリポジトリの根には、コミットしない非公開の資料を置くことがあるので配らない。終わったら、自分で起こしたサーバーとトンネルだけを止める（`docs/archive/instructions/career-sanga-quiz-redesign.md`）。
 10. 検査を足すPRでは、直す前のコード、またはわざと壊したコピーで、その検査が落ちることを確かめる。結果はPR本文に書き、コピーはコミットしない（`docs/parallel-work-policy.md` の 3、`docs/archive/instructions/pre-q3-cleanup.md`、`docs/archive/instructions/career-quiz-school-names.md`）。

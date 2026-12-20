@@ -1,18 +1,42 @@
 {
   "_comment": "自動マージの安全柵（tools/guardrail/check-pr.mjs）の規則としきい値。説明は docs/deploy-policy.md の「自動マージの安全柵」。このファイル自体も安全柵の対象（変えるPRは Kou の承認で止まる）。",
   "owner": "koteikara",
-  "auto_merge_authors": ["koteikara", "github-actions[bot]"],
+  "auto_merge_authors": [
+    "koteikara",
+    "github-actions[bot]"
+  ],
   "labels": {
     "stop": "needs-kou-approval",
     "approve": "kou-approved",
     "alert": "automation-alert"
   },
   "status_context": "guardrail",
-  "required_checks": ["静的検証", "guardrail"],
+  "required_checks": [
+    "静的検証",
+    "guardrail"
+  ],
   "max_files": 3000,
   "max_deleted_files": 5,
+  "data_only": {
+    "_comment": "中身がデータだけのPR（取り込みなど）は自動マージする。ここに当たるファイルと、版数（?v=）だけが変わったファイルを「データ」とみなす。",
+    "paths": [
+      "public/data/**",
+      "docs/sheets/**",
+      "public/timeline.ics",
+      "public/timeline-events.ics"
+    ],
+    "version_query": "\\?v=[0-9a-f]{8}"
+  },
+  "code_review": {
+    "_comment": "データ以外（コード・文書）の変更の扱い。mode が small なら、規模が上限以内のときだけ自動マージし、超えたら Kou のレビューで止める。always ならコード変更は規模にかかわらず止める。",
+    "mode": "small",
+    "max_files": 10,
+    "max_lines": 300
+  },
   "json_shrink": {
-    "paths": ["public/data/**/*.json"],
+    "paths": [
+      "public/data/**/*.json"
+    ],
     "ratio": 0.1,
     "min_base_items": 15
   },
@@ -20,18 +44,35 @@
     "workflow": {
       "label": "ワークフロー・CI・安全柵",
       "_package_scripts": "check・check:* のうち、元の && でつないだコマンドが消えた・書き換わったものを止める（足すだけなら通す）",
-      "any_change": [".github/**", "tools/guardrail/**"],
+      "any_change": [
+        ".github/**",
+        "tools/guardrail/**",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "docs/deploy-policy.md"
+      ],
       "delete_only": [
         "tools/validate-*.js",
         "tools/validate-*.mjs",
         "tools/check-*.js",
         "tools/check-*.mjs"
       ],
-      "package_scripts": ["check", "check:*"]
+      "package_scripts": [
+        "check",
+        "check:*"
+      ],
+      "_any_change": "AGENTS.md・CLAUDE.md・docs/deploy-policy.md はエージェントへの決まりと安全柵の説明なので、エージェントが自分で緩められないように止める。"
     },
     "secrets": {
       "label": "シークレット・認証",
-      "any_change_basename": [".env", ".env.*", "*.pem", "*.key", "*secret*", "*credential*"],
+      "any_change_basename": [
+        ".env",
+        ".env.*",
+        "*.pem",
+        "*.key",
+        "*secret*",
+        "*credential*"
+      ],
       "any_change": [
         "tools/hotels/.env.example",
         "workers/**/wrangler.jsonc",
@@ -40,20 +81,63 @@
     },
     "deletion": {
       "label": "大きな削除・破壊的な削除",
-      "delete_or_rename": ["public/**", "workers/**"]
+      "delete_or_rename": [
+        "public/**",
+        "workers/**"
+      ]
     },
     "external": {
       "label": "外部への送信・購入",
       "scan_extensions": [
-        ".js", ".mjs", ".cjs", ".ts", ".py", ".sh", ".bash",
-        ".yml", ".yaml", ".html", ".htm", ".php", ".json", ".jsonc", ".toml"
+        ".js",
+        ".mjs",
+        ".cjs",
+        ".ts",
+        ".py",
+        ".sh",
+        ".bash",
+        ".yml",
+        ".yaml",
+        ".html",
+        ".htm",
+        ".php",
+        ".json",
+        ".jsonc",
+        ".toml"
       ]
     }
   },
   "binary_extensions": [
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".svgz",
-    ".woff", ".woff2", ".ttf", ".otf", ".eot",
-    ".pdf", ".zip", ".gz", ".tgz", ".7z",
-    ".glb", ".gltf", ".bin", ".mp3", ".mp4", ".webm", ".wasm"
-  ]
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".avif",
+    ".ico",
+    ".svgz",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+    ".eot",
+    ".pdf",
+    ".zip",
+    ".gz",
+    ".tgz",
+    ".7z",
+    ".glb",
+    ".gltf",
+    ".bin",
+    ".mp3",
+    ".mp4",
+    ".webm",
+    ".wasm"
+  ],
+  "pinned_actions": {
+    "_comment": "外部の Action はタグではなくコミットハッシュで固定する（npm run check:guardrail が確かめる）。allow は一時的な例外と理由。",
+    "allow": {
+      "actions/upload-artifact@v7": "import-production-files.yml。v7 はまだ一度も実行されておらず、ハッシュを実行記録から確かめられない。次に動かしたときの記録で固定する"
+    }
+  }
 }
