@@ -109,6 +109,12 @@ jobs:
       #
       # 取得日時・確認日しか変わらない日に書き換えないよう --keep-unchanged を付ける。
       # 付けないと中身の変わらないPRが毎日立ち、やがて誰も開かなくなる。
+      #
+      # **発売予定0件は失敗にしない（2026-12-21）。** クラブページに発売予定のチケットが
+      # 1件も無い日は、取得の道具がHTMLを書かずに tmp/away-tickets.html.no-sales を置き、
+      # 終了コード0で終わる。そのときは解析も試合ページの取得もせず、ホーム側の手順も飛ばす。
+      # アウェイ・ホームの4つのCSVは前回の値のまま（空で上書きしない）。失敗にも数えない。
+      # メンテナンス画面や別のページは、これまでどおり失敗になる。
       - name: アウェイの販売状態を取得
         id: away
         continue-on-error: true
@@ -116,6 +122,10 @@ jobs:
           set -euo pipefail
           sleep 10
           node tools/fetch-away-tickets.js tmp/away-tickets.html --force
+          if [ -e tmp/away-tickets.html.no-sales ]; then
+            echo 'no_sales=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           node tools/parse-away-tickets.js tmp/away-tickets.html --keep-unchanged
           # 段階1が拾った試合ページから一般発売の開始日時を取る。
           # Jリーグチケットは「発売前」の試合も載せるようになったため、
@@ -131,8 +141,10 @@ jobs:
       #
       # クラブページは上の手順で取得済み（ホーム節も同じHTMLに入っている）。
       # ここで増えるのは、ホーム節に載った試合ページの取得だけ。
+      # 発売予定0件の日（steps.away.outputs.no_sales）は飛ばす。HTMLが無く、CSVは前回の値のまま残す。
       - name: ホーム戦の販売日時をJリーグチケットから取得
         id: home_jlt
+        if: steps.away.outputs.no_sales != 'true'
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -208,6 +220,21 @@ jobs:
             echo 'この停止は失敗として数えません。Jリーグチケット側の取り込みが通っていれば、この実行は成功です。'
             echo '再開するときは、このワークフローの `PAUSE_OFFICIAL_SANGA_FETCH` を `false` にします。'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # 0件の日は成功だが、データありの成功と見分けられるように実行サマリーに残す。
+      - name: Jリーグチケットの発売予定0件を記録
+        if: steps.away.outputs.no_sales == 'true'
+        run: |
+          set -euo pipefail
+          {
+            echo '## Jリーグチケット: 発売予定0件（前回の値のまま）'
+            echo
+            echo 'クラブページに発売予定のチケットがありませんでした。失敗ではありません。'
+            echo 'アウェイ・ホームの4つのCSV（`away-tickets.current.csv` / `away-sales.current.csv` /'
+            echo '`home-tickets.current.csv` / `home-sales.current.csv`）は前回の値のままです。'
+            echo '試合ページの取得と解析はしていません。'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Jリーグチケットは発売予定0件でした（前回の値のまま）。"
 
       # アウェイが失敗した日も、静かな日（PRが立たない日）にこそ気付けるようにする。
       - name: ホーム戦（Jリーグチケット）の失敗を記録
