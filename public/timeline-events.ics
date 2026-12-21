@@ -12,7 +12,7 @@ X-PUBLISHED-TTL:PT12H
 BEGIN:VEVENT
 UID:news-22142-sec20-happening-1000@sanga-timeline.invalid
 DTSTAMP:20261217T234346Z
-SEQUENCE:1
+SEQUENCE:2
 LAST-MODIFIED:20261217T234346Z
 DTSTART:20261219T010000Z
 SUMMARY:岡山戦 フラッグ配布とブースの開始
@@ -20,13 +20,13 @@ DESCRIPTION:第20節 岡山戦（試合日 12/19（土））\nhttps://www.s
  anga-fc.jp/news/detail/22142\n※非公式のファンツールによる
  予定です。日程が変わっている場合があります。購入
  ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
 UID:news-22219-sec20-booth-1000@sanga-timeline.invalid
 DTSTAMP:20261217T234346Z
-SEQUENCE:1
+SEQUENCE:2
 LAST-MODIFIED:20261217T234346Z
 DTSTART:20261219T010000Z
 SUMMARY:岡山戦 グッズ販売開始（クラブ公式）
@@ -34,13 +34,13 @@ DESCRIPTION:第20節 岡山戦（試合日 12/19（土））\nhttps://www.s
  anga-fc.jp/news/detail/22219\n※非公式のファンツールによる
  予定です。日程が変わっている場合があります。購入
  ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
 UID:news-22220-sec20-booth-1000@sanga-timeline.invalid
 DTSTAMP:20261217T234346Z
-SEQUENCE:1
+SEQUENCE:2
 LAST-MODIFIED:20261217T234346Z
 DTSTART:20261219T010000Z
 SUMMARY:岡山戦 グッズ販売開始（LAB.）
@@ -48,21 +48,21 @@ DESCRIPTION:第20節 岡山戦（試合日 12/19（土））\nhttps://www.s
  anga-fc.jp/news/detail/22220\n※非公式のファンツールによる
  予定です。日程が変わっている場合があります。購入
  ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
 UID:news-22221-sec20-happening-1000@sanga-timeline.invalid
 DTSTAMP:20261217T234346Z
-SEQUENCE:0
-LAST-MODIFIED:20261216T213209Z
+SEQUENCE:1
+LAST-MODIFIED:20261217T234346Z
 DTSTART:20261219T010000Z
 SUMMARY:岡山戦 ガチャの催しの開始
 DESCRIPTION:第20節 岡山戦（試合日 12/19（土））\nhttps://www.s
  anga-fc.jp/news/detail/22221\n※非公式のファンツールによる
  予定です。日程が変わっている場合があります。購入
  ・応募の前に公式サイトで確認してください。
-STATUS:CONFIRMED
+STATUS:CANCELLED
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
