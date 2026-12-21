@@ -67,6 +67,8 @@
 
 ### なぜ pull_request_target で、PR のコードを動かさないのか
 
+（公開リポジトリでは、GitHub が 2026-12-02 から `pull_request_target` を既定で止めています。このワークフローだけに許す設定が要ります。「Kou が1回だけ行う設定」の 0。）
+
 `pull_request` で動かすと、PR 側で書き換えたワークフローや判定スクリプトが動き、安全柵を自分で外せてしまいます。
 そこで `pull_request_target` で main 側の `tools/guardrail/` だけを動かし、PR の変更一覧と中身は GitHub API から「データ」として読みます（PR のコードはチェックアウトも実行もしない）。
 判定結果を check run ではなく commit status にしているのは、`pull_request_target` のチェックを必須チェックとして安定して扱うためです。
@@ -118,8 +120,14 @@ AI が「問題なし」と言っても、それだけでは通りません。AI
 
 ## Kou が1回だけ行う設定
 
-実装の PR ではリポジトリの設定を変えていません。Kou が GitHub の画面で次を行います。**1〜3 がそろうまで、自動マージは有効になりません**（安全柵が設定を確かめ、足りなければ Issue で知らせる）。
+実装の PR ではリポジトリの設定を変えていません。Kou が GitHub の画面で次を行います。**0〜3 がそろうまで、自動マージは有効になりません**（安全柵が設定を確かめ、足りなければ Issue で知らせる）。
+**0 を済ませ、安全柵（`guardrail`）が実際に動くのを確かめてから 2 を設定します。** 0 の前に 2 で `guardrail` を必須にすると、`guardrail` が付かないので、どの PR もマージできなくなります。
 
+0. **安全柵のワークフローに `pull_request_target` を許す**: GitHub は 2026-12-02 から、公開リポジトリの `pull_request_target` を既定で止めています（changelog「pull_request_target blocked by default December 2」）。許すまで、`自動マージの安全柵` は `startup_failure`（ジョブ0件）で終わります（2026-12-21 に #504 で2回起きた）。
+   * リポジトリの `Settings` → 左の `Actions` → `Policies` で、新しいポリシーを作る。
+   * 対象（ターゲット）を、ワークフロー `.github/workflows/auto-merge-guardrail.yml` だけに絞る。リポジトリ全体には許さない（ほかのワークフローを `pull_request_target` で動かせないようにするため）。
+   * 許すイベント（Restrict events）に `pull_request_target` を入れて保存する。
+   * 済んだら、開いている自分の PR に push するか、ラベルを付け外しして、`自動マージの安全柵` の実行が `startup_failure` にならず、PR に commit status `guardrail` が付くことを確かめる。
 1. **自動マージを許可する**: リポジトリの `Settings` → `General` → 「Pull Requests」欄の **「Allow auto-merge」** にチェックを入れる。
 2. **`main` の保護ルール**: `Settings` → `Rules` → `Rulesets` → `New ruleset` → `New branch ruleset`。
    * Ruleset Name: 例 `main-auto-merge`
