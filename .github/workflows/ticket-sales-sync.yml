@@ -377,6 +377,8 @@ jobs:
         if: steps.judge.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.SANGA_AUTOMATION_TOKEN || github.token }}
+          # 古い取り込みPRのブランチを消すのに使う（permissions の contents: write）。
+          BRANCH_DELETE_TOKEN: ${{ github.token }}
           TICKET_OUTCOME: ${{ steps.ticket_csv.outcome }}
           AWAY_OUTCOME: ${{ steps.away.outcome }}
           HOME_JLT_OUTCOME: ${{ steps.home_jlt.outcome }}
@@ -445,9 +447,24 @@ jobs:
                 }
               }
             ' tmp/open-import-prs.json "$branch" | while read -r number; do
-              gh pr close "$number" --delete-branch \
+              old_branch=$(jq -r --argjson n "$number" '.[] | select(.number == $n) | .headRefName' tmp/open-import-prs.json)
+              gh pr close "$number" \
                 --comment "新しい取り込みPR ${new_url} がこのPRの内容を含むため閉じます（自動）。"
               echo "古い取り込みPR #${number} を閉じました。"
+
+              # ブランチは GITHUB_TOKEN（contents: write）で消す。SANGA_AUTOMATION_TOKEN には
+              # ブランチを消す権限が無いことがあり、2026-12-22 の実行（run 50902200940）は
+              # 「HTTP 403: Resource not accessible by personal access token」でここが落ち、
+              # PRは作れていたのに実行が失敗扱いになって取り込みの滞りに数えられた。
+              # 消せなくても取り込みは済んでいるので、警告だけにして実行は失敗にしない。
+              if [ -n "$old_branch" ] && ! GH_TOKEN="${BRANCH_DELETE_TOKEN}" \
+                gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${old_branch}" >/dev/null; then
+                echo "::warning::古い取り込みPR #${number} のブランチ ${old_branch} を消せませんでした。PRは閉じています。"
+                {
+                  echo
+                  echo "古い取り込みPR #${number} のブランチ \`${old_branch}\` を消せませんでした（PRは閉じています）。取り込みは済んでいます。"
+                } >> "$GITHUB_STEP_SUMMARY"
+              fi
             done
           else
             url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/pull/new/${branch}"

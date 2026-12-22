@@ -3051,6 +3051,11 @@ PRを作る前に `npm run check:static` を実行します。**GitHub Actions �
 `automation/ticket-sales-*` のPRをコメント付きで閉じ、ブランチも消します。
 どのPRも `main` から作り、CSVを毎回まるごと書き直すので、新しいPRが古いPRの内容を含みます。
 閉じるのは新しいPRの作成に成功したときだけです。
+PRを閉じるのは `SANGA_AUTOMATION_TOKEN`、ブランチを消すのは `GITHUB_TOKEN`（`contents: write`）です。
+**ブランチを消せなくても実行は失敗にしません**（警告と実行サマリーに残すだけ）。2026-12-22 06:22 JST の実行
+（run 50902200940）は、取得も発売予定0件の扱いもPR #508 の作成も済んでいたのに、`gh pr close --delete-branch` の
+ブランチ削除が `HTTP 403: Resource not accessible by personal access token` で落ち、実行が失敗扱いになって
+取り込みの滞りに数えられました（2026-12-22 修正）。
 
 **2. 滞ったらIssueで知らせる。** `tools/report-sync-stall.js` が次の2つを見ます。
 
