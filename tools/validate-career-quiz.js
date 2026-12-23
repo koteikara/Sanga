@@ -75,11 +75,11 @@ const EXPECTED = {
   positions: { GK: 32, DF: 91, MF: 101, FW: 66, 'DF/MF': 12, 'MF/FW': 10, 'DF/FW': 3, 'DF/MF/FW': 1 },
   eligible: {
     school: {
-      now: { easy: 29, normal: 6 },
+      now: { easy: 30, normal: 5 },
       ob: { easy: 95, normal: 83 },
     },
     pro: {
-      now: { easy: 21, normal: 6, hard: 8 },
+      now: { easy: 22, normal: 5, hard: 8 },
       ob: { easy: 94, normal: 137, hard: 29 },
     },
     // 学生時代＋プロ（2026-12-06 にゆるめた）。プロで出せる 295 人に、プロ経歴が京都だけで学校段のある 21 人を足した数（全員）
