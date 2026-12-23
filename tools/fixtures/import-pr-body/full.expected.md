@@ -1,7 +1,8 @@
 ## 概要
 
 - チケット販売スケジュールの自動取り込みです（`.github/workflows/ticket-sales-sync.yml`）。手作業の編集は含みません。
-- 内容を確認してからマージしてください。自動ではマージしません。
+- 中身がデータだけなら、CI（「静的検証」）と安全柵（`guardrail`）が通った時点で自動でマージされます（`docs/deploy-policy.md` の「自動マージの安全柵」）。
+- 自動マージの設定がそろっていないときと、安全柵が止めたとき（ラベル `needs-kou-approval`）は自動ではマージされません。Issue かPRのコメントで知らせるので、Kou が内容を確かめてからマージします。
 - 変わったデータ: 公式の販売スケジュール、アウェイ席の販売状態（Jリーグチケット）
 - **公開JSONを変更するPRです。** 取り込んだCSVから `public/data/calendar-events.json` を作り直しています。公開ページ（`public/timeline.html`）が読むデータです。
 - **購読フィード（`public/timeline.ics`）も変わります。** マージすると購読している人のカレンダーに届きます。予定が消えていないかは特に確認してください。
@@ -34,7 +35,8 @@
 ## 確認内容
 
 - 取り込み時に `npm run check:static`（`check:timeline` → `check:timeline:public` を含む）を実行し、合格しています。
-- GitHub Actionsが作ったPRではワークフローが起動しないため、このPRにはCIの結果が付きません。
+- このPRでも CI（Static Checks の「静的検証」）と安全柵（commit status `guardrail`）が動き、結果がPRに付きます。
+- トークン `SANGA_AUTOMATION_TOKEN` が無く `github-actions[bot]` の名前で作られたPRでは、書き込み権限のある人が承認するまでCIが動きません（`docs/deploy-policy.md` の「自動取り込みの PR と CI」）。
 
 ## 注意点
 
@@ -42,6 +44,6 @@
 - 掲載済みだった試合が未掲載に戻っていないか（戻っている場合は取得の失敗を疑う）。
 - アウェイ席の販売状態・発売日時が、Jリーグチケットの試合ページの表示と一致しているか。
 - 購読フィードから予定が消えていないか。
-- 本番反映はマージと別に、手動のデプロイで行います。
+- マージすると本番サーバーへ自動で反映されます（`docs/deploy-policy.md` の「自動の本番反映」）。反映後の照合が通ると、`main` のコミットに commit status `本番反映` が success で付きます。
 
 実行: https://github.com/example/actions/runs/2
