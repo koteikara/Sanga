@@ -1566,10 +1566,10 @@ test("掲載選手の一覧: 出題できる選手（どれかのヒントで出
   const now = listed.filter((player) => player.group === "now");
   const ob = listed.filter((player) => player.group === "ob");
   // docs/career-quiz.md「掲載選手の一覧」に書いた数（2026-12-06、どれにも出ない 21 人を調べ直し、学生時代＋プロの条件をゆるめた
-  // 315 人のデータ。どれにも出ない人はいなくなった。加入内定のデューフエマニエル凛太朗を足した）。データを差し替えたら両方を直す
+  // 316 人のデータ。どれにも出ない人はいなくなった。加入内定のデューフエマニエル凛太朗と、2026-12-23 に完全移籍で加入した真瀬拓海を足した）。データを差し替えたら両方を直す
   assert.deepEqual(
     { all: data.players.length, listed: listed.length, now: now.length, ob: ob.length, neither: data.players.length - listed.length },
-    { all: 315, listed: 315, now: 44, ob: 271, neither: 0 }
+    { all: 316, listed: 316, now: 45, ob: 271, neither: 0 }
   );
   // プロのみで出せる人は eligible.pro、eligible.pro の人は学生時代＋プロ（eligible.schoolAndPro）でも出せる（一覧の条件は変わらない）
   for (const player of data.players) {
@@ -1629,13 +1629,13 @@ test("結果の画像: 1200×630（OGP と同じ）で、<img> の大きさと�
   assert.match(js, /M5 5 L15 15 M15 5 L5 15/, "不正解と「わからない」の × の形");
 });
 
-// 実データの 30 通りの人数（2026-12-06、315 人のデータ。どれにも出ない 21 人の調べ直しと、学生時代＋プロの条件をゆるめたあと。
+// 実データの 30 通りの人数（2026-12-06、316 人のデータ（2026-12-23 に真瀬拓海を足した）。どれにも出ない 21 人の調べ直しと、学生時代＋プロの条件をゆるめたあと。
 // 在籍年度で数えた）。データを差し替えたら docs/career-quiz.md と一緒に直す。
 // 2026/2027シーズンのチームと全員は、データの検査の件数（EXPECTED.eligible）からも数え直す。
 const REAL_POOLS = {
-  school: { current: 34, era1994: 12, era1995: 46, era2000: 30, era2005: 39, era2010: 48, era2015: 53, era2020: 56, era2025: 44, all: 212 },
-  proOnly: { current: 34, era1994: 19, era1995: 72, era2000: 53, era2005: 60, era2010: 59, era2015: 63, era2020: 74, era2025: 47, all: 294 },
-  pro: { current: 44, era1994: 23, era1995: 81, era2000: 56, era2005: 61, era2010: 60, era2015: 65, era2020: 76, era2025: 57, all: 315 },
+  school: { current: 35, era1994: 12, era1995: 46, era2000: 30, era2005: 39, era2010: 48, era2015: 53, era2020: 56, era2025: 45, all: 213 },
+  proOnly: { current: 35, era1994: 19, era1995: 72, era2000: 53, era2005: 60, era2010: 59, era2015: 63, era2020: 74, era2025: 48, all: 295 },
+  pro: { current: 45, era1994: 23, era1995: 81, era2000: 56, era2005: 61, era2010: 60, era2015: 65, era2020: 76, era2025: 58, all: 316 },
 };
 
 test("実データ: 30 通りの設定の人数。どれも 10 人以上で遊べる。2026/2027シーズンのチームと全員は検査の件数と合う", () => {
