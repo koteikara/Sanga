@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-23",
   "source": "京都サンガF.C. 公式サイト",
   "players": [
     {
@@ -450,6 +450,19 @@
       "nameJa": "鈴木 義宜",
       "nameKana": "",
       "nameShort": "鈴木",
+      "position": "DF",
+      "nationality": "jp",
+      "image": "",
+      "isMascot": false,
+      "status": "active",
+      "statusUntil": ""
+    },
+    {
+      "number": "52",
+      "nameEn": "MASE",
+      "nameJa": "真瀬 拓海",
+      "nameKana": "ませ たくみ",
+      "nameShort": "真瀬",
       "position": "DF",
       "nationality": "jp",
       "image": "",

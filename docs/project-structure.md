@@ -7,7 +7,7 @@
 | ページ | HTML | 実装 | データ |
 | --- | --- | --- | --- |
 | 年間スケジュール | `public/sanga202627season.html` | `public/assets/style.css`、`public/assets/topbar.css`、`public/assets/app.js` | `public/data/matches.json`（57件。うち非表示7件） |
-| 予想スカッド | `public/squad.html` | `public/assets/squad.css`、`public/assets/topbar.css`、`public/assets/squad-builder.js`、`public/assets/squad-formations.js`、`public/assets/squad-tile-offsets.js` | `public/data/players.json`（44件）、`matches.json` |
+| 予想スカッド | `public/squad.html` | `public/assets/squad.css`、`public/assets/topbar.css`、`public/assets/squad-builder.js`、`public/assets/squad-formations.js`、`public/assets/squad-tile-offsets.js` | `public/data/players.json`（45件）、`matches.json` |
 | 過密日程カレンダー | `public/calendar.html` | `public/assets/calendar.css`、`public/assets/topbar.css`、`public/assets/calendar.js`、`index-nebula.js`（背景） | `public/data/matches.json`（年間スケジュールと共有） |
 | SUPPORTER TIMELINE | `public/timeline.html` | `public/assets/timeline.css`、`public/assets/topbar.css`、`public/assets/timeline.js`、`index-nebula.js`（背景） | `public/data/calendar-events.json`（生成物）、`benefit-tickets.json`、`matches.json` |
 | アウェイ遠征ガイド | `public/away.html` | `public/assets/away.css`、`public/assets/topbar.css`、`public/assets/away-guide.js` | `public/data/away-guide.json`、`public/data/hotels/*.json`、`public/data/affiliates.json` |
@@ -85,7 +85,7 @@ Cloudflare Workers のコードです。いまは `workers/quiz-events/`（Worke
 | 対象 | 正本・保存先 | 注意 |
 | --- | --- | --- |
 | 日程 | `public/data/matches.json` | 57件（うち `is_visible: false` 7件）。IDはLocalStorage状態と関係する |
-| 選手 | `public/data/players.json` | 44件（マスコット2件を含む。2026-12-06時点） |
+| 選手 | `public/data/players.json` | 45件（マスコット2件を含む。2026-12-23時点） |
 | Career Path SANGA（経歴クイズ）の選手データ | `public/data/career-quiz.json` | 315人（2026/2027シーズンのチーム44、OB271。全員に国籍と京都での在籍年度（最初と最後）あり。データの基準日 2026-12-06）。もとのCSVはリポジトリに置かず、JSONだけを作り直して入れる。読むのはクイズのページ `career-quiz.html`（2026-12-05時点）。`docs/career-quiz.md` |
 | チケット販売スケジュール | `docs/sheets/ticket-sales.current.csv` | 124行。公式サイトからの取得は2026-10-27から停止し、2026-11-06に `PAUSE_OFFICIAL_SANGA_FETCH: 'false'` で再開（再開後最初の日次実行までは前回のCSVのまま）。Jリーグチケット側は `ticket-sales-sync.yml` が1日1回更新する |
 | 販売スケジュールの確認日 | `docs/sheets/ticket-sales.checked-on.txt` | `YYYY-MM-DD` の1行。公式の販売スケジュールを解析できた日に `ticket-sales-sync.yml` が毎晩書く。公開ページの確認日はこれとCSVの日付の新しいほう（2026-12-14から） |
