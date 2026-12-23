@@ -335,7 +335,8 @@ function build(args) {
   if (args.pendingSince) push(`<!-- pending-since: ${args.pendingSince} -->`);
   push('## 概要', '');
   push('- チケット販売スケジュールの自動取り込みです（`.github/workflows/ticket-sales-sync.yml`）。手作業の編集は含みません。');
-  push('- 内容を確認してからマージしてください。自動ではマージしません。');
+  push('- 中身がデータだけなら、CI（「静的検証」）と安全柵（`guardrail`）が通った時点で自動でマージされます（`docs/deploy-policy.md` の「自動マージの安全柵」）。');
+  push('- 自動マージの設定がそろっていないときと、安全柵が止めたとき（ラベル `needs-kou-approval`）は自動ではマージされません。Issue かPRのコメントで知らせるので、Kou が内容を確かめてからマージします。');
   push(`- 変わったデータ: ${csvChanges.map((change) => change.spec.label).join('、') || 'なし'}`);
   if (checkedOnChanged) {
     push(`- 公式の販売スケジュールの確認日: ${checkedOnBefore || '（なし）'} → ${checkedOnAfter || '（なし）'}（\`${CHECKED_ON_FILE}\`）`);
@@ -384,7 +385,8 @@ function build(args) {
 
   push('## 確認内容', '');
   push('- 取り込み時に `npm run check:static`（`check:timeline` → `check:timeline:public` を含む）を実行し、合格しています。');
-  push('- GitHub Actionsが作ったPRではワークフローが起動しないため、このPRにはCIの結果が付きません。');
+  push('- このPRでも CI（Static Checks の「静的検証」）と安全柵（commit status `guardrail`）が動き、結果がPRに付きます。');
+  push('- トークン `SANGA_AUTOMATION_TOKEN` が無く `github-actions[bot]` の名前で作られたPRでは、書き込み権限のある人が承認するまでCIが動きません（`docs/deploy-policy.md` の「自動取り込みの PR と CI」）。');
   push('');
 
   push('## 注意点', '');
@@ -395,7 +397,7 @@ function build(args) {
   if (homeChanged) push('- ホーム戦の販売日時が、Jリーグチケットの試合ページの表示と一致しているか。');
   if (awayChanged) push('- アウェイ席の販売状態・発売日時が、Jリーグチケットの試合ページの表示と一致しているか。');
   if (feedChanged.length) push('- 購読フィードから予定が消えていないか。');
-  push('- 本番反映はマージと別に、手動のデプロイで行います。');
+  push('- マージすると本番サーバーへ自動で反映されます（`docs/deploy-policy.md` の「自動の本番反映」）。反映後の照合が通ると、`main` のコミットに commit status `本番反映` が success で付きます。');
   if (args.runUrl) push('', `実行: ${args.runUrl}`);
 
   return `${out.join('\n')}\n`;
