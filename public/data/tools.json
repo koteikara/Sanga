@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-24",
   "tools": [
     {
       "id": "career-quiz",
@@ -109,6 +109,20 @@
       "thumb": "assets/thumbs/seat-view-simulator.webp?v=52c80ea6",
       "thumbAlt": "座席見え方シミュレーターの画面",
       "accent": "#3b3486",
+      "section": "community",
+      "operator": {
+        "handle": "oku10161",
+        "profileUrl": "https://x.com/oku10161"
+      }
+    },
+    {
+      "id": "player-name-copy",
+      "name": "京都サンガ歴代所属選手コピペツール",
+      "description": "1994年からの京都サンガの選手・監督・関連人物・施設の名前を検索して、漢字と読みをコピーできます。",
+      "href": "https://sites.google.com/view/kyoto-sanga-players-copy",
+      "thumb": "assets/thumbs/player-name-copy.webp?v=d8346be5",
+      "thumbAlt": "歴代所属選手コピペツールの画面",
+      "accent": "#8c3a4a",
       "section": "community",
       "operator": {
         "handle": "oku10161",
