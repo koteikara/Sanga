@@ -805,7 +805,7 @@
   var trP = OVERLAY ? getJson(OVERLAY).catch(function () { return {}; }) : Promise.resolve({});
   var affP = getJson("data/affiliates.json?v=3ccbd3a2").catch(function () { return {}; });
   var matchesP = getJson("data/matches.json?v=b9ea32c6");
-  var indexP = getJson("data/hotel-index.json?v=7b3ff343").catch(function () { return { matches: [] }; });
+  var indexP = getJson("data/hotel-index.json?v=8e57fabb").catch(function () { return { matches: [] }; });
 
   Promise.all([guideP, affP, trP]).then(function (r) {
     var tr = r[2] || {};
