@@ -283,6 +283,17 @@ function placeOfTicket(text) {
   return null;
 }
 
+/**
+ * 公式のカテゴリが「グッズ」の記事には当てない種類（2026-12-24）。
+ *
+ * 「先行」「一般発売」はグッズの売り方にも使う。記事22198（カレンダーのスタジアム先行販売）が
+ * `チケットの販売` になっていた。カテゴリは公式が付けたもので題の言葉より確かなので、
+ * グッズ欄の記事はチケットの行を飛ばして、下の行（`グッズの発売` など）に進める。
+ * ほかのカテゴリの振り分けは変わらない。
+ */
+const GOODS_CATEGORY = 'グッズ';
+const NOT_FOR_GOODS = new Set(['チケットの販売']);
+
 /** タイムスケジュールから出しうるラベルの全部。 */
 const TIMETABLE_LABELS = new Set(
   TIMETABLE_ITEMS.map(([, label]) => label).filter(Boolean),
@@ -290,13 +301,15 @@ const TIMETABLE_LABELS = new Set(
 
 /**
  * 題から記事の種類を決める。決められなければ null。
+ * 公式のカテゴリは、グッズ欄の記事をチケットの種類にしないためだけに使う（`NOT_FOR_GOODS`）。
  *
  * 題の頭の `【M/D(曜)◯◯戦】` は対戦相手を示すだけなので、分類からは外す。
  * 相手クラブ名に「バス」などが含まれると誤って交通と判断してしまう。
  */
-function kindOfTitle(title) {
+function kindOfTitle(title, category) {
   const body = String(title || '').replace(/^【[^】]*】/, '');
   for (const [pattern, kind] of ARTICLE_KINDS) {
+    if (category === GOODS_CATEGORY && NOT_FOR_GOODS.has(kind)) continue;
     if (pattern.test(body)) return kind;
   }
   return null;

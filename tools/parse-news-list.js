@@ -134,7 +134,7 @@ function parse(files, matches) {
       const category = decode(item[4]).trim();
       const title = decode(item[5]).replace(/\s+/g, ' ').trim();
       if (!category) { skipped.push(`${id}: カテゴリが空`); continue; }
-      const kind = kindOfTitle(title) || '';
+      const kind = kindOfTitle(title, category) || '';
       byId.set(id, {
         article_id: id,
         published_on: `${item[1]}-${pad(item[2])}-${pad(item[3])}`,
