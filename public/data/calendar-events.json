@@ -4414,6 +4414,30 @@
       "calendar_last_modified": "2026-12-21T21:23:42Z"
     },
     {
+      "id": "news-22139-sec21-happening-0930",
+      "starts_at": "2027-02-13T09:30:00+09:00",
+      "ends_at": "",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "type": "event",
+      "title": "横浜FM戦 冬の特典チョコの受け取り開始（ファンクラブ会員向け、2/28とどちらか1回）",
+      "source": "official",
+      "action_type": "information",
+      "derived_from": "news_article_edited",
+      "news_kind": "場内の催し",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec21"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22139",
+      "source_checked_at": "2026-12-27",
+      "status": "confirmed",
+      "is_visible": true,
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-26T17:54:14Z"
+    },
+    {
       "id": "ticket-sec26-season",
       "starts_at": "2027-02-13T11:00:00+09:00",
       "ends_at": "2027-02-13T11:15:00+09:00",
@@ -4735,6 +4759,30 @@
       "title": "柏戦 キックオフ（三協F柏）",
       "calendar_sequence": 0,
       "calendar_last_modified": "2026-12-10T05:44:17Z"
+    },
+    {
+      "id": "news-22139-sec23-happening-1100",
+      "starts_at": "2027-02-28T11:00:00+09:00",
+      "ends_at": "",
+      "date_precision": "datetime",
+      "date_candidates": [],
+      "type": "event",
+      "title": "東京V戦 冬の特典チョコの受け取り開始（ファンクラブ会員向け、2/13とどちらか1回）",
+      "source": "official",
+      "action_type": "information",
+      "derived_from": "news_article_edited",
+      "news_kind": "場内の催し",
+      "audience": {},
+      "interest_tags": [],
+      "match_ids": [
+        "sec23"
+      ],
+      "source_url": "https://www.sanga-fc.jp/news/detail/22139",
+      "source_checked_at": "2026-12-27",
+      "status": "confirmed",
+      "is_visible": true,
+      "calendar_sequence": 0,
+      "calendar_last_modified": "2026-12-26T17:54:14Z"
     },
     {
       "id": "match-sec23",
