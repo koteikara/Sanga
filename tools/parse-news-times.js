@@ -17,6 +17,7 @@
  * | 物販ブース | 種類が「グッズの発売」 | ブースの営業開始 |
  * | 応募の締切 | 種類が「応募・抽選」「交通・駐車」 | 応募・申込の締切 |
  * | 催しの開始 | 種類が「場内の催し」 | 場内の催しの開始（`配布時間` などのラベルの付いた時刻） |
+ * | 来場特典 | 種類が「来場特典」 | 受け取りの開始（`news-gifts.js`。試合日まで前回の行を残す） |
  *
  * タイムスケジュールだけは種類で絞らない。**見出しという構造が手掛かり**なので、
  * 記事の分類より確かだから。実際、その記事は題からは「交通・駐車」に分類された。
@@ -37,11 +38,12 @@ const fs = require('fs');
 const path = require('path');
 const {
   EXTRACTABLE_KINDS, DEADLINE_KINDS, HAPPENING_KINDS, HAPPENING_LABELS, HAPPENING_LABEL_INLINE,
-  ACL_AWAY_TICKET_KINDS, GATE_LABELS, KIND_SLUGS,
+  ACL_AWAY_TICKET_KINDS, GATE_LABELS, GIFT_KIND, KIND_SLUGS,
   labelOfTimetableItem, placeOfTicket,
   DATED_HAPPENING_LABELS,
   DATED_HAPPENING_LABEL_INLINE,
 } = require('./news-kinds.js');
+const { GIFT_WORD, readGifts } = require('./news-gifts.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const DEFAULT_NEWS = path.join(repoRoot, 'docs', 'sheets', 'news.current.csv');
@@ -82,6 +84,7 @@ function usage() {
   console.error('  --articles <dir>         記事本文（既定: tmp/news-articles）');
   console.error('  --matches <path>         試合データ（既定: public/data/matches.json）');
   console.error('  --away-sales-manual <csv> 手入力のアウェイ席。重なる試合は記事から出さない');
+  console.error('  --previous <csv>         前回の日時。来場特典を試合日まで残すために読む（既定: 出力CSV。--check では読まない）');
   console.error('  --retrieved-at <ISO8601> 取得日時（既定: 実行時刻）');
   console.error(`出力を省略した場合: ${DEFAULT_OUTPUT}`);
 }
@@ -596,8 +599,48 @@ function extract(article, match, lines) {
 /** 手入力のアウェイ席と重なる種類。ここだけ手入力を優先する。 */
 const TICKET_LIKE_KINDS = new Set(['当日券', 'アウェイ席の前売']);
 
+/**
+ * 来場特典の行を決める。**試合ごとに1件。**
+ *
+ * 案内から試合まで7〜9週あり、記事は一覧から先に落ちる。落ちたとたんに行を消すと、まだ来ていない
+ * 予定が購読フィードで取り消されるので、**この回に本文を読めなかった記事の行は、試合日まで前回のまま残す。**
+ * 本文を読めた回は読んだ結果だけを使う（時刻が消えていれば出さない）。試合の日付が変わったら残さない。
+ *
+ * 季節の案内（記事22139）と試合ごとの案内（記事22119）の両方に同じ受け取りが載る。同じ時刻なら
+ * 先に出た記事の行（配ったUID）を残し、違えば公開日の新しい記事を採って警告する。
+ */
+function settleGifts(fresh, previous, readIds, articles, matches, today, warnings) {
+  const kept = previous.filter((row) => {
+    if (row.kind !== GIFT_KIND || readIds.has(row.article_id)) return false;
+    const match = matches.get(row.match_id);
+    return match && match.is_visible !== false && match.match_date >= today
+      && row.starts_at.slice(0, 10) === match.match_date;
+  });
+  const published = new Map(articles.map((article) => [article.article_id, article.published_on]));
+  const age = (row) => `${published.get(row.article_id) || ''} ${row.article_id.padStart(8, '0')}`;
+  const byMatch = new Map();
+  [...fresh, ...kept].sort((a, b) => (age(a) < age(b) ? -1 : 1)).forEach((row) => {
+    if (!byMatch.has(row.match_id)) byMatch.set(row.match_id, []);
+    byMatch.get(row.match_id).push(row);
+  });
+  return [...byMatch.entries()].map(([matchId, rows]) => {
+    const newest = rows[rows.length - 1];
+    if (rows.some((row) => row.starts_at !== newest.starts_at)) {
+      warnings.push(`${matchId}: 来場特典の開始が記事によって違います（${rows.map((row) => `${row.article_id} ${row.starts_at.slice(11, 16)}`).join('、')}）。新しい記事を採りました`);
+    }
+    return rows.find((row) => row.starts_at === newest.starts_at);
+  });
+}
+
 function build(options) {
   const articles = readRows(options.newsPath);
+  const previous = options.previousPath ? readRows(options.previousPath) : [];
+  // 一覧から落ちた来場特典の記事。取り直した本文があれば読む。
+  previous.filter((row) => row.kind === GIFT_KIND).forEach((row) => {
+    const known = articles.find((article) => article.article_id === row.article_id);
+    if (!known) articles.push({ article_id: row.article_id, kind: GIFT_KIND, match_ids: row.match_id, source_url: row.source_url });
+    else if (!known.published_on) known.match_ids += ` ${row.match_id}`;
+  });
   const matches = readMatches(options.matchesPath);
   options.manualAwayMatchIds = new Set(
     readRows(options.awaySalesManualPath).map((row) => row.match_id).filter(Boolean),
@@ -605,15 +648,33 @@ function build(options) {
   const rows = [];
   const seen = new Set();
   const warnings = [];
+  const gifts = [];
+  const giftsRead = new Set();
   let read = 0;
 
   articles.forEach((article) => {
     const file = path.join(options.articlesDir, `${article.article_id}.html`);
     if (!fs.existsSync(file)) return;
     const ids = (article.match_ids || '').split(' ').filter(Boolean);
-    if (!ids.length) return;
+    if (!ids.length && article.kind !== GIFT_KIND) return;
 
     const raw = fs.readFileSync(file, 'utf8');
+    // メンテナンス画面などで中身が違うときは、読めなかったものとして前回の行を残す。
+    if (article.kind === GIFT_KIND && raw.includes(GIFT_WORD)) {
+      giftsRead.add(article.article_id);
+      const { items, problems } = readGifts(raw, ids, matches, bodyLines);
+      if (!items.length && !problems.length) problems.push('受け取りの開始の時刻が見つからない');
+      problems.forEach((problem) => { warnings.push(`記事${article.article_id}: 来場特典の${problem}ため出しません`); });
+      items.forEach((item) => {
+        gifts.push({
+          event_id: `news-${article.article_id}-${item.match_id}-${KIND_SLUGS[GIFT_KIND]}-${item.starts_at.slice(11, 16).replace(':', '')}`,
+          article_id: article.article_id,
+          kind: GIFT_KIND,
+          source_url: article.source_url,
+          ...item,
+        });
+      });
+    }
     const aclAway = ids.some((id) => { const m = matches.get(id); return m && isAclAway(m); });
     // タイムスケジュールと開門は種類で絞らない。見出しとラベルという構造のほうが確かだから。
     // ACLアウェイのチケットは、記事が唯一の情報源なので種類の枠を広げる。
@@ -657,6 +718,8 @@ function build(options) {
     });
   });
 
+  rows.push(...settleGifts(gifts, previous, giftsRead, articles, matches, options.today, warnings));
+
   rows.sort((a, b) => (a.starts_at === b.starts_at
     ? (a.event_id < b.event_id ? -1 : 1)
     : (a.starts_at < b.starts_at ? -1 : 1)));
@@ -668,7 +731,7 @@ function toCsv(rows, retrievedAt) {
   rows.forEach((row) => {
     lines.push([
       row.event_id, row.article_id, row.match_id, row.kind,
-      row.label, row.starts_at, row.source_url, retrievedAt,
+      row.label, row.starts_at, row.source_url, row.retrieved_at_jst || retrievedAt,
     ].join(','));
   });
   return `${lines.join('\n')}\n`;
@@ -681,7 +744,7 @@ function comparableCsv(csv) {
 function main(argv) {
   const options = {
     newsPath: DEFAULT_NEWS, articlesDir: DEFAULT_ARTICLES, matchesPath: DEFAULT_MATCHES,
-    awaySalesManualPath: DEFAULT_AWAY_SALES_MANUAL,
+    awaySalesManualPath: DEFAULT_AWAY_SALES_MANUAL, previousPath: null,
     retrievedAt: null, check: false, keepUnchanged: false,
   };
   const positional = [];
@@ -695,6 +758,7 @@ function main(argv) {
     if (arg === '--articles') { options.articlesDir = path.resolve(argv[i += 1]); continue; }
     if (arg === '--matches') { options.matchesPath = path.resolve(argv[i += 1]); continue; }
     if (arg === '--away-sales-manual') { options.awaySalesManualPath = path.resolve(argv[i += 1]); continue; }
+    if (arg === '--previous') { options.previousPath = path.resolve(argv[i += 1]); continue; }
     if (arg === '--retrieved-at') { options.retrievedAt = argv[i += 1]; continue; }
     if (arg.startsWith('--')) { console.error(`不明なオプション: ${arg}`); usage(); return 1; }
     positional.push(arg);
@@ -703,6 +767,8 @@ function main(argv) {
   if (positional.length > 1) { usage(); return 1; }
   const outputPath = positional[0] ? path.resolve(positional[0]) : DEFAULT_OUTPUT;
   const retrievedAt = options.retrievedAt || jstStamp(new Date());
+  options.today = retrievedAt.slice(0, 10);
+  if (!options.previousPath && !options.check) options.previousPath = outputPath;
 
   let built;
   try {

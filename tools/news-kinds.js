@@ -28,6 +28,8 @@ const ARTICLE_KINDS = [
   [/当日券/, '当日券'],
   [/タイムスケジュール|当日のスケジュール/, '当日の流れ'],
   [/増便|交通|シャトル|列車|電車|バス|乗車|運行|駐車|TRAIN|トレイン/, '交通・駐車'],
+  // 来場特典の受け取りは応募ではないので、「プレゼント」より先に当てる（2026-12-27、記事22139・22119）。
+  [/シーズンプレゼント/, '来場特典'],
   [/募集|応募|抽選|プレゼント|申込|申し込み|招待|受付開始/, '応募・抽選'],
   [/お詫び|変更|中止|延期|訂正|不具合/, '変更・お詫び'],
   [/出演|放送|配信|番組|中継/, '放送・配信'],
@@ -143,7 +145,7 @@ function isKnownLabel(label) {
  * ここに無い種類の記事からは、日時を1つも取らない。取れなくて困るより、
  * 間違った時刻が出るほうが困る。広げるときは実データで確かめてから。
  */
-const EXTRACTABLE_KINDS = new Set(['当日券', 'グッズの発売', '応募・抽選', '交通・駐車', '場内の催し']);
+const EXTRACTABLE_KINDS = new Set(['当日券', 'グッズの発売', '応募・抽選', '交通・駐車', '場内の催し', '来場特典']);
 
 /**
  * 申し込みの締切が出うる種類。
@@ -156,6 +158,12 @@ const EXTRACTABLE_KINDS = new Set(['当日券', 'グッズの発売', '応募・
  * 特典チケットの引換をフィードに出さないのと同じ理由で、全員の時系列には置かない。
  */
 const DEADLINE_KINDS = new Set(['応募・抽選', '交通・駐車']);
+
+/** 来場特典の種類。受け取りの開始は `tools/news-gifts.js` が読む。応募の締切は読まない。 */
+const GIFT_KIND = '来場特典';
+
+/** 試合が遠くても、公開から間もなければ本文を取りに行く種類（`fetch-news-articles.js`）。 */
+const PUBLISHED_WINDOW_KINDS = new Set([...DEADLINE_KINDS, GIFT_KIND]);
 
 /**
  * 種類をイベントIDに使う短い綴り。
@@ -172,6 +180,8 @@ const KIND_SLUGS = {
   '当日券': 'sameday',
   '応募の締切': 'entry',
   '場内の催し': 'happening',
+  // 手で足した記事22139の行（`-happening-`）と同じIDになるよう、場内の催しと同じ綴りにする。
+  '来場特典': 'happening',
   'アウェイ席の前売': 'advance',
 };
 
@@ -330,6 +340,8 @@ module.exports = {
   ACL_AWAY_TICKET_KINDS,
   GATE_LABELS,
   DEADLINE_KINDS,
+  GIFT_KIND,
+  PUBLISHED_WINDOW_KINDS,
   HAPPENING_KINDS,
   HAPPENING_LABELS,
   HAPPENING_LABEL_INLINE,
