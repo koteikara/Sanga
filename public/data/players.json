@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-28",
   "source": "京都サンガF.C. 公式サイト",
   "players": [
     {
@@ -545,8 +545,8 @@
       "nationality": "jp",
       "image": "",
       "isMascot": false,
-      "status": "active",
-      "statusUntil": ""
+      "status": "loan-out",
+      "statusUntil": "2027-06-30"
     },
     {
       "number": "62",
