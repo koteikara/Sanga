@@ -479,6 +479,8 @@ const NEWS_TIME_KINDS = {
   // 読むのは「開催時間」「配布時間」などのラベル（完全一致）の次の行か、同じ行の右側の、最初の時刻だけ
   // （tools/parse-news-times.js の readHappening、ラベルは tools/news-kinds.js の HAPPENING_LABELS）。
   '場内の催し': { type: 'event', action_type: 'information' },
+  // 来場特典の受け取りの開始（tools/news-gifts.js）。
+  '来場特典': { type: 'event', action_type: 'information' },
   '物販ブース': { type: 'goods', action_type: 'information' },
   // 当日券は公式の販売スケジュール表（先行5段階＋引換3件）には載らない別口。
   // ticket_kind を分けて、8段階の数え上げから外す。

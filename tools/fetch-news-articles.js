@@ -24,10 +24,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { DEADLINE_KINDS } = require('./news-kinds.js');
+const { GIFT_KIND, PUBLISHED_WINDOW_KINDS } = require('./news-kinds.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const DEFAULT_NEWS = path.join(repoRoot, 'docs', 'sheets', 'news.current.csv');
+const DEFAULT_TIMES = path.join(repoRoot, 'docs', 'sheets', 'news-times.current.csv');
 const DEFAULT_MATCHES = path.join(repoRoot, 'public', 'data', 'matches.json');
 const DEFAULT_OUTPUT_DIR = path.join(repoRoot, 'tmp', 'news-articles');
 
@@ -63,6 +64,7 @@ function usage() {
   console.error('使い方: node tools/fetch-news-articles.js [出力ディレクトリ] [options]');
   console.error('  --force               前回取得からの間隔にかかわらず取得する');
   console.error('  --news <csv>          一覧のCSV（既定: docs/sheets/news.current.csv）');
+  console.error('  --times <csv>         前回読んだ日時。一覧から落ちた来場特典の記事を試合の前に読み直す');
   console.error('  --matches <path>      試合データ（既定: public/data/matches.json）');
   console.error(`  --within <日数>       何日先の試合まで見るか（既定: ${DEFAULT_WITHIN_DAYS}）`);
   console.error(`  --deadline-within <日数> 締切のある種類を公開日から何日まで見るか（既定: ${DEADLINE_WITHIN_DAYS}）`);
@@ -163,11 +165,25 @@ async function fetchWithRetry(url) {
  * - **公開日の窓**（`deadlineWithin` 日）: 応募や交通の締切など、**試合より先に過ぎるもの**
  *
  * 試合が終わっていれば、どちらの窓でも読みません。
+ *
+ * **来場特典は、題に試合名が無くても公開日の窓で取る。** 対象試合は本文の表にだけある（記事22139）。
+ * 一度読めた試合は前回の日時（`times`）から分かるので、記事が一覧から落ちたあとも試合の窓で取り直す。
  */
-function pick(rows, matches, today, within, deadlineWithin) {
+function pick(rows, matches, today, within, deadlineWithin, times = []) {
   const picked = [];
-  rows.forEach((row) => {
-    const ids = (row.match_ids || '').split(' ').filter(Boolean);
+  const giftMatches = new Map();
+  const listed = new Set(rows.map((row) => row.article_id));
+  const dropped = [];
+  times.filter((row) => row.kind === GIFT_KIND).forEach((row) => {
+    if (!giftMatches.has(row.article_id)) {
+      giftMatches.set(row.article_id, []);
+      if (!listed.has(row.article_id)) dropped.push(row);
+    }
+    giftMatches.get(row.article_id).push(row.match_id);
+  });
+  [...rows, ...dropped].forEach((row) => {
+    let ids = (row.match_ids || '').split(' ').filter(Boolean);
+    if (!ids.length && row.kind === GIFT_KIND) ids = giftMatches.get(row.article_id) || [];
     let soonest = null;
     ids.forEach((id) => {
       const match = matches.get(id);
@@ -177,12 +193,12 @@ function pick(rows, matches, today, within, deadlineWithin) {
       if (days < 0) return;
       if (soonest === null || days < soonest) soonest = days;
     });
-    if (soonest === null) return;
+    if (soonest === null && (ids.length || row.kind !== GIFT_KIND)) return;
 
-    if (soonest <= within) { picked.push({ row, days: soonest, reason: 'match' }); return; }
+    if (soonest !== null && soonest <= within) { picked.push({ row, days: soonest, reason: 'match' }); return; }
 
     // 試合は遠いが、締切のある種類なら公開日で見る。
-    if (!DEADLINE_KINDS.has(row.kind)) return;
+    if (!PUBLISHED_WINDOW_KINDS.has(row.kind)) return;
     const age = daysBetween(row.published_on, today);
     if (!(age >= 0 && age <= deadlineWithin)) return;
     picked.push({ row, days: soonest, age, reason: 'deadline' });
@@ -199,7 +215,7 @@ function pick(rows, matches, today, within, deadlineWithin) {
 
 async function main(argv) {
   const options = {
-    outputDir: null, newsPath: DEFAULT_NEWS, matchesPath: DEFAULT_MATCHES,
+    outputDir: null, newsPath: DEFAULT_NEWS, matchesPath: DEFAULT_MATCHES, timesPath: DEFAULT_TIMES,
     within: DEFAULT_WITHIN_DAYS, deadlineWithin: DEADLINE_WITHIN_DAYS, today: '',
     force: false, dryRun: false,
   };
@@ -210,6 +226,7 @@ async function main(argv) {
     if (arg === '--help' || arg === '-h') { usage(); return 0; }
     if (arg === '--force') { options.force = true; continue; }
     if (arg === '--news') { options.newsPath = path.resolve(argv[i += 1]); continue; }
+    if (arg === '--times') { options.timesPath = path.resolve(argv[i += 1]); continue; }
     if (arg === '--matches') { options.matchesPath = path.resolve(argv[i += 1]); continue; }
     if (arg === '--within') { options.within = Number(argv[i += 1]); continue; }
     if (arg === '--deadline-within') { options.deadlineWithin = Number(argv[i += 1]); continue; }
@@ -249,7 +266,7 @@ async function main(argv) {
   try {
     picked = pick(
       readRows(options.newsPath), readMatches(options.matchesPath),
-      options.today, options.within, options.deadlineWithin,
+      options.today, options.within, options.deadlineWithin, readRows(options.timesPath),
     );
   } catch (error) {
     console.error(`対象を選べません: ${error.message}`);
@@ -260,7 +277,7 @@ async function main(argv) {
   if (options.dryRun) {
     console.log('article_id,kind,match_ids,reason,days,age');
     picked.forEach(({ row, days, reason, age }) => {
-      console.log([row.article_id, row.kind, row.match_ids, reason, days, age === undefined ? '' : age].join(','));
+      console.log([row.article_id, row.kind, row.match_ids || row.match_id || '', reason, days === null ? '' : days, age === undefined ? '' : age].join(','));
     });
     return 0;
   }
@@ -277,7 +294,7 @@ async function main(argv) {
   const byMatch = picked.filter((item) => item.reason === 'match').length;
   console.log(`${picked.length}件を取りに行きます`
     + `（${options.today} から${options.within}日以内の試合${byMatch}件`
-    + ` / 試合は先だが締切のある記事${picked.length - byMatch}件）。`);
+    + ` / 試合は先だが締切か来場特典の記事${picked.length - byMatch}件）。`);
 
   for (let i = 0; i < picked.length; i += 1) {
     const { row, days, reason, age } = picked[i];
@@ -293,7 +310,7 @@ async function main(argv) {
     fs.writeFileSync(path.join(options.outputDir, `${row.article_id}.html`), html);
     const why = reason === 'match'
       ? `あと${days}日の試合`
-      : `あと${days}日の試合・${age}日前に出た締切`;
+      : `${days === null ? '試合は本文で決める' : `あと${days}日の試合`}・${age}日前に出た記事`;
     console.log(`  ${row.article_id}（${why} / ${row.kind || row.category}）${html.length}文字`);
   }
 
