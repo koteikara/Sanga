@@ -19,6 +19,7 @@
 # 33・41 も背番号一覧画像に無いため、タイル画像を tools/compose-player-number.js で作成しています。ローマ字名は一覧の表記（Sota YAMAMOTO / Haruto TATSUKAWA）の姓です。
 # 背番号52 真瀬 拓海 は2026/12/23に水戸ホーリーホックから完全移籍で加入しました（出典: https://www.sanga-fc.jp/news/detail/22247 。背番号はこの記事の表記）。
 # 52 は背番号一覧画像に無いため、タイル画像を tools/compose-player-number.js で作成しています。ローマ字名は記事の表記（Takumi MASE）の姓です。チームページには2026/12/23時点でまだ載っていません。
+# 背番号99 本田 風智 は2026/12/25に栃木シティへ期限付き移籍（2027/6/30まで）。状態を loan-out にしています（出典: https://www.sanga-fc.jp/news/detail/22257）。
 # 背番号83 パーサ と 510 コトノ はマスコットです。
 背番号,ローマ字名,日本語名,かな,省略名,ポジション,国籍,画像,マスコット,状態,状態の期限
 1,GAKUJI,太田 岳志,,太田,GK,jp,,,,
@@ -62,7 +63,7 @@
 90,HAUS,ハウス,,ハウス,GK,br,,,,
 93,NAGASAWA,長沢 駿,,長沢,FW,jp,,,,
 94,MURAKAMI,村上 昌謙,,村上,GK,jp,,,,
-99,FUCHI,本田 風智,,本田,MF,jp,,,,
+99,FUCHI,本田 風智,,本田,MF,jp,,,loan-out,2027-06-30
 62,SHICHI,志知 孝明,しち たかあき,志知,DF,jp,,,,
 83,PURSA,パーサ,,パーサ,,jp,,true,,
 510,KOTONO,コトノ,,コトノ,,jp,,true,,

@@ -63,8 +63,8 @@ let playersAreOfficial = false;
 
 async function loadPlayers() {
   const candidates = [
-    "/data/players.json?v=dd635f15",
-    "data/players.json?v=dd635f15",
+    "/data/players.json?v=dcfb9cbf",
+    "data/players.json?v=dcfb9cbf",
   ];
   for (const url of candidates) {
     try {
