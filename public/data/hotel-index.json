@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-12-21 15:46",
+    "updated_at": "2026-12-28 16:41",
     "source": "Rakuten Travel API",
     "season": "2026-27"
   },
@@ -23,7 +23,7 @@
     },
     {
       "match_id": "acl-md7",
-      "hotel_count": 9,
+      "hotel_count": 10,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-02-08",
       "checkout_date": "2027-02-09",
@@ -151,7 +151,7 @@
     },
     {
       "match_id": "sec25",
-      "hotel_count": 10,
+      "hotel_count": 9,
       "stadium_id": "kashiwa",
       "checkin_date": "2027-02-23",
       "checkout_date": "2027-02-24",
@@ -175,7 +175,7 @@
     },
     {
       "match_id": "sec28",
-      "hotel_count": 8,
+      "hotel_count": 7,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-04-03",
       "checkout_date": "2027-04-04",
@@ -231,7 +231,7 @@
     },
     {
       "match_id": "sec35",
-      "hotel_count": 10,
+      "hotel_count": 9,
       "stadium_id": "sanga-stadium",
       "checkin_date": "2027-05-14",
       "checkout_date": "2027-05-15",
