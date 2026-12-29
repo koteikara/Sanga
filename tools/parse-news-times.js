@@ -603,18 +603,32 @@ const TICKET_LIKE_KINDS = new Set(['当日券', 'アウェイ席の前売']);
  * 来場特典の行を決める。**試合ごとに1件。**
  *
  * 案内から試合まで7〜9週あり、記事は一覧から先に落ちる。落ちたとたんに行を消すと、まだ来ていない
- * 予定が購読フィードで取り消されるので、**この回に本文を読めなかった記事の行は、試合日まで前回のまま残す。**
- * 本文を読めた回は読んだ結果だけを使う（時刻が消えていれば出さない）。試合の日付が変わったら残さない。
+ * 予定が購読フィードで取り消されるので、**この回に時刻を読めなかった記事の行は、試合日まで前回のまま残す。**
+ * 本文は取れたのに時刻が読めないとき（案内が消えた、書き方が変わった）も残し、警告する。
+ * 残さないのは、試合の日付が変わったときと、記事の時刻がキックオフと食い違うとき（`contradicted`）だけ。
  *
  * 季節の案内（記事22139）と試合ごとの案内（記事22119）の両方に同じ受け取りが載る。同じ時刻なら
- * 先に出た記事の行（配ったUID）を残し、違えば公開日の新しい記事を採って警告する。
+ * 先に出た記事の行を残し、違えば公開日の新しい記事を採って警告する。
+ *
+ * **一度配った `event_id` は、時刻や出典の記事が変わっても引き継ぐ。** 購読カレンダーでは同じ予定のまま
+ * 時刻が動き、`news-times.manual.csv` の `edit`（題の手直し）も効き続ける。ID の末尾の時刻は最初のもの。
+ *
+ * `reads` は、本文を読めた記事の ID → キックオフと食い違った試合の集まり。
  */
-function settleGifts(fresh, previous, readIds, articles, matches, today, warnings) {
+function settleGifts(fresh, previous, reads, articles, matches, today, warnings) {
+  const eventIds = new Map();
   const kept = previous.filter((row) => {
-    if (row.kind !== GIFT_KIND || readIds.has(row.article_id)) return false;
+    if (row.kind !== GIFT_KIND) return false;
+    eventIds.set(row.match_id, row.event_id);
     const match = matches.get(row.match_id);
-    return match && match.is_visible !== false && match.match_date >= today
-      && row.starts_at.slice(0, 10) === match.match_date;
+    if (!match || match.is_visible === false || match.match_date < today
+      || row.starts_at.slice(0, 10) !== match.match_date) return false;
+    const read = reads.get(row.article_id);
+    if (!read) return true;
+    if (fresh.some((item) => item.article_id === row.article_id && item.match_id === row.match_id)) return false;
+    const drop = read.has(row.match_id);
+    warnings.push(`記事${row.article_id}: ${row.match_id} の来場特典の時刻を読めなくなりました。前回の ${row.starts_at.slice(11, 16)} を${drop ? '消します（キックオフと食い違うため）' : '残します'}`);
+    return !drop;
   });
   const published = new Map(articles.map((article) => [article.article_id, article.published_on]));
   const age = (row) => `${published.get(row.article_id) || ''} ${row.article_id.padStart(8, '0')}`;
@@ -628,7 +642,8 @@ function settleGifts(fresh, previous, readIds, articles, matches, today, warning
     if (rows.some((row) => row.starts_at !== newest.starts_at)) {
       warnings.push(`${matchId}: 来場特典の開始が記事によって違います（${rows.map((row) => `${row.article_id} ${row.starts_at.slice(11, 16)}`).join('、')}）。新しい記事を採りました`);
     }
-    return rows.find((row) => row.starts_at === newest.starts_at);
+    const row = rows.find((item) => item.starts_at === newest.starts_at);
+    return { ...row, event_id: eventIds.get(matchId) || row.event_id };
   });
 }
 
@@ -649,7 +664,7 @@ function build(options) {
   const seen = new Set();
   const warnings = [];
   const gifts = [];
-  const giftsRead = new Set();
+  const giftsRead = new Map();
   let read = 0;
 
   articles.forEach((article) => {
@@ -661,10 +676,10 @@ function build(options) {
     const raw = fs.readFileSync(file, 'utf8');
     // メンテナンス画面などで中身が違うときは、読めなかったものとして前回の行を残す。
     if (article.kind === GIFT_KIND && raw.includes(GIFT_WORD)) {
-      giftsRead.add(article.article_id);
-      const { items, problems } = readGifts(raw, ids, matches, bodyLines);
+      const { items, problems, contradicted } = readGifts(raw, ids, matches, bodyLines);
+      giftsRead.set(article.article_id, contradicted);
       if (!items.length && !problems.length) problems.push('受け取りの開始の時刻が見つからない');
-      problems.forEach((problem) => { warnings.push(`記事${article.article_id}: 来場特典の${problem}ため出しません`); });
+      problems.forEach((problem) => { warnings.push(`記事${article.article_id}: 来場特典の${problem}ため、この記事からは読みません`); });
       items.forEach((item) => {
         gifts.push({
           event_id: `news-${article.article_id}-${item.match_id}-${KIND_SLUGS[GIFT_KIND]}-${item.starts_at.slice(11, 16).replace(':', '')}`,

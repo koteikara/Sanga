@@ -112,8 +112,14 @@ test("記事が一覧から落ちても試合日まで残り、近づいたら�
   assert.deepEqual(night("2030-02-10", {}, first).ids, ["news-101-g2-happening-1100"]);
   // メンテナンス画面しか取れなかった晩も残す。
   assert.deepEqual(night("2030-01-19", { 101: ["2029-12-26", "", "<p>準備中です</p>"] }, first).rows, first);
-  // 取り直した本文から時刻が消えたら出さない。試合の日付が変わっても残さない。
-  assert.deepEqual(night("2030-01-19", { 101: ["2029-12-26", "", guide(G2)] }, first).ids, ["news-101-g2-happening-1100"]);
+  // 取り直した本文から時刻が消えても、黙って消さずに残して警告する。
+  const lost = night("2030-01-19", { 101: ["2029-12-26", "", guide(G2)] }, first);
+  assert.deepEqual(lost.ids, ["news-101-g1-happening-0930", "news-101-g2-happening-1100"]);
+  assert.match(lost.warnings.join(), /g1 の来場特典の時刻を読めなくなりました。前回の 09:30 を残します/);
+  // キックオフが変わって記事と食い違ったら、前回の時刻も出さない。試合の日付が変わっても残さない。
+  const late = night("2030-01-19", { 101: ["2029-12-26", "", guide(G1, G2)] }, first, [{ ...MATCHES[0], kickoff_time: "19:00" }, MATCHES[1]]);
+  assert.deepEqual(late.ids, ["news-101-g2-happening-1100"]);
+  assert.match(late.warnings.join(), /消します/);
   assert.deepEqual(night("2030-01-15", {}, first, [game("g1", "第1節", "2030-02-10", "13:00"), MATCHES[1]]).ids, ["news-101-g2-happening-1100"]);
 });
 
@@ -122,6 +128,13 @@ test("季節の案内と試合ごとの案内が重なっても、試合ごと�
   const same = night("2030-02-19", { 104: ["2030-02-19", "g2", perMatch("11:00(試合開始4時間前)～")] }, first);
   assert.deepEqual(same.ids, ["news-101-g2-happening-1100"]);
   const moved = night("2030-02-19", { 104: ["2030-02-19", "g2", perMatch("10:30～")] }, first);
-  assert.deepEqual(moved.ids, ["news-104-g2-happening-1030"]);
+  assert.deepEqual(moved.rows.map((r) => [r.event_id, r.article_id, r.starts_at]), [["news-101-g2-happening-1100", "104", "2030-02-24T10:30:00+09:00"]]);
   assert.match(moved.warnings.join(), /記事によって違います/);
+});
+
+test("同じ記事の時刻が変わったら、同じIDのまま新しい時刻の1件になる", () => {
+  const first = night("2029-12-27", { 101: ["2029-12-26", "", guide(G2)] }).rows;
+  const changed = night("2029-12-28", { 101: ["2029-12-26", "", guide(row("第3節｜2/24(日)15:00", "10:30 "))] }, first);
+  assert.deepEqual(changed.rows.map((r) => [r.event_id, r.starts_at]), [["news-101-g2-happening-1100", "2030-02-24T10:30:00+09:00"]]);
+  assert.deepEqual(night("2030-01-15", {}, changed.rows).rows.map((r) => [r.event_id, r.starts_at]), changed.rows.map((r) => [r.event_id, r.starts_at]));
 });
