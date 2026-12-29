@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2026-12-30",
   "tools": [
     {
       "id": "career-quiz",
@@ -141,6 +141,20 @@
       "operator": {
         "handle": "sanga_data",
         "profileUrl": "https://x.com/sanga_data"
+      }
+    },
+    {
+      "id": "j-iseki-kyoto",
+      "name": "Jリーグ移籍年表（京都サンガ）",
+      "description": "京都サンガに在籍した選手について、年ごとの移籍の道のりや現在の所属を図や検索でたどれるツールです。",
+      "href": "https://j-iseki.app/kyoto/",
+      "thumb": "assets/thumbs/j-iseki-kyoto.webp?v=19f9be1a",
+      "thumbAlt": "Jリーグ移籍年表（京都サンガ）の画面",
+      "accent": "#626b12",
+      "section": "community",
+      "operator": {
+        "handle": "misangakyoto",
+        "profileUrl": "https://x.com/misangakyoto"
       }
     },
     {
