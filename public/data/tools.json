@@ -134,7 +134,7 @@
       "name": "サンガスタジアム PREVIEW",
       "description": "サンガスタジアムの席からの見え方や2席の比較、スポンサー広告やロゴの掲載イメージを3Dで確かめられるβ版のツールです。",
       "href": "https://sanga-stadium-preview.sangafc-data.workers.dev/",
-      "thumb": "assets/thumbs/sanga-stadium-preview.webp",
+      "thumb": "assets/thumbs/sanga-stadium-preview.webp?v=4cae90b7",
       "thumbAlt": "サンガスタジアム PREVIEWの画面",
       "accent": "#2b5b84",
       "section": "community",
