@@ -63,8 +63,11 @@ const minutesOf = (hhmm) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 
-/** 表の「対象試合」のセルから試合を決める。日付・曜日と、節かキックオフの一致を求める。 */
-function matchOfCell(cell, matches) {
+/**
+ * 表の「対象試合」のセルから試合を決める。日付・曜日と、節かキックオフの一致を求める。
+ * キックオフだけが違う試合は `contradicted` に入れる。
+ */
+function matchOfCell(cell, matches, contradicted) {
   const dates = [...cell.matchAll(DATE)];
   if (dates.length !== 1) return null;
   const [written, month, day, weekday] = dates[0];
@@ -76,7 +79,10 @@ function matchOfCell(cell, matches) {
   const kickoff = cell.slice(cell.indexOf(written) + written.length).match(/^\s*(\d{1,2}:\d{2})/);
   if (!round && !kickoff) return null;
   if (round && found[0].round !== `第${round[1]}節`) return null;
-  if (kickoff && minutesOf(kickoff[1]) !== minutesOf(found[0].kickoff_time)) return null;
+  if (kickoff && minutesOf(kickoff[1]) !== minutesOf(found[0].kickoff_time)) {
+    contradicted.add(found[0].id);
+    return null;
+  }
   return found[0];
 }
 
@@ -102,16 +108,19 @@ function labelOf(section) {
 
 /**
  * 記事から受け取り開始を読む。`toLines` は parse-news-times.js の bodyLines()。
- * 返すのは `items`（match と label と starts_at）と、読めなかった理由 `problems`。
+ * 返すのは `items`（match と label と starts_at）と、読めなかった理由 `problems`、
+ * キックオフと食い違った試合 `contradicted`（前回の時刻も当てにできない）。
  */
 function readGifts(html, matchIds, matches, toLines) {
   const items = [];
   const problems = [];
+  const contradicted = new Set();
   const starts = new Map(); // 試合ID → 開始時刻 → ラベル
 
   const note = (match, start, label) => {
     const at = checkedStart(start, match);
     if (!at) {
+      contradicted.add(match.id);
       problems.push(`${match.id} の開始 ${start[1]}:${start[2]} がキックオフ（${match.kickoff_time || '未定'}）と合わない`);
       return;
     }
@@ -132,7 +141,7 @@ function readGifts(html, matchIds, matches, toLines) {
         // 「ハーフタイム〜」のように時刻で始まらない行は、場所が移ったあとの続き。開始ではない。
         const start = (row[timeAt] || '').match(START);
         if (!start) return;
-        const match = matchOfCell(row[matchAt] || '', matches);
+        const match = matchOfCell(row[matchAt] || '', matches, contradicted);
         if (match) note(match, start, label);
         else problems.push(`表の試合を1つに決められない（開始 ${start[1]}:${start[2]}）`);
       });
@@ -159,7 +168,7 @@ function readGifts(html, matchIds, matches, toLines) {
     const [[at, label]] = times;
     items.push({ match_id: matchId, label, starts_at: `${matches.get(matchId).match_date}T${at}:00+09:00` });
   });
-  return { items, problems };
+  return { items, problems, contradicted };
 }
 
 module.exports = { GIFT_WORD, readGifts };
